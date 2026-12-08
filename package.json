@@ -22,7 +22,8 @@
     "api": "node .github/scripts/api-doc.mjs",
     "api:check": "node .github/scripts/api-doc.mjs --check",
     "api:html": "node .github/scripts/api-doc.mjs --html _site",
-    "check": "npm run lint && npm run lint:cloud && npm run rename && npm run api:check",
+    "check:raising": "node .github/scripts/no-check-raising.mjs",
+    "check": "npm run lint && npm run lint:cloud && npm run check:raising && npm run rename && npm run api:check",
     "test": "npm run check && npm run auto_transpile && npm run unit"
   },
   "devDependencies": {

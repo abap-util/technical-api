@@ -6042,6 +6042,9 @@ CLASS ltcl_sync_downstream DEFINITION FINAL
     METHODS test_ref_type_name_intf    FOR TESTING RAISING cx_static_check.
     METHODS test_ref_type_name_class   FOR TESTING RAISING cx_static_check.
     METHODS test_ref_type_name_no_ref  FOR TESTING RAISING cx_static_check.
+    METHODS test_create_by_ref_string  FOR TESTING RAISING cx_static_check.
+    METHODS test_create_by_ref_struct  FOR TESTING RAISING cx_static_check.
+    METHODS test_create_by_ref_generic FOR TESTING RAISING cx_static_check.
     METHODS test_rtti_initial_reference FOR TESTING RAISING cx_static_check.
     METHODS test_class_exists_lower    FOR TESTING RAISING cx_static_check.
     METHODS test_class_exists_case     FOR TESTING RAISING cx_static_check.
@@ -6200,6 +6203,56 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
       CATCH zabaputil_cx_util_util_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `RTTI_NOT_AN_OBJECT_REFERENCE` ) ).
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD test_create_by_ref_string.
+
+    DATA lr_text TYPE REF TO string.
+    FIELD-SYMBOLS <text> TYPE any.
+
+    DATA(lr_new) = zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_text ).
+    cl_abap_unit_assert=>assert_bound( lr_new ).
+    " the fresh object is of the declared type: a down-cast onto the typed
+    " variable succeeds, and it starts initial
+    lr_text ?= lr_new.
+    ASSIGN lr_new->* TO <text>.
+    cl_abap_unit_assert=>assert_initial( <text> ).
+    lr_text->* = `abc`.
+    cl_abap_unit_assert=>assert_equals( exp = `abc`
+                                        act = <text> ).
+
+  ENDMETHOD.
+
+  METHOD test_create_by_ref_struct.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        id   TYPE i,
+        name TYPE string,
+      END OF ty_s_row.
+    DATA lr_row TYPE REF TO ty_s_row.
+
+    DATA(lr_new) = zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_row ).
+    cl_abap_unit_assert=>assert_bound( lr_new ).
+    lr_row ?= lr_new.
+    lr_row->id = 7.
+    cl_abap_unit_assert=>assert_equals( exp = 7
+                                        act = lr_row->id ).
+
+  ENDMETHOD.
+
+  METHOD test_create_by_ref_generic.
+
+    " REF TO data names no type, an object reference and a value are no data
+    " references - nothing to create in all three
+    DATA lr_data TYPE REF TO data.
+    DATA lo_obj  TYPE REF TO object.
+    DATA lv_text TYPE string.
+
+    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_data ) ).
+    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lo_obj ) ).
+    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lv_text ) ).
 
   ENDMETHOD.
 

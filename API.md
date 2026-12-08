@@ -18,7 +18,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 472 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 473 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 18 |
@@ -335,6 +335,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_check_class_impl_intf` | True if the class implements the interface | `class` clike<br>`intf` clike | `result` abap_bool |
 | `rtti_get_class_load_error` | The exception that loading a class raises; initial if it loads or does not exist | `class` clike | `result` REF TO cx_root |
 | `rtti_get_ref_type_name` | Name of the type a data reference is typed with | `val` any | `result` string |
+| `rtti_create_data_by_ref_type` | New data object of the type a data reference variable is declared with | `val` any | `result` REF TO data |
 | `attri_name_by_ref` | Name of the public attribute of an object that a data reference points to | `app` REF TO object<br>`val` any | `result` string |
 | `rtti_get_label` | Field label of the data element a data object is typed with | `val` any | `result` string |
 | `rtti_check_boolean` | is the type an ABAP boolean (ABAP_BOOL, XSDBOOLEAN, BOOLE_D, ...) | `val` any | `result` abap_bool |

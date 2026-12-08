@@ -23,3 +23,6 @@ jobs:
         node-version: '22'
     - run: npm ci
     - run: npx abaplint ./abaplint.jsonc
+    # no CX_NO_CHECK exception in a RAISING clause: 7.50 and below refuse it,
+    # abaplint up to 2.120.137 does not see it (AGENTS.md, ui-toolkit#57)
+    - run: npm run check:raising

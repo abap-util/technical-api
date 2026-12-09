@@ -10650,11 +10650,11 @@ CLASS ltcl_report_helpers IMPLEMENTATION.
 ENDCLASS.
 
 
-"! ================================================================
-"! APPLICATION JOBS, INTERFACE MONITORING, WORKFLOW INBOX
-"! the parts that need no system: the request of an application job,
-"! the status helpers, the row mappings and the text helpers
-"! ================================================================
+" ================================================================
+" APPLICATION JOBS, INTERFACE MONITORING, WORKFLOW INBOX
+" the parts that need no system: the request of an application job,
+" the status helpers, the row mappings and the text helpers
+" ================================================================
 CLASS ltcl_job_monitor_wf DEFINITION DEFERRED.
 CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_job_monitor_wf.
 
@@ -10840,7 +10840,7 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   METHOD cloud_params.
     DATA(lt_param) = zabaputil_cl_util_util_context=>job_cloud_params(
                          VALUE #( ( name    = ` p_bukrs `
-                                    t_range = VALUE #( ( low = `1000` ) ) )
+                                    t_range = VALUE #( ( sign = space option = space low = `1000` ) ) )
                                   ( name    = `S_DATE`
                                     t_range = VALUE #( ( sign = `E` option = `BT` low = `20270101` high = `20270131` ) ) )
                                   ( name    = `P_TEST` ) ) ).
@@ -10872,8 +10872,10 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
     TRY.
         zabaputil_cl_util_util_context=>job_cloud_params(
             VALUE #( ( name    = `P_TEXT`
-                       t_range = VALUE #( ( low = repeat( val = `x`
-                                                          occ = 256 ) ) ) ) ) ).
+                       t_range = VALUE #( ( sign   = space
+                                            option = space
+                                            low    = repeat( val = `x`
+                                                             occ = 256 ) ) ) ) ) ).
         cl_abap_unit_assert=>fail( `no exception for a value of 256 characters` ).
       CATCH zabaputil_cx_util_util_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )

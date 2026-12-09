@@ -16,8 +16,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         i TYPE string VALUE `Information` ##NO_TEXT,
       END OF cs_ui5_msg_type.
 
-    "! A message as a UI5 control shows it: the UI5 message type and the text
     TYPES:
+      "! A message as a UI5 control shows it: the UI5 message type and the text
       BEGIN OF ty_s_ui5_msg,
         type TYPE string,
         text TYPE string,
@@ -2272,9 +2272,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " type in a signature and every module called by name, so the class
     " compiles everywhere - the modules themselves are Standard ABAP.
 
-    "! One message of a BAPI: the components of BAPIRET2 with their lengths,
-    "! in ABAP types - for a caller that names no DDIC type of its own
     TYPES:
+      "! One message of a BAPI: the components of BAPIRET2 with their lengths,
+      "! in ABAP types - for a caller that names no DDIC type of its own
       BEGIN OF ty_s_bapiret,
         type       TYPE c LENGTH 1,
         id         TYPE c LENGTH 20,
@@ -21350,7 +21350,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ENDIF.
       IF lv_i + 2 < lv_xlen.
         DATA(lv_i2) = lv_i + 2.
-        lv_b3 = CONV i( lv_x+lv_i2(1) ).
+        lv_b3 = lv_x+lv_i2(1).
       ENDIF.
 
       DATA(lv_n) = lv_b1 * 65536.
@@ -23142,7 +23142,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                            result = <field> ).
         WHEN cl_abap_typedescr=>typekind_char OR cl_abap_typedescr=>typekind_num
             OR cl_abap_typedescr=>typekind_date OR cl_abap_typedescr=>typekind_time.
-          DATA(lv_length) = CONV i( lo_type->length / cv_char_util_charsize ).
+          DATA(lv_length) = lo_type->length / cv_char_util_charsize.
           IF offset < lv_total.
             DATA(lv_take) = nmin( val1 = lv_length
                                   val2 = lv_total - offset ).

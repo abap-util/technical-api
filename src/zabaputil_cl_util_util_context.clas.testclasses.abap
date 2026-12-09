@@ -10838,9 +10838,12 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD cloud_params.
+    " a row without sign and option is I EQ - blank through a variable: the
+    " literal space is no permitted value for a selection row (SAP check)
+    DATA lv_blank TYPE c LENGTH 1.
     DATA(lt_param) = zabaputil_cl_util_util_context=>job_cloud_params(
                          VALUE #( ( name    = ` p_bukrs `
-                                    t_range = VALUE #( ( sign = space option = space low = `1000` ) ) )
+                                    t_range = VALUE #( ( sign = lv_blank option = lv_blank low = `1000` ) ) )
                                   ( name    = `S_DATE`
                                     t_range = VALUE #( ( sign = `E` option = `BT` low = `20270101` high = `20270131` ) ) )
                                   ( name    = `P_TEST` ) ) ).
@@ -10864,6 +10867,7 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD cloud_params_refused.
+    DATA lv_blank TYPE c LENGTH 1.
     TRY.
         zabaputil_cl_util_util_context=>job_cloud_params( VALUE #( ( name = ` ` ) ) ).
         cl_abap_unit_assert=>fail( `no exception for a row without a name` ).
@@ -10872,8 +10876,8 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
     TRY.
         zabaputil_cl_util_util_context=>job_cloud_params(
             VALUE #( ( name    = `P_TEXT`
-                       t_range = VALUE #( ( sign   = space
-                                            option = space
+                       t_range = VALUE #( ( sign   = lv_blank
+                                            option = lv_blank
                                             low    = repeat( val = `x`
                                                              occ = 256 ) ) ) ) ) ).
         cl_abap_unit_assert=>fail( `no exception for a value of 256 characters` ).

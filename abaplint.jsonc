@@ -14,6 +14,9 @@
     "errorNamespace": "."
   },
   "rules": {
+    // checks the SAP compiler and the extended check run as warnings on
+    // a pull - here so that CI finds them first
+    "uncaught_exception": true,
     // checks the SAP compiler / extended check runs as warnings - on here so
     // that a pull into a system shows none of them
     "wrong_abapdoc_position": true,

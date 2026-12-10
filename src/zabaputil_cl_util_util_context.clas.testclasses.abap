@@ -1402,6 +1402,8 @@ CLASS ltcl_deep_ops DEFINITION FINAL
     METHODS equals_same_int                FOR TESTING.
     METHODS equals_same_structure          FOR TESTING.
     METHODS equals_different_structure     FOR TESTING.
+    METHODS equals_text_and_number         FOR TESTING.
+    METHODS equals_unlike_kinds            FOR TESTING.
 
     " data_diff
     METHODS diff_no_change                 FOR TESTING.
@@ -1444,6 +1446,41 @@ CLASS ltcl_deep_ops IMPLEMENTATION.
     DATA(ls_a) = VALUE ty( a = `x` b = 1 ).
     DATA(ls_b) = VALUE ty( a = `x` b = 2 ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = ls_a b = ls_b ) ).
+  ENDMETHOD.
+
+  METHOD equals_text_and_number.
+    " a text that is no number against a number: not equal, and not the
+    " runtime error the plain comparison ends in
+    DATA lv_code   TYPE c LENGTH 3 VALUE `LH`.
+    DATA lv_digits TYPE n LENGTH 4 VALUE `0100`.
+    DATA lv_price  TYPE p LENGTH 8 DECIMALS 2 VALUE `100.00`.
+
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = `LH` b = 100 ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = 100 b = `LH` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = lv_code b = lv_price ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = lv_code b = lv_digits ) ).
+
+    " and one that is a number still compares as one
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = `100` b = 100 ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = 100 b = `100` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = `100` b = lv_price ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = lv_digits b = `100` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = `101` b = 100 ) ).
+  ENDMETHOD.
+
+  METHOD equals_unlike_kinds.
+    " a structure, a table or a reference is only ever equal to its own kind
+    TYPES: BEGIN OF ty, a TYPE string, b TYPE i, END OF ty.
+    DATA(ls_row) = VALUE ty( a = `x` b = 1 ).
+    DATA(lt_rows) = VALUE string_table( ( `x` ) ).
+    DATA(lr_row) = REF #( ls_row ).
+
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = ls_row b = 1 ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = `x` b = lt_rows ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = lt_rows b = ls_row ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = lr_row b = ls_row ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = lt_rows b = lt_rows ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = lr_row b = lr_row ) ).
   ENDMETHOD.
 
   METHOD diff_no_change.
@@ -3819,9 +3856,91 @@ CLASS ltcl_source_ops IMPLEMENTATION.
 
   METHOD source_get_method_basic.
     DATA(lt_source) = zabaputil_cl_util_util_context=>source_get_method(
-        iv_classname  = `Z2UI5_CL_UTIL`
+        iv_classname  = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
         iv_methodname = `C_TRIM` ).
     cl_abap_unit_assert=>assert_not_initial( lt_source ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! ================================================================
+"! THE DIGEST CLASSES, CALLED BY NAME
+"! ================================================================
+CLASS ltcl_hash_digest DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS hash_of_a_text                 FOR TESTING.
+    METHODS hash_of_bytes                  FOR TESTING.
+    METHODS hash_algorithm_as_written      FOR TESTING.
+    METHODS hmac_of_a_text                 FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_hash_digest IMPLEMENTATION.
+
+  METHOD hash_of_a_text.
+    " the published test vectors of `abc`; where the runtime has no digest
+    " class there is nothing to assert
+    IF zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_MESSAGE_DIGEST` ) = abap_false.
+      RETURN.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals(
+        exp = `BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD`
+        act = to_upper( zabaputil_cl_util_util_context=>hash_calculate( `abc` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `900150983CD24FB0D6963F7D28E17F72`
+        act = to_upper( zabaputil_cl_util_util_context=>hash_calculate( val       = `abc`
+                                                                   algorithm = `MD5` ) ) ).
+  ENDMETHOD.
+
+  METHOD hash_of_bytes.
+    DATA lv_abc TYPE xstring.
+
+    IF zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_MESSAGE_DIGEST` ) = abap_false.
+      RETURN.
+    ENDIF.
+    lv_abc = `616263`.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `900150983CD24FB0D6963F7D28E17F72` )
+        act = zabaputil_cl_util_util_context=>hash_calculate_raw( val       = lv_abc
+                                                             algorithm = `MD5` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `A9993E364706816ABA3E25717850C26C9CD0D89D` )
+        act = zabaputil_cl_util_util_context=>hash_calculate_raw( val       = lv_abc
+                                                             algorithm = `SHA1` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD` )
+        act = zabaputil_cl_util_util_context=>hash_calculate_raw( lv_abc ) ).
+  ENDMETHOD.
+
+  METHOD hash_algorithm_as_written.
+    " a character field, lower case and padded: the caller's spelling is
+    " not what reaches the digest class
+    DATA lv_abc       TYPE xstring.
+    DATA lv_algorithm TYPE c LENGTH 10.
+
+    IF zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_MESSAGE_DIGEST` ) = abap_false.
+      RETURN.
+    ENDIF.
+    lv_abc = `616263`.
+    lv_algorithm = `md5`.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `900150983CD24FB0D6963F7D28E17F72` )
+        act = zabaputil_cl_util_util_context=>hash_calculate_raw( val       = lv_abc
+                                                             algorithm = lv_algorithm ) ).
+  ENDMETHOD.
+
+  METHOD hmac_of_a_text.
+    IF zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_HMAC` ) = abap_false.
+      RETURN.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals(
+        exp = `F7BC83F430538424B13298E6AA6FB143EF4D59A14946175997479DBC2D1A3CD8`
+        act = to_upper( zabaputil_cl_util_util_context=>hash_hmac(
+                            val = `The quick brown fox jumps over the lazy dog`
+                            key = `key` ) ) ).
   ENDMETHOD.
 
 ENDCLASS.

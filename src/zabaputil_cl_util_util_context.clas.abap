@@ -2764,7 +2764,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== Deep Comparison ==========
 
-    "! True if two data objects have the same content, compared component by component
+    "! True if two data objects have the same content, compared component by component.
+    "! Never ends in a runtime error: a text that is no number is not equal to a
+    "! number, and a structure, a table or a reference only to one of its own kind
     CLASS-METHODS data_equals
       IMPORTING
         a             TYPE any
@@ -12671,8 +12673,34 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD data_equals.
 
+    " Two things a comparison does that no CATCH reaches: a text against a
+    " number is compared as numbers, and a text that is none ends the program
+    " (CONVT_NO_NUMBER); a structure, a table or a reference against anything
+    " of another kind is not comparable at all. So the text is converted here,
+    " where the conversion can be caught, and unlike kinds are never equal.
+    CONSTANTS lc_text    TYPE string VALUE `Cg`.
+    CONSTANTS lc_number  TYPE string VALUE `IbsPFae8N`.
+    CONSTANTS lc_complex TYPE string VALUE `uvhrl`.
+    DATA lv_number TYPE decfloat34.
+
+    DATA(lv_kind_a) = rtti_get_type_kind( a ).
+    DATA(lv_kind_b) = rtti_get_type_kind( b ).
+
+    IF lv_kind_a <> lv_kind_b AND ( lv_kind_a CA lc_complex OR lv_kind_b CA lc_complex ).
+      result = abap_false.
+      RETURN.
+    ENDIF.
+
     TRY.
-        result = xsdbool( a = b ).
+        IF lv_kind_a CA lc_text AND lv_kind_b CA lc_number.
+          lv_number = a.
+          result = xsdbool( lv_number = b ).
+        ELSEIF lv_kind_a CA lc_number AND lv_kind_b CA lc_text.
+          lv_number = b.
+          result = xsdbool( a = lv_number ).
+        ELSE.
+          result = xsdbool( a = b ).
+        ENDIF.
       CATCH cx_root.
         result = abap_false.
     ENDTRY.
@@ -22581,8 +22609,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD hash_calculate.
 
+    " a string, as IF_ALGORITHM is typed: a dynamic call does not convert its
+    " actual parameters, and a C field there is CX_SY_DYN_CALL_ILLEGAL_TYPE
     DATA lv_class TYPE string.
-    DATA lv_alg   TYPE c LENGTH 10.
+    DATA lv_alg   TYPE string.
     DATA lv_data  TYPE string.
 
     lv_alg = to_upper( c_trim( algorithm ) ).
@@ -22604,8 +22634,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD hash_calculate_raw.
 
+    " a string, as IF_ALGORITHM is typed: a dynamic call does not convert its
+    " actual parameters, and a C field there is CX_SY_DYN_CALL_ILLEGAL_TYPE
     DATA lv_class TYPE string.
-    DATA lv_alg   TYPE c LENGTH 10.
+    DATA lv_alg   TYPE string.
 
     lv_alg = to_upper( c_trim( algorithm ) ).
     TRY.
@@ -22624,8 +22656,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD hash_hmac.
 
+    " a string, as IF_ALGORITHM is typed: a dynamic call does not convert its
+    " actual parameters, and a C field there is CX_SY_DYN_CALL_ILLEGAL_TYPE
     DATA lv_class TYPE string.
-    DATA lv_alg   TYPE c LENGTH 10.
+    DATA lv_alg   TYPE string.
     DATA lv_data  TYPE string.
 
     lv_alg = to_upper( c_trim( algorithm ) ).
@@ -27126,6 +27160,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_count TYPE string.
     FIELD-SYMBOLS <keep>  TYPE STANDARD TABLE.
     FIELD-SYMBOLS <line>  TYPE any.
+    FIELD-SYMBOLS <kept>  TYPE any.
     FIELD-SYMBOLS <field> TYPE any.
 
     found = abap_false.
@@ -27151,8 +27186,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT signature ASSIGNING <line>.
       IF bds_comp( line = <line>
                    name = `DOC_COUNT` ) = lv_count.
-        INSERT <line> INTO TABLE <keep> ASSIGNING <line>.
-        ASSIGN COMPONENT `DOC_COUNT` OF STRUCTURE <line> TO <field>.
+        " the copy gets a field symbol of its own: the one of the LOOP
+        " must not be assigned again inside it (ITAB_ILLEGAL_REG)
+        INSERT <line> INTO TABLE <keep> ASSIGNING <kept>.
+        ASSIGN COMPONENT `DOC_COUNT` OF STRUCTURE <kept> TO <field>.
         <field> = 1.
       ENDIF.
     ENDLOOP.
@@ -27163,8 +27200,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT components ASSIGNING <line>.
       IF bds_comp( line = <line>
                    name = `DOC_COUNT` ) = lv_count.
-        INSERT <line> INTO TABLE <keep> ASSIGNING <line>.
-        ASSIGN COMPONENT `DOC_COUNT` OF STRUCTURE <line> TO <field>.
+        INSERT <line> INTO TABLE <keep> ASSIGNING <kept>.
+        ASSIGN COMPONENT `DOC_COUNT` OF STRUCTURE <kept> TO <field>.
         <field> = 1.
       ENDIF.
     ENDLOOP.
@@ -27356,7 +27393,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD bapi_msg_add.
 
-    DATA lr_row TYPE REF TO data.
+    DATA lr_row  TYPE REF TO data.
+    DATA lt_name TYPE string_table.
+    DATA lv_name TYPE string.
     FIELD-SYMBOLS <ls_row> TYPE any.
     FIELD-SYMBOLS <lv_val> TYPE any.
 
@@ -27375,12 +27414,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ( n = `MESSAGE_V4 MSGV4`     v = ls_msg-v4 ) ).
 
       LOOP AT lt_value INTO DATA(ls_value) WHERE v IS NOT INITIAL.
-        DATA(lr_val) = bapi_assign_component( iv_names = ls_value-n
-                                              is_data  = <ls_row> ).
-        IF lr_val IS BOUND.
-          ASSIGN lr_val->* TO <lv_val>.
-          <lv_val> = ls_value-v.
-        ENDIF.
+        " assigned here and not through bapi_assign_component: a reference
+        " to a component of an IMPORTING parameter stays write-protected,
+        " and the write through it is MOVE_TO_LIT_NOTALLOWED_NODATA
+        SPLIT ls_value-n AT ` ` INTO TABLE lt_name.
+        LOOP AT lt_name INTO lv_name.
+          ASSIGN COMPONENT lv_name OF STRUCTURE <ls_row> TO <lv_val>.
+          IF sy-subrc = 0.
+            <lv_val> = ls_value-v.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
       ENDLOOP.
 
       IF <ls_row> IS NOT INITIAL.

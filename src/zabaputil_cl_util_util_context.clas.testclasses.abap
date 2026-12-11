@@ -9754,6 +9754,11 @@ CLASS ltcl_bds IMPLEMENTATION.
     " no CL_BDS_DOCUMENT_SET here (ABAP Cloud or this runtime): every method
     " raises the one exception - never a dump, never an empty answer that
     " reads as "no documents"
+    IF zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_false
+       AND zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_BDS_DOCUMENT_SET` ) = abap_true.
+      " a system with BDS: an unknown object has no documents, nothing raises
+      RETURN.
+    ENDIF.
     TRY.
         zabaputil_cl_util_util_context=>bds_list( classname  = `ZMY_SIGNATURES`
                                              object_key = `4711` ).

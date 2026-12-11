@@ -20,13 +20,14 @@ CLASS ltcl_test_app DEFINITION FOR TESTING.
 
     CLASS-DATA sv_var TYPE string.
     CLASS-DATA ss_tab TYPE ty_row.
-    CLASS-DATA st_tab TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
+    CLASS-DATA st_tab TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY.
 
     CLASS-METHODS class_constructor.
 
     DATA mv_val TYPE string ##NEEDED.
     DATA ms_tab TYPE ty_row ##NEEDED.
-    DATA mt_tab TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY ##NEEDED.
+    TYPES temp1_f9908b1ee3 TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY.
+DATA mt_tab TYPE temp1_f9908b1ee3 ##NEEDED.
 
   PROTECTED SECTION.
 
@@ -36,9 +37,18 @@ ENDCLASS.
 CLASS ltcl_test_app IMPLEMENTATION.
 
   METHOD class_constructor.
+    DATA temp1 LIKE st_tab.
+    DATA temp2 LIKE LINE OF temp1.
     sv_var = `test`.
-    ss_tab = VALUE #( title = `the_title` value = `the_value` ).
-    st_tab = VALUE #( ( title = `test` ) ( title = `test2` ) ).
+    CLEAR ss_tab.
+    ss_tab-title = `the_title`.
+    ss_tab-value = `the_value`.
+    CLEAR temp1.
+    temp2-title = `test`.
+    INSERT temp2 INTO TABLE temp1.
+    temp2-title = `test2`.
+    INSERT temp2 INTO TABLE temp1.
+    st_tab = temp1.
   ENDMETHOD.
 
 ENDCLASS.
@@ -148,8 +158,10 @@ CLASS ltcl_string_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD trim_horizontal_tab.
-    DATA(lv_tab) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
-    DATA(lv_val) = lv_tab && `hello` && lv_tab.
+    DATA lv_tab LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_val TYPE string.
+    lv_tab = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_val = lv_tab && `hello` && lv_tab.
     cl_abap_unit_assert=>assert_equals( exp = `hello`
                                         act = zabaputil_cl_util_util_context=>c_trim( lv_val ) ).
   ENDMETHOD.
@@ -167,32 +179,41 @@ CLASS ltcl_string_ops IMPLEMENTATION.
   METHOD trim_interleaved_blank_tab.
     " `\t \thello\t \t` - two passes (one of each) leave the inner layer
     " standing, which is what the fixed-point loop is for
-    DATA(lv_tab) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
-    DATA(lv_val) = lv_tab && ` ` && lv_tab && `hello` && lv_tab && ` ` && lv_tab.
+    DATA lv_tab LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_val TYPE string.
+    lv_tab = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_val = lv_tab && ` ` && lv_tab && `hello` && lv_tab && ` ` && lv_tab.
     cl_abap_unit_assert=>assert_equals( exp = `hello`
                                         act = zabaputil_cl_util_util_context=>c_trim( lv_val ) ).
   ENDMETHOD.
 
   METHOD trim_interleaved_deep.
-    DATA(lv_tab) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
-    DATA(lv_val) = ` ` && lv_tab && ` ` && lv_tab && ` ` && lv_tab && `x`
+    DATA lv_tab LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_val TYPE string.
+    lv_tab = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_val = ` ` && lv_tab && ` ` && lv_tab && ` ` && lv_tab && `x`
                 && lv_tab && ` ` && lv_tab && ` ` && lv_tab && ` `.
     cl_abap_unit_assert=>assert_equals( exp = `x`
                                         act = zabaputil_cl_util_util_context=>c_trim( lv_val ) ).
   ENDMETHOD.
 
   METHOD trim_only_blanks_and_tabs.
-    DATA(lv_tab) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
-    DATA(lv_val) = ` ` && lv_tab && ` ` && lv_tab && ` `.
+    DATA lv_tab LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_val TYPE string.
+    lv_tab = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_val = ` ` && lv_tab && ` ` && lv_tab && ` `.
     cl_abap_unit_assert=>assert_equals( exp = ``
                                         act = zabaputil_cl_util_util_context=>c_trim( lv_val ) ).
   ENDMETHOD.
 
   METHOD trim_keeps_inner_whitespace.
     " only the ends are stripped - a tab between two words stays
-    DATA(lv_tab) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
-    DATA(lv_exp) = `a` && lv_tab && ` b`.
-    DATA(lv_val) = ` ` && lv_tab && lv_exp && lv_tab && ` `.
+    DATA lv_tab LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_exp TYPE string.
+    DATA lv_val TYPE string.
+    lv_tab = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_exp = `a` && lv_tab && ` b`.
+    lv_val = ` ` && lv_tab && lv_exp && lv_tab && ` `.
     cl_abap_unit_assert=>assert_equals( exp = lv_exp
                                         act = zabaputil_cl_util_util_context=>c_trim( lv_val ) ).
   ENDMETHOD.
@@ -268,55 +289,158 @@ CLASS ltcl_string_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD split_basic.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>c_split( val = `a,b,c` sep = `,` ).
+    DATA lt_result TYPE string_table.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_result.
+    DATA temp4 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF lt_result.
+    DATA temp6 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF lt_result.
+    DATA temp8 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>c_split( val = `a,b,c` sep = `,` ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `a` act = lt_result[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = `b` act = lt_result[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = `c` act = lt_result[ 3 ] ).
+    temp4 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `a` act = <temp3> ).
+    temp6 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `b` act = <temp5> ).
+    temp8 = sy-tabix.
+    READ TABLE lt_result INDEX 3 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `c` act = <temp7> ).
   ENDMETHOD.
 
   METHOD split_no_sep.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>c_split( val = `hello` sep = `,` ).
+    DATA lt_result TYPE string_table.
+    FIELD-SYMBOLS <temp9> LIKE LINE OF lt_result.
+    DATA temp10 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>c_split( val = `hello` sep = `,` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `hello` act = lt_result[ 1 ] ).
+    temp10 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp9>.
+    sy-tabix = temp10.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `hello` act = <temp9> ).
   ENDMETHOD.
 
   METHOD split_multi.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>c_split( val = `one::two::three` sep = `::` ).
+    DATA lt_result TYPE string_table.
+    FIELD-SYMBOLS <temp11> LIKE LINE OF lt_result.
+    DATA temp12 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp13> LIKE LINE OF lt_result.
+    DATA temp14 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp15> LIKE LINE OF lt_result.
+    DATA temp16 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>c_split( val = `one::two::three` sep = `::` ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `one` act = lt_result[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = `two` act = lt_result[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = `three` act = lt_result[ 3 ] ).
+    temp12 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp11>.
+    sy-tabix = temp12.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `one` act = <temp11> ).
+    temp14 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp13>.
+    sy-tabix = temp14.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `two` act = <temp13> ).
+    temp16 = sy-tabix.
+    READ TABLE lt_result INDEX 3 ASSIGNING <temp15>.
+    sy-tabix = temp16.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `three` act = <temp15> ).
   ENDMETHOD.
 
   METHOD split_empty_parts.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>c_split( val = `a;;b` sep = `;` ).
+    DATA lt_result TYPE string_table.
+    FIELD-SYMBOLS <temp17> LIKE LINE OF lt_result.
+    DATA temp18 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp19> LIKE LINE OF lt_result.
+    DATA temp20 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp21> LIKE LINE OF lt_result.
+    DATA temp22 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>c_split( val = `a;;b` sep = `;` ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `a` act = lt_result[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = `` act = lt_result[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = `b` act = lt_result[ 3 ] ).
+    temp18 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp17>.
+    sy-tabix = temp18.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `a` act = <temp17> ).
+    temp20 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp19>.
+    sy-tabix = temp20.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `` act = <temp19> ).
+    temp22 = sy-tabix.
+    READ TABLE lt_result INDEX 3 ASSIGNING <temp21>.
+    sy-tabix = temp22.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `b` act = <temp21> ).
   ENDMETHOD.
 
   METHOD join_basic.
-    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) ).
+    DATA temp23 TYPE string_table.
+    DATA lt_tab LIKE temp23.
+    CLEAR temp23.
+    INSERT `a` INTO TABLE temp23.
+    INSERT `b` INTO TABLE temp23.
+    INSERT `c` INTO TABLE temp23.
+    lt_tab = temp23.
     cl_abap_unit_assert=>assert_equals( exp = `a,b,c`
                                         act = zabaputil_cl_util_util_context=>c_join( tab = lt_tab sep = `,` ) ).
   ENDMETHOD.
 
   METHOD join_empty_sep.
-    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) ).
+    DATA temp25 TYPE string_table.
+    DATA lt_tab LIKE temp25.
+    CLEAR temp25.
+    INSERT `a` INTO TABLE temp25.
+    INSERT `b` INTO TABLE temp25.
+    INSERT `c` INTO TABLE temp25.
+    lt_tab = temp25.
     cl_abap_unit_assert=>assert_equals( exp = `abc`
                                         act = zabaputil_cl_util_util_context=>c_join( tab = lt_tab ) ).
   ENDMETHOD.
 
   METHOD join_single.
-    DATA(lt_tab) = VALUE string_table( ( `hello` ) ).
+    DATA temp27 TYPE string_table.
+    DATA lt_tab LIKE temp27.
+    CLEAR temp27.
+    INSERT `hello` INTO TABLE temp27.
+    lt_tab = temp27.
     cl_abap_unit_assert=>assert_equals( exp = `hello`
                                         act = zabaputil_cl_util_util_context=>c_join( tab = lt_tab sep = `,` ) ).
   ENDMETHOD.
 
   METHOD join_empty_table.
-    DATA(lt_tab) = VALUE string_table( ).
+    DATA temp29 TYPE string_table.
+    DATA lt_tab LIKE temp29.
+    CLEAR temp29.
+    lt_tab = temp29.
     cl_abap_unit_assert=>assert_equals( exp = ``
                                         act = zabaputil_cl_util_util_context=>c_join( tab = lt_tab sep = `,` ) ).
   ENDMETHOD.
@@ -424,7 +548,8 @@ CLASS ltcl_string_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD is_blank_tabs.
-    DATA(lv_val) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_val LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_val = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>c_is_blank( lv_val ) ).
   ENDMETHOD.
 
@@ -636,48 +761,111 @@ CLASS ltcl_url_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD param_get_tab_basic.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>url_param_get_tab( `name=john&age=30` ).
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp30> LIKE LINE OF lt_result.
+    DATA temp31 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp32> LIKE LINE OF lt_result.
+    DATA temp33 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp34> LIKE LINE OF lt_result.
+    DATA temp35 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp36> LIKE LINE OF lt_result.
+    DATA temp37 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>url_param_get_tab( `name=john&age=30` ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `name` act = lt_result[ 1 ]-n ).
-    cl_abap_unit_assert=>assert_equals( exp = `john` act = lt_result[ 1 ]-v ).
-    cl_abap_unit_assert=>assert_equals( exp = `age` act = lt_result[ 2 ]-n ).
-    cl_abap_unit_assert=>assert_equals( exp = `30` act = lt_result[ 2 ]-v ).
+    temp31 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp30>.
+    sy-tabix = temp31.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `name` act = <temp30>-n ).
+    temp33 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp32>.
+    sy-tabix = temp33.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `john` act = <temp32>-v ).
+    temp35 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp34>.
+    sy-tabix = temp35.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `age` act = <temp34>-n ).
+    temp37 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp36>.
+    sy-tabix = temp37.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `30` act = <temp36>-v ).
   ENDMETHOD.
 
   METHOD param_get_tab_multiple.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>url_param_get_tab( `a=1&b=2&c=3` ).
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    lt_result = zabaputil_cl_util_util_context=>url_param_get_tab( `a=1&b=2&c=3` ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_result ) ).
   ENDMETHOD.
 
   METHOD param_get_tab_with_question.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>url_param_get_tab( `?name=john&age=30` ).
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp38> LIKE LINE OF lt_result.
+    DATA temp39 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>url_param_get_tab( `?name=john&age=30` ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `name` act = lt_result[ 1 ]-n ).
+    temp39 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp38>.
+    sy-tabix = temp39.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `name` act = <temp38>-n ).
   ENDMETHOD.
 
   METHOD param_create_url_basic.
-    DATA(lt_params) = VALUE zabaputil_cl_util_util_context=>ty_t_name_value(
-        ( n = `name` v = `john` )
-        ( n = `age` v = `30` ) ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>url_param_create_url( lt_params ).
+    DATA temp40 TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    DATA temp41 LIKE LINE OF temp40.
+    DATA lt_params LIKE temp40.
+    DATA lv_result TYPE string.
+    CLEAR temp40.
+    temp41-n = `name`.
+    temp41-v = `john`.
+    INSERT temp41 INTO TABLE temp40.
+    temp41-n = `age`.
+    temp41-v = `30`.
+    INSERT temp41 INTO TABLE temp40.
+    lt_params = temp40.
+    lv_result = zabaputil_cl_util_util_context=>url_param_create_url( lt_params ).
     cl_abap_unit_assert=>assert_equals( exp = `name=john&age=30`
                                         act = lv_result ).
   ENDMETHOD.
 
   METHOD param_create_url_single.
-    DATA(lt_params) = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `key` v = `val` ) ).
+    DATA temp42 TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    DATA temp43 LIKE LINE OF temp42.
+    DATA lt_params LIKE temp42.
+    CLEAR temp42.
+    temp43-n = `key`.
+    temp43-v = `val`.
+    INSERT temp43 INTO TABLE temp42.
+    lt_params = temp42.
     cl_abap_unit_assert=>assert_equals( exp = `key=val`
                                         act = zabaputil_cl_util_util_context=>url_param_create_url( lt_params ) ).
   ENDMETHOD.
 
   METHOD param_create_url_empty.
-    DATA(lt_params) = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ).
+    DATA temp44 TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    DATA lt_params LIKE temp44.
+    CLEAR temp44.
+    lt_params = temp44.
     cl_abap_unit_assert=>assert_equals( exp = ``
                                         act = zabaputil_cl_util_util_context=>url_param_create_url( lt_params ) ).
   ENDMETHOD.
 
   METHOD param_set_new_param.
-    DATA(lv_result) = zabaputil_cl_util_util_context=>url_param_set( url = `a=1&b=2`
+    DATA lv_result TYPE string.
+    lv_result = zabaputil_cl_util_util_context=>url_param_set( url = `a=1&b=2`
                                                      name = `c`
                                                      value = `3` ).
     " Result should contain all three params
@@ -686,7 +874,8 @@ CLASS ltcl_url_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD param_set_existing_param.
-    DATA(lv_result) = zabaputil_cl_util_util_context=>url_param_set( url = `a=1&b=2`
+    DATA lv_result TYPE string.
+    lv_result = zabaputil_cl_util_util_context=>url_param_set( url = `a=1&b=2`
                                                      name = `b`
                                                      value = `99` ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>c_contains( val = lv_result sub = `b=99` ) ).
@@ -697,9 +886,26 @@ CLASS ltcl_url_ops IMPLEMENTATION.
     " url_param_get / url_param_set look up with c_trim_lower, so the stored
     " name has to be lower case for a mixed-case URL to resolve at all. The
     " value keeps its original case.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>url_param_get_tab( `https://h/p?APP_START=MixedCase` ).
-    cl_abap_unit_assert=>assert_equals( exp = `app_start` act = lt_result[ 1 ]-n ).
-    cl_abap_unit_assert=>assert_equals( exp = `MixedCase` act = lt_result[ 1 ]-v ).
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp45> LIKE LINE OF lt_result.
+    DATA temp46 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp47> LIKE LINE OF lt_result.
+    DATA temp48 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>url_param_get_tab( `https://h/p?APP_START=MixedCase` ).
+    temp46 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp45>.
+    sy-tabix = temp46.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `app_start` act = <temp45>-n ).
+    temp48 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp47>.
+    sy-tabix = temp48.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `MixedCase` act = <temp47>-v ).
 
     cl_abap_unit_assert=>assert_equals(
         exp = `MixedCase`
@@ -924,13 +1130,17 @@ CLASS ltcl_number_conv IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD num2str_decimal_2.
+    DATA temp49 TYPE decfloat34.
+    temp49 = '3.14'.
     cl_abap_unit_assert=>assert_equals( exp = `3.14`
-                                        act = zabaputil_cl_util_util_context=>conv_number_to_string( val = CONV decfloat34( '3.14' ) decimals = 2 ) ).
+                                        act = zabaputil_cl_util_util_context=>conv_number_to_string( val = temp49 decimals = 2 ) ).
   ENDMETHOD.
 
   METHOD num2str_decimal_0.
+    DATA temp50 TYPE decfloat34.
+    temp50 = '3.14'.
     cl_abap_unit_assert=>assert_equals( exp = `3`
-                                        act = zabaputil_cl_util_util_context=>conv_number_to_string( val = CONV decfloat34( '3.14' ) decimals = 0 ) ).
+                                        act = zabaputil_cl_util_util_context=>conv_number_to_string( val = temp50 decimals = 0 ) ).
   ENDMETHOD.
 
   METHOD num2str_thousands.
@@ -939,7 +1149,8 @@ CLASS ltcl_number_conv IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD num2str_negative.
-    DATA(lv_result) = zabaputil_cl_util_util_context=>conv_number_to_string( val = -42 sep_thousands = ',' ).
+    DATA lv_result TYPE string.
+    lv_result = zabaputil_cl_util_util_context=>conv_number_to_string( val = -42 sep_thousands = ',' ).
     cl_abap_unit_assert=>assert_equals( exp = `-42` act = lv_result ).
   ENDMETHOD.
 
@@ -949,34 +1160,46 @@ CLASS ltcl_number_conv IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD str2num_integer.
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 42 )
+    DATA temp51 TYPE decfloat34.
+    temp51 = 42.
+    cl_abap_unit_assert=>assert_equals( exp = temp51
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `42` ) ).
   ENDMETHOD.
 
   METHOD str2num_negative.
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( -7 )
+    DATA temp52 TYPE decfloat34.
+    temp52 = -7.
+    cl_abap_unit_assert=>assert_equals( exp = temp52
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `-7` ) ).
   ENDMETHOD.
 
   METHOD str2num_decimal_dot.
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '3.14' )
+    DATA temp53 TYPE decfloat34.
+    temp53 = '3.14'.
+    cl_abap_unit_assert=>assert_equals( exp = temp53
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `3.14` ) ).
   ENDMETHOD.
 
   METHOD str2num_decimal_comma.
     " Comma as last separator => decimal
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '3.14' )
+    DATA temp54 TYPE decfloat34.
+    temp54 = '3.14'.
+    cl_abap_unit_assert=>assert_equals( exp = temp54
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `3,14` ) ).
   ENDMETHOD.
 
   METHOD str2num_thousands_comma.
     " Comma followed by dot => thousands separator
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1000.50' )
+    DATA temp55 TYPE decfloat34.
+    temp55 = '1000.50'.
+    cl_abap_unit_assert=>assert_equals( exp = temp55
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1,000.50` ) ).
   ENDMETHOD.
 
   METHOD str2num_invalid.
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 0 )
+    DATA temp56 TYPE decfloat34.
+    temp56 = 0.
+    cl_abap_unit_assert=>assert_equals( exp = temp56
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `abc` ) ).
   ENDMETHOD.
 
@@ -1008,49 +1231,68 @@ CLASS ltcl_date_conv IMPLEMENTATION.
 
   METHOD str_to_date_default.
     " Default format YYYY-MM-DD
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240315` )
+    DATA temp57 TYPE d.
+    temp57 = `20240315`.
+    cl_abap_unit_assert=>assert_equals( exp = temp57
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( `2024-03-15` ) ).
   ENDMETHOD.
 
   METHOD str_to_date_dd_mm_yyyy.
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240315` )
+    DATA temp58 TYPE d.
+    temp58 = `20240315`.
+    cl_abap_unit_assert=>assert_equals( exp = temp58
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( val = `15.03.2024`
                                                                                    format = `DD.MM.YYYY` ) ).
   ENDMETHOD.
 
   METHOD str_to_date_mm_dd_yyyy.
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240315` )
+    DATA temp59 TYPE d.
+    temp59 = `20240315`.
+    cl_abap_unit_assert=>assert_equals( exp = temp59
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( val = `03/15/2024`
                                                                                    format = `MM/DD/YYYY` ) ).
   ENDMETHOD.
 
   METHOD str_to_date_no_separators.
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240315` )
+    DATA temp60 TYPE d.
+    temp60 = `20240315`.
+    cl_abap_unit_assert=>assert_equals( exp = temp60
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( val = `20240315`
                                                                                    format = `YYYYMMDD` ) ).
   ENDMETHOD.
 
   METHOD date_to_str_default.
+    DATA temp61 TYPE d.
+    temp61 = `20240315`.
     cl_abap_unit_assert=>assert_equals( exp = `2024-03-15`
-                                        act = zabaputil_cl_util_util_context=>conv_date_to_string( CONV d( `20240315` ) ) ).
+                                        act = zabaputil_cl_util_util_context=>conv_date_to_string( temp61 ) ).
   ENDMETHOD.
 
   METHOD date_to_str_dd_mm_yyyy.
+    DATA temp62 TYPE d.
+    temp62 = `20240315`.
     cl_abap_unit_assert=>assert_equals( exp = `15.03.2024`
-                                        act = zabaputil_cl_util_util_context=>conv_date_to_string( val = CONV d( `20240315` )
+                                        act = zabaputil_cl_util_util_context=>conv_date_to_string( val = temp62
                                                                                    format = `DD.MM.YYYY` ) ).
   ENDMETHOD.
 
   METHOD date_to_str_custom_sep.
+    DATA temp63 TYPE d.
+    temp63 = `20240315`.
     cl_abap_unit_assert=>assert_equals( exp = `03/15/2024`
-                                        act = zabaputil_cl_util_util_context=>conv_date_to_string( val = CONV d( `20240315` )
+                                        act = zabaputil_cl_util_util_context=>conv_date_to_string( val = temp63
                                                                                    format = `MM/DD/YYYY` ) ).
   ENDMETHOD.
 
   METHOD roundtrip.
-    DATA(lv_date) = CONV d( `20241225` ).
-    DATA(lv_str) = zabaputil_cl_util_util_context=>conv_date_to_string( lv_date ).
-    DATA(lv_back) = zabaputil_cl_util_util_context=>conv_string_to_date( lv_str ).
+    DATA temp64 TYPE d.
+    DATA lv_date LIKE temp64.
+    DATA lv_str TYPE string.
+    DATA lv_back TYPE d.
+    temp64 = `20241225`.
+    lv_date = temp64.
+    lv_str = zabaputil_cl_util_util_context=>conv_date_to_string( lv_date ).
+    lv_back = zabaputil_cl_util_util_context=>conv_string_to_date( lv_str ).
     cl_abap_unit_assert=>assert_equals( exp = lv_date act = lv_back ).
   ENDMETHOD.
 
@@ -1119,13 +1361,36 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
 
   METHOD bintab_flat_lines.
     TYPES ty_x4 TYPE x LENGTH 4.
-    DATA lt_bin TYPE STANDARD TABLE OF ty_x4 WITH EMPTY KEY.
-    zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = CONV xstring( `AABBCCDDEE` )
+    TYPES temp3 TYPE STANDARD TABLE OF ty_x4 WITH DEFAULT KEY.
+DATA lt_bin TYPE temp3.
+    DATA temp65 TYPE xstring.
+    DATA temp66 TYPE ty_x4.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF lt_bin.
+    DATA temp2 LIKE sy-tabix.
+    DATA temp67 TYPE ty_x4.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF lt_bin.
+    DATA temp4 LIKE sy-tabix.
+    temp65 = `AABBCCDDEE`.
+    zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = temp65
                                                            IMPORTING result = lt_bin ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_bin ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV ty_x4( `AABBCCDD` ) act = lt_bin[ 1 ] ).
+    temp66 = `AABBCCDD`.
+    temp2 = sy-tabix.
+    READ TABLE lt_bin INDEX 1 ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp66 act = <temp1> ).
     " the last line is padded with zero bytes
-    cl_abap_unit_assert=>assert_equals( exp = CONV ty_x4( `EE000000` ) act = lt_bin[ 2 ] ).
+    temp67 = `EE000000`.
+    temp4 = sy-tabix.
+    READ TABLE lt_bin INDEX 2 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp67 act = <temp3> ).
   ENDMETHOD.
 
   METHOD bintab_struct_lines.
@@ -1134,18 +1399,41 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
       BEGIN OF ty_s_line,
         line TYPE x LENGTH 3,
       END OF ty_s_line.
-    DATA lt_bin TYPE STANDARD TABLE OF ty_s_line WITH EMPTY KEY.
-    zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = CONV xstring( `010203040506` )
+    TYPES temp4 TYPE STANDARD TABLE OF ty_s_line WITH DEFAULT KEY.
+DATA lt_bin TYPE temp4.
+    DATA temp68 TYPE xstring.
+    DATA temp69 TYPE xstring.
+    DATA temp5 TYPE xstring.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF lt_bin.
+    DATA temp2 LIKE sy-tabix.
+    temp68 = `010203040506`.
+    zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = temp68
                                                            IMPORTING result = lt_bin ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_bin ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `040506` ) act = CONV xstring( lt_bin[ 2 ]-line ) ).
+    temp69 = `040506`.
+    temp2 = sy-tabix.
+    READ TABLE lt_bin INDEX 2 ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp5 = <temp1>-line.
+    cl_abap_unit_assert=>assert_equals( exp = temp69 act = temp5 ).
   ENDMETHOD.
 
   METHOD bintab_empty.
     TYPES ty_x4 TYPE x LENGTH 4.
-    DATA lt_bin TYPE STANDARD TABLE OF ty_x4 WITH EMPTY KEY.
-    lt_bin = VALUE #( ( CONV ty_x4( `FFFFFFFF` ) ) ).
-    zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = VALUE xstring( )
+    TYPES temp5 TYPE STANDARD TABLE OF ty_x4 WITH DEFAULT KEY.
+DATA lt_bin TYPE temp5.
+    DATA temp70 LIKE lt_bin.
+    DATA temp6 LIKE LINE OF temp70.
+    DATA temp72 TYPE xstring.
+    CLEAR temp70.
+    temp6 = `FFFFFFFF`.
+    INSERT temp6 INTO TABLE temp70.
+    lt_bin = temp70.
+    CLEAR temp72.
+    zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = temp72
                                                            IMPORTING result = lt_bin ).
     cl_abap_unit_assert=>assert_initial( lt_bin ).
   ENDMETHOD.
@@ -1153,11 +1441,12 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
   METHOD conv_exit_unknown_exit.
     " an exit that does not exist raises, with a text - VALUE stays
     DATA lv_value TYPE string VALUE `ABC`.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>conv_exit( EXPORTING convexit = `ZZNONE`
                                               CHANGING  value    = lv_value ).
         cl_abap_unit_assert=>fail( `no exception` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
         cl_abap_unit_assert=>assert_not_initial( lx_error->get_text( ) ).
     ENDTRY.
     cl_abap_unit_assert=>assert_equals( exp = `ABC` act = lv_value ).
@@ -1183,17 +1472,59 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
 
   METHOD value_eq.
     " no `*` - EQ; a `+` is no wildcard here, it stays a character
-    DATA(lt_range) = zabaputil_cl_util_util_context=>filter_get_range_by_value( `A+B` ).
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    FIELD-SYMBOLS <temp73> LIKE LINE OF lt_range.
+    DATA temp74 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp75> LIKE LINE OF lt_range.
+    DATA temp76 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp77> LIKE LINE OF lt_range.
+    DATA temp78 LIKE sy-tabix.
+    lt_range = zabaputil_cl_util_util_context=>filter_get_range_by_value( `A+B` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_range ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `I`   act = lt_range[ 1 ]-sign ).
-    cl_abap_unit_assert=>assert_equals( exp = `EQ`  act = lt_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `A+B` act = lt_range[ 1 ]-low ).
+    temp74 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp73>.
+    sy-tabix = temp74.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `I`   act = <temp73>-sign ).
+    temp76 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp75>.
+    sy-tabix = temp76.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `EQ`  act = <temp75>-option ).
+    temp78 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp77>.
+    sy-tabix = temp78.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A+B` act = <temp77>-low ).
   ENDMETHOD.
 
   METHOD value_cp.
-    DATA(lt_range) = zabaputil_cl_util_util_context=>filter_get_range_by_value( `MAT*` ).
-    cl_abap_unit_assert=>assert_equals( exp = `CP`   act = lt_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `MAT*` act = lt_range[ 1 ]-low ).
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    FIELD-SYMBOLS <temp79> LIKE LINE OF lt_range.
+    DATA temp80 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp81> LIKE LINE OF lt_range.
+    DATA temp82 LIKE sy-tabix.
+    lt_range = zabaputil_cl_util_util_context=>filter_get_range_by_value( `MAT*` ).
+    temp80 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp79>.
+    sy-tabix = temp80.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `CP`   act = <temp79>-option ).
+    temp82 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp81>.
+    sy-tabix = temp82.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `MAT*` act = <temp81>-low ).
   ENDMETHOD.
 
   METHOD value_initial.
@@ -1201,61 +1532,126 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD value_t_sorted_distinct.
-    DATA(lt_range) = zabaputil_cl_util_util_context=>filter_get_range_t_by_value_t(
-        VALUE #( ( `B` ) ( `A*` ) ( `B` ) ) ).
+    DATA temp83 TYPE string_table.
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    FIELD-SYMBOLS <temp85> LIKE LINE OF lt_range.
+    DATA temp86 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp87> LIKE LINE OF lt_range.
+    DATA temp88 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp89> LIKE LINE OF lt_range.
+    DATA temp90 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp91> LIKE LINE OF lt_range.
+    DATA temp92 LIKE sy-tabix.
+    CLEAR temp83.
+    INSERT `B` INTO TABLE temp83.
+    INSERT `A*` INTO TABLE temp83.
+    INSERT `B` INTO TABLE temp83.
+    lt_range = zabaputil_cl_util_util_context=>filter_get_range_t_by_value_t(
+        temp83 ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_range ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `A*` act = lt_range[ 1 ]-low ).
-    cl_abap_unit_assert=>assert_equals( exp = `CP` act = lt_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `B`  act = lt_range[ 2 ]-low ).
-    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = lt_range[ 2 ]-option ).
+    temp86 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp85>.
+    sy-tabix = temp86.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A*` act = <temp85>-low ).
+    temp88 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp87>.
+    sy-tabix = temp88.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `CP` act = <temp87>-option ).
+    temp90 = sy-tabix.
+    READ TABLE lt_range INDEX 2 ASSIGNING <temp89>.
+    sy-tabix = temp90.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `B`  act = <temp89>-low ).
+    temp92 = sy-tabix.
+    READ TABLE lt_range INDEX 2 ASSIGNING <temp91>.
+    sy-tabix = temp92.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = <temp91>-option ).
   ENDMETHOD.
 
   METHOD value_t_keeps_blank.
     " an empty value asks for "blank" on purpose - it is not dropped
-    DATA(lt_range) = zabaputil_cl_util_util_context=>filter_get_range_t_by_value_t(
-        VALUE #( ( `` ) ( `X` ) ) ).
+    DATA temp93 TYPE string_table.
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    FIELD-SYMBOLS <temp95> LIKE LINE OF lt_range.
+    DATA temp96 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp97> LIKE LINE OF lt_range.
+    DATA temp98 LIKE sy-tabix.
+    CLEAR temp93.
+    INSERT `` INTO TABLE temp93.
+    INSERT `X` INTO TABLE temp93.
+    lt_range = zabaputil_cl_util_util_context=>filter_get_range_t_by_value_t(
+        temp93 ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_range ) ).
-    cl_abap_unit_assert=>assert_equals( exp = ``   act = lt_range[ 1 ]-low ).
-    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = lt_range[ 1 ]-option ).
+    temp96 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp95>.
+    sy-tabix = temp96.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = ``   act = <temp95>-low ).
+    temp98 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp97>.
+    sy-tabix = temp98.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = <temp97>-option ).
   ENDMETHOD.
 
   METHOD token_eq.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `=100` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `=100` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `EQ` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `100` act = ls_range-low ).
   ENDMETHOD.
 
   METHOD token_lt.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<50` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<50` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `LT` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `50` act = ls_range-low ).
   ENDMETHOD.
 
   METHOD token_le.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<=50` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<=50` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `LE` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `50` act = ls_range-low ).
   ENDMETHOD.
 
   METHOD token_gt.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `>10` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `>10` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `GT` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `10` act = ls_range-low ).
   ENDMETHOD.
 
   METHOD token_ge.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `>=10` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `>=10` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `GE` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `10` act = ls_range-low ).
   ENDMETHOD.
 
   METHOD token_cp.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `*test*` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `*test*` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `CP` act = ls_range-option ).
     " the pattern keeps its asterisks - they make it a pattern for IN and LIKE
@@ -1263,7 +1659,8 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD token_bt.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `10...20` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `10...20` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `BT` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `10` act = ls_range-low ).
@@ -1272,7 +1669,8 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
 
   METHOD token_plain_value.
     " Plain value without operator means EQ
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `hello` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `hello` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `EQ` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `hello` act = ls_range-low ).
@@ -1281,7 +1679,8 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
   METHOD token_empty_value.
     " the empty-value token of filter_get_token_range_mapping - it was read
     " as LT `leer>`
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<leer>` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<leer>` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `EQ` act = ls_range-option ).
     cl_abap_unit_assert=>assert_initial( ls_range-low ).
@@ -1293,94 +1692,371 @@ CLASS ltcl_filter_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD sql_where_eq.
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-        ( name = `STATUS` t_range = VALUE #( ( sign = `I` option = `EQ` low = `A` ) ) ) ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    DATA temp99 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp100 LIKE LINE OF temp99.
+    DATA temp7 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp8 LIKE LINE OF temp7.
+    DATA lt_filter LIKE temp99.
+    DATA lv_result TYPE string.
+    CLEAR temp99.
+    temp100-name = `STATUS`.
+    CLEAR temp7.
+    temp8-sign = `I`.
+    temp8-option = `EQ`.
+    temp8-low = `A`.
+    INSERT temp8 INTO TABLE temp7.
+    temp100-t_range = temp7.
+    INSERT temp100 INTO TABLE temp99.
+    lt_filter = temp99.
+    lv_result = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
     cl_abap_unit_assert=>assert_equals( exp = `( STATUS = 'A' )` act = lv_result ).
   ENDMETHOD.
 
   METHOD sql_where_bt.
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-        ( name = `AMOUNT` t_range = VALUE #( ( sign = `I` option = `BT` low = `10` high = `20` ) ) ) ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    DATA temp101 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp102 LIKE LINE OF temp101.
+    DATA temp9 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp10 LIKE LINE OF temp9.
+    DATA lt_filter LIKE temp101.
+    DATA lv_result TYPE string.
+    CLEAR temp101.
+    temp102-name = `AMOUNT`.
+    CLEAR temp9.
+    temp10-sign = `I`.
+    temp10-option = `BT`.
+    temp10-low = `10`.
+    temp10-high = `20`.
+    INSERT temp10 INTO TABLE temp9.
+    temp102-t_range = temp9.
+    INSERT temp102 INTO TABLE temp101.
+    lt_filter = temp101.
+    lv_result = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
     cl_abap_unit_assert=>assert_equals( exp = `( AMOUNT BETWEEN '10' AND '20' )` act = lv_result ).
   ENDMETHOD.
 
   METHOD sql_where_cp.
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-        ( name = `NAME` t_range = VALUE #( ( sign = `I` option = `CP` low = `*test*` ) ) ) ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    DATA temp103 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp104 LIKE LINE OF temp103.
+    DATA temp11 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp12 LIKE LINE OF temp11.
+    DATA lt_filter LIKE temp103.
+    DATA lv_result TYPE string.
+    CLEAR temp103.
+    temp104-name = `NAME`.
+    CLEAR temp11.
+    temp12-sign = `I`.
+    temp12-option = `CP`.
+    temp12-low = `*test*`.
+    INSERT temp12 INTO TABLE temp11.
+    temp104-t_range = temp11.
+    INSERT temp104 INTO TABLE temp103.
+    lt_filter = temp103.
+    lv_result = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
     cl_abap_unit_assert=>assert_equals( exp = `( NAME LIKE '%test%' ESCAPE '#' )` act = lv_result ).
   ENDMETHOD.
 
   METHOD sql_where_multiple_fields.
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-        ( name = `A` t_range = VALUE #( ( sign = `I` option = `EQ` low = `1` ) ) )
-        ( name = `B` t_range = VALUE #( ( sign = `I` option = `EQ` low = `2` ) ) ) ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    DATA temp105 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp106 LIKE LINE OF temp105.
+    DATA temp13 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp14 LIKE LINE OF temp13.
+    DATA temp15 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp16 LIKE LINE OF temp15.
+    DATA lt_filter LIKE temp105.
+    DATA lv_result TYPE string.
+    CLEAR temp105.
+    temp106-name = `A`.
+    CLEAR temp13.
+    temp14-sign = `I`.
+    temp14-option = `EQ`.
+    temp14-low = `1`.
+    INSERT temp14 INTO TABLE temp13.
+    temp106-t_range = temp13.
+    INSERT temp106 INTO TABLE temp105.
+    temp106-name = `B`.
+    CLEAR temp15.
+    temp16-sign = `I`.
+    temp16-option = `EQ`.
+    temp16-low = `2`.
+    INSERT temp16 INTO TABLE temp15.
+    temp106-t_range = temp15.
+    INSERT temp106 INTO TABLE temp105.
+    lt_filter = temp105.
+    lv_result = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
     cl_abap_unit_assert=>assert_equals( exp = `( A = '1' ) AND ( B = '2' )` act = lv_result ).
   ENDMETHOD.
 
   METHOD sql_where_exclude.
     " Sign E with EQ should become NE
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-        ( name = `STATUS` t_range = VALUE #( ( sign = `E` option = `EQ` low = `X` ) ) ) ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    DATA temp107 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp108 LIKE LINE OF temp107.
+    DATA temp17 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp18 LIKE LINE OF temp17.
+    DATA lt_filter LIKE temp107.
+    DATA lv_result TYPE string.
+    CLEAR temp107.
+    temp108-name = `STATUS`.
+    CLEAR temp17.
+    temp18-sign = `E`.
+    temp18-option = `EQ`.
+    temp18-low = `X`.
+    INSERT temp18 INTO TABLE temp17.
+    temp108-t_range = temp17.
+    INSERT temp108 INTO TABLE temp107.
+    lt_filter = temp107.
+    lv_result = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
     cl_abap_unit_assert=>assert_equals( exp = `( STATUS <> 'X' )` act = lv_result ).
   ENDMETHOD.
 
   METHOD sql_roundtrip_eq.
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `STATUS = 'A'` ).
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp109> LIKE LINE OF lt_filter.
+    DATA temp110 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp111> LIKE LINE OF lt_filter.
+    DATA temp112 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp19> LIKE LINE OF <temp111>-t_range.
+    DATA temp20 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp113> LIKE LINE OF lt_filter.
+    DATA temp114 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp21> LIKE LINE OF <temp113>-t_range.
+    DATA temp22 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `STATUS = 'A'` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_filter ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `STATUS` act = lt_filter[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = lt_filter[ 1 ]-t_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `A` act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
+    temp110 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp109>.
+    sy-tabix = temp110.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `STATUS` act = <temp109>-name ).
+    temp112 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp111>.
+    sy-tabix = temp112.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp20 = sy-tabix.
+    READ TABLE <temp111>-t_range INDEX 1 ASSIGNING <temp19>.
+    sy-tabix = temp20.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = <temp19>-option ).
+    temp114 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp113>.
+    sy-tabix = temp114.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp22 = sy-tabix.
+    READ TABLE <temp113>-t_range INDEX 1 ASSIGNING <temp21>.
+    sy-tabix = temp22.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A` act = <temp21>-low ).
   ENDMETHOD.
 
   METHOD sql_roundtrip_bt.
     " After BETWEEN-fix: works without parentheses too
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `AMOUNT BETWEEN '10' AND '20'` ).
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp115> LIKE LINE OF lt_filter.
+    DATA temp116 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp23> LIKE LINE OF <temp115>-t_range.
+    DATA temp24 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp117> LIKE LINE OF lt_filter.
+    DATA temp118 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp25> LIKE LINE OF <temp117>-t_range.
+    DATA temp26 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp119> LIKE LINE OF lt_filter.
+    DATA temp120 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp27> LIKE LINE OF <temp119>-t_range.
+    DATA temp28 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `AMOUNT BETWEEN '10' AND '20'` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_filter ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `BT` act = lt_filter[ 1 ]-t_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `10` act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
-    cl_abap_unit_assert=>assert_equals( exp = `20` act = lt_filter[ 1 ]-t_range[ 1 ]-high ).
+    temp116 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp115>.
+    sy-tabix = temp116.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp24 = sy-tabix.
+    READ TABLE <temp115>-t_range INDEX 1 ASSIGNING <temp23>.
+    sy-tabix = temp24.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `BT` act = <temp23>-option ).
+    temp118 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp117>.
+    sy-tabix = temp118.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp26 = sy-tabix.
+    READ TABLE <temp117>-t_range INDEX 1 ASSIGNING <temp25>.
+    sy-tabix = temp26.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `10` act = <temp25>-low ).
+    temp120 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp119>.
+    sy-tabix = temp120.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp28 = sy-tabix.
+    READ TABLE <temp119>-t_range INDEX 1 ASSIGNING <temp27>.
+    sy-tabix = temp28.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `20` act = <temp27>-high ).
   ENDMETHOD.
 
   METHOD sql_roundtrip_like.
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `NAME LIKE '%hello%'` ).
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp121> LIKE LINE OF lt_filter.
+    DATA temp122 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp29> LIKE LINE OF <temp121>-t_range.
+    DATA temp30 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp123> LIKE LINE OF lt_filter.
+    DATA temp124 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp31> LIKE LINE OF <temp123>-t_range.
+    DATA temp32 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `NAME LIKE '%hello%'` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_filter ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `CP` act = lt_filter[ 1 ]-t_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `*hello*` act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
+    temp122 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp121>.
+    sy-tabix = temp122.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp30 = sy-tabix.
+    READ TABLE <temp121>-t_range INDEX 1 ASSIGNING <temp29>.
+    sy-tabix = temp30.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `CP` act = <temp29>-option ).
+    temp124 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp123>.
+    sy-tabix = temp124.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp32 = sy-tabix.
+    READ TABLE <temp123>-t_range INDEX 1 ASSIGNING <temp31>.
+    sy-tabix = temp32.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `*hello*` act = <temp31>-low ).
   ENDMETHOD.
 
   METHOD token_range_mapping.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>filter_get_token_range_mapping( ).
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp125> LIKE LINE OF lt_result.
+    DATA temp126 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp127> LIKE LINE OF lt_result.
+    DATA temp128 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp129> LIKE LINE OF lt_result.
+    DATA temp130 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp131> LIKE LINE OF lt_result.
+    DATA temp132 LIKE sy-tabix.
+    lt_result = zabaputil_cl_util_util_context=>filter_get_token_range_mapping( ).
     cl_abap_unit_assert=>assert_not_initial( lt_result ).
     " Verify core mappings
-    cl_abap_unit_assert=>assert_equals( exp = `={LOW}` act = lt_result[ n = `EQ` ]-v ).
-    cl_abap_unit_assert=>assert_equals( exp = `<{LOW}` act = lt_result[ n = `LT` ]-v ).
-    cl_abap_unit_assert=>assert_equals( exp = `>{LOW}` act = lt_result[ n = `GT` ]-v ).
-    cl_abap_unit_assert=>assert_equals( exp = `{LOW}...{HIGH}` act = lt_result[ n = `BT` ]-v ).
+    temp126 = sy-tabix.
+    READ TABLE lt_result WITH KEY n = `EQ` ASSIGNING <temp125>.
+    sy-tabix = temp126.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `={LOW}` act = <temp125>-v ).
+    temp128 = sy-tabix.
+    READ TABLE lt_result WITH KEY n = `LT` ASSIGNING <temp127>.
+    sy-tabix = temp128.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `<{LOW}` act = <temp127>-v ).
+    temp130 = sy-tabix.
+    READ TABLE lt_result WITH KEY n = `GT` ASSIGNING <temp129>.
+    sy-tabix = temp130.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `>{LOW}` act = <temp129>-v ).
+    temp132 = sy-tabix.
+    READ TABLE lt_result WITH KEY n = `BT` ASSIGNING <temp131>.
+    sy-tabix = temp132.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `{LOW}...{HIGH}` act = <temp131>-v ).
   ENDMETHOD.
 
   METHOD filter_itab_basic.
     TYPES: BEGIN OF ty_row, name TYPE string, status TYPE string, END OF ty_row.
-    DATA lt_tab TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `A` status = `open` )
-                      ( name = `B` status = `closed` )
-                      ( name = `C` status = `open` ) ).
+    TYPES temp6 TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY.
+DATA lt_tab TYPE temp6.
+    DATA temp133 LIKE lt_tab.
+    DATA temp134 LIKE LINE OF temp133.
+    DATA temp135 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp136 LIKE LINE OF temp135.
+    DATA temp33 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp34 LIKE LINE OF temp33.
+    DATA lt_filter LIKE temp135.
+    FIELD-SYMBOLS <temp137> LIKE LINE OF lt_tab.
+    DATA temp138 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp139> LIKE LINE OF lt_tab.
+    DATA temp140 LIKE sy-tabix.
+    CLEAR temp133.
+    temp134-name = `A`.
+    temp134-status = `open`.
+    INSERT temp134 INTO TABLE temp133.
+    temp134-name = `B`.
+    temp134-status = `closed`.
+    INSERT temp134 INTO TABLE temp133.
+    temp134-name = `C`.
+    temp134-status = `open`.
+    INSERT temp134 INTO TABLE temp133.
+    lt_tab = temp133.
 
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-        ( name = `STATUS` t_range = VALUE #( ( sign = `I` option = `EQ` low = `open` ) ) ) ).
+    CLEAR temp135.
+    temp136-name = `STATUS`.
+    CLEAR temp33.
+    temp34-sign = `I`.
+    temp34-option = `EQ`.
+    temp34-low = `open`.
+    INSERT temp34 INTO TABLE temp33.
+    temp136-t_range = temp33.
+    INSERT temp136 INTO TABLE temp135.
+    lt_filter = temp135.
 
     zabaputil_cl_util_util_context=>filter_itab( EXPORTING filter = lt_filter CHANGING val = lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_tab ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `A` act = lt_tab[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `C` act = lt_tab[ 2 ]-name ).
+    temp138 = sy-tabix.
+    READ TABLE lt_tab INDEX 1 ASSIGNING <temp137>.
+    sy-tabix = temp138.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A` act = <temp137>-name ).
+    temp140 = sy-tabix.
+    READ TABLE lt_tab INDEX 2 ASSIGNING <temp139>.
+    sy-tabix = temp140.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `C` act = <temp139>-name ).
   ENDMETHOD.
 
   METHOD sql_by_string_basic.
-    DATA(ls_result) = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `SELECT FROM MARA WHERE MTART = 'FERT'` ).
+    DATA ls_result TYPE zabaputil_cl_util_util_context=>ty_s_sql.
+    ls_result = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `SELECT FROM MARA WHERE MTART = 'FERT'` ).
     cl_abap_unit_assert=>assert_equals( exp = `MARA` act = ls_result-tabname ).
     cl_abap_unit_assert=>assert_not_initial( ls_result-where ).
   ENDMETHOD.
@@ -1436,15 +2112,35 @@ CLASS ltcl_deep_ops IMPLEMENTATION.
 
   METHOD equals_same_structure.
     TYPES: BEGIN OF ty, a TYPE string, b TYPE i, END OF ty.
-    DATA(ls_a) = VALUE ty( a = `x` b = 1 ).
-    DATA(ls_b) = VALUE ty( a = `x` b = 1 ).
+    DATA temp141 TYPE ty.
+    DATA ls_a LIKE temp141.
+    DATA temp142 TYPE ty.
+    DATA ls_b LIKE temp142.
+    CLEAR temp141.
+    temp141-a = `x`.
+    temp141-b = 1.
+    ls_a = temp141.
+    CLEAR temp142.
+    temp142-a = `x`.
+    temp142-b = 1.
+    ls_b = temp142.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_equals( a = ls_a b = ls_b ) ).
   ENDMETHOD.
 
   METHOD equals_different_structure.
     TYPES: BEGIN OF ty, a TYPE string, b TYPE i, END OF ty.
-    DATA(ls_a) = VALUE ty( a = `x` b = 1 ).
-    DATA(ls_b) = VALUE ty( a = `x` b = 2 ).
+    DATA temp143 TYPE ty.
+    DATA ls_a LIKE temp143.
+    DATA temp144 TYPE ty.
+    DATA ls_b LIKE temp144.
+    CLEAR temp143.
+    temp143-a = `x`.
+    temp143-b = 1.
+    ls_a = temp143.
+    CLEAR temp144.
+    temp144-a = `x`.
+    temp144-b = 2.
+    ls_b = temp144.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = ls_a b = ls_b ) ).
   ENDMETHOD.
 
@@ -1471,9 +2167,19 @@ CLASS ltcl_deep_ops IMPLEMENTATION.
   METHOD equals_unlike_kinds.
     " a structure, a table or a reference is only ever equal to its own kind
     TYPES: BEGIN OF ty, a TYPE string, b TYPE i, END OF ty.
-    DATA(ls_row) = VALUE ty( a = `x` b = 1 ).
-    DATA(lt_rows) = VALUE string_table( ( `x` ) ).
-    DATA(lr_row) = REF #( ls_row ).
+    DATA temp145 TYPE ty.
+    DATA ls_row LIKE temp145.
+    DATA temp146 TYPE string_table.
+    DATA lt_rows LIKE temp146.
+    DATA lr_row LIKE REF TO ls_row.
+    CLEAR temp145.
+    temp145-a = `x`.
+    temp145-b = 1.
+    ls_row = temp145.
+    CLEAR temp146.
+    INSERT `x` INTO TABLE temp146.
+    lt_rows = temp146.
+    GET REFERENCE OF ls_row INTO lr_row.
 
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = ls_row b = 1 ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>data_equals( a = `x` b = lt_rows ) ).
@@ -1485,34 +2191,96 @@ CLASS ltcl_deep_ops IMPLEMENTATION.
 
   METHOD diff_no_change.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE string, END OF ty.
-    DATA(ls_old) = VALUE ty( name = `A` value = `1` ).
-    DATA(ls_new) = VALUE ty( name = `A` value = `1` ).
-    DATA(lt_diff) = zabaputil_cl_util_util_context=>data_diff( old = ls_old new = ls_new ).
+    DATA temp148 TYPE ty.
+    DATA ls_old LIKE temp148.
+    DATA temp149 TYPE ty.
+    DATA ls_new LIKE temp149.
+    DATA lt_diff TYPE zabaputil_cl_util_util_context=>ty_t_field_diff.
+    CLEAR temp148.
+    temp148-name = `A`.
+    temp148-value = `1`.
+    ls_old = temp148.
+    CLEAR temp149.
+    temp149-name = `A`.
+    temp149-value = `1`.
+    ls_new = temp149.
+    lt_diff = zabaputil_cl_util_util_context=>data_diff( old = ls_old new = ls_new ).
     cl_abap_unit_assert=>assert_equals( exp = 0 act = lines( lt_diff ) ).
   ENDMETHOD.
 
   METHOD diff_one_field.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE string, END OF ty.
-    DATA(ls_old) = VALUE ty( name = `A` value = `1` ).
-    DATA(ls_new) = VALUE ty( name = `A` value = `2` ).
-    DATA(lt_diff) = zabaputil_cl_util_util_context=>data_diff( old = ls_old new = ls_new ).
+    DATA temp150 TYPE ty.
+    DATA ls_old LIKE temp150.
+    DATA temp151 TYPE ty.
+    DATA ls_new LIKE temp151.
+    DATA lt_diff TYPE zabaputil_cl_util_util_context=>ty_t_field_diff.
+    FIELD-SYMBOLS <temp152> LIKE LINE OF lt_diff.
+    DATA temp153 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp154> LIKE LINE OF lt_diff.
+    DATA temp155 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp156> LIKE LINE OF lt_diff.
+    DATA temp157 LIKE sy-tabix.
+    CLEAR temp150.
+    temp150-name = `A`.
+    temp150-value = `1`.
+    ls_old = temp150.
+    CLEAR temp151.
+    temp151-name = `A`.
+    temp151-value = `2`.
+    ls_new = temp151.
+    lt_diff = zabaputil_cl_util_util_context=>data_diff( old = ls_old new = ls_new ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_diff ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `VALUE` act = lt_diff[ 1 ]-fieldname ).
-    cl_abap_unit_assert=>assert_equals( exp = `1` act = lt_diff[ 1 ]-old_value ).
-    cl_abap_unit_assert=>assert_equals( exp = `2` act = lt_diff[ 1 ]-new_value ).
+    temp153 = sy-tabix.
+    READ TABLE lt_diff INDEX 1 ASSIGNING <temp152>.
+    sy-tabix = temp153.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `VALUE` act = <temp152>-fieldname ).
+    temp155 = sy-tabix.
+    READ TABLE lt_diff INDEX 1 ASSIGNING <temp154>.
+    sy-tabix = temp155.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `1` act = <temp154>-old_value ).
+    temp157 = sy-tabix.
+    READ TABLE lt_diff INDEX 1 ASSIGNING <temp156>.
+    sy-tabix = temp157.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `2` act = <temp156>-new_value ).
   ENDMETHOD.
 
   METHOD diff_multiple_fields.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE string, END OF ty.
-    DATA(ls_old) = VALUE ty( name = `A` value = `1` ).
-    DATA(ls_new) = VALUE ty( name = `B` value = `2` ).
-    DATA(lt_diff) = zabaputil_cl_util_util_context=>data_diff( old = ls_old new = ls_new ).
+    DATA temp158 TYPE ty.
+    DATA ls_old LIKE temp158.
+    DATA temp159 TYPE ty.
+    DATA ls_new LIKE temp159.
+    DATA lt_diff TYPE zabaputil_cl_util_util_context=>ty_t_field_diff.
+    CLEAR temp158.
+    temp158-name = `A`.
+    temp158-value = `1`.
+    ls_old = temp158.
+    CLEAR temp159.
+    temp159-name = `B`.
+    temp159-value = `2`.
+    ls_new = temp159.
+    lt_diff = zabaputil_cl_util_util_context=>data_diff( old = ls_old new = ls_new ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_diff ) ).
   ENDMETHOD.
 
   METHOD get_by_path_simple.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE string, END OF ty.
-    DATA(ls_data) = VALUE ty( name = `hello` value = `world` ).
+    DATA temp160 TYPE ty.
+    DATA ls_data LIKE temp160.
+    CLEAR temp160.
+    temp160-name = `hello`.
+    temp160-value = `world`.
+    ls_data = temp160.
     cl_abap_unit_assert=>assert_equals( exp = `hello`
                                         act = zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data path = `name` ) ).
   ENDMETHOD.
@@ -1520,14 +2288,24 @@ CLASS ltcl_deep_ops IMPLEMENTATION.
   METHOD get_by_path_nested.
     TYPES: BEGIN OF ty_inner, city TYPE string, END OF ty_inner.
     TYPES: BEGIN OF ty, name TYPE string, address TYPE ty_inner, END OF ty.
-    DATA(ls_data) = VALUE ty( name = `John` address = VALUE #( city = `Berlin` ) ).
+    DATA temp161 TYPE ty.
+    DATA ls_data LIKE temp161.
+    CLEAR temp161.
+    temp161-name = `John`.
+    CLEAR temp161-address.
+    temp161-address-city = `Berlin`.
+    ls_data = temp161.
     cl_abap_unit_assert=>assert_equals( exp = `Berlin`
                                         act = zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data path = `address-city` ) ).
   ENDMETHOD.
 
   METHOD get_by_path_invalid.
     TYPES: BEGIN OF ty, name TYPE string, END OF ty.
-    DATA(ls_data) = VALUE ty( name = `hello` ).
+    DATA temp162 TYPE ty.
+    DATA ls_data LIKE temp162.
+    CLEAR temp162.
+    temp162-name = `hello`.
+    ls_data = temp162.
     cl_abap_unit_assert=>assert_equals( exp = ``
                                         act = zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data path = `nonexistent` ) ).
   ENDMETHOD.
@@ -1587,84 +2365,237 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
 
   METHOD sort_by_ascending.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `C` value = 3 ) ( name = `A` value = 1 ) ( name = `B` value = 2 ) ).
+    TYPES temp7 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp7.
+    DATA temp163 LIKE lt_tab.
+    DATA temp164 LIKE LINE OF temp163.
+    FIELD-SYMBOLS <temp165> LIKE LINE OF lt_tab.
+    DATA temp166 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp167> LIKE LINE OF lt_tab.
+    DATA temp168 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp169> LIKE LINE OF lt_tab.
+    DATA temp170 LIKE sy-tabix.
+    CLEAR temp163.
+    temp164-name = `C`.
+    temp164-value = 3.
+    INSERT temp164 INTO TABLE temp163.
+    temp164-name = `A`.
+    temp164-value = 1.
+    INSERT temp164 INTO TABLE temp163.
+    temp164-name = `B`.
+    temp164-value = 2.
+    INSERT temp164 INTO TABLE temp163.
+    lt_tab = temp163.
     zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = `NAME` CHANGING tab = lt_tab ).
-    cl_abap_unit_assert=>assert_equals( exp = `A` act = lt_tab[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `B` act = lt_tab[ 2 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `C` act = lt_tab[ 3 ]-name ).
+    temp166 = sy-tabix.
+    READ TABLE lt_tab INDEX 1 ASSIGNING <temp165>.
+    sy-tabix = temp166.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A` act = <temp165>-name ).
+    temp168 = sy-tabix.
+    READ TABLE lt_tab INDEX 2 ASSIGNING <temp167>.
+    sy-tabix = temp168.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `B` act = <temp167>-name ).
+    temp170 = sy-tabix.
+    READ TABLE lt_tab INDEX 3 ASSIGNING <temp169>.
+    sy-tabix = temp170.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `C` act = <temp169>-name ).
   ENDMETHOD.
 
   METHOD sort_by_stable.
     " rows with the same key keep their order, in both directions
     TYPES: BEGIN OF ty, name TYPE string, value TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `b1` value = 2 ) ( name = `a1` value = 1 ) ( name = `b2` value = 2 )
-                      ( name = `a2` value = 1 ) ( name = `b3` value = 2 ) ).
+    TYPES temp8 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp8.
+    DATA temp171 LIKE lt_tab.
+    DATA temp172 LIKE LINE OF temp171.
+    DATA temp35 TYPE string_table.
+    DATA temp175 LIKE LINE OF lt_tab.
+    DATA temp37 TYPE string_table.
+    DATA r LIKE LINE OF lt_tab.
+    CLEAR temp171.
+    temp172-name = `b1`.
+    temp172-value = 2.
+    INSERT temp172 INTO TABLE temp171.
+    temp172-name = `a1`.
+    temp172-value = 1.
+    INSERT temp172 INTO TABLE temp171.
+    temp172-name = `b2`.
+    temp172-value = 2.
+    INSERT temp172 INTO TABLE temp171.
+    temp172-name = `a2`.
+    temp172-value = 1.
+    INSERT temp172 INTO TABLE temp171.
+    temp172-name = `b3`.
+    temp172-value = 2.
+    INSERT temp172 INTO TABLE temp171.
+    lt_tab = temp171.
 
     zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = `VALUE` CHANGING tab = lt_tab ).
+    CLEAR temp35.
+    LOOP AT lt_tab INTO temp175.
+      INSERT temp175-name INTO TABLE temp35.
+    ENDLOOP.
     cl_abap_unit_assert=>assert_equals( exp = `a1 a2 b1 b2 b3`
-                                        act = concat_lines_of( table = VALUE string_table( FOR r IN lt_tab ( r-name ) )
+                                        act = concat_lines_of( table = temp35
                                                                sep   = ` ` ) ).
 
     zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname  = `VALUE`
                                                        descending = abap_true
                                              CHANGING  tab        = lt_tab ).
+    CLEAR temp37.
+    LOOP AT lt_tab INTO r.
+      INSERT r-name INTO TABLE temp37.
+    ENDLOOP.
     cl_abap_unit_assert=>assert_equals( exp = `b1 b2 b3 a1 a2`
-                                        act = concat_lines_of( table = VALUE string_table( FOR r IN lt_tab ( r-name ) )
+                                        act = concat_lines_of( table = temp37
                                                                sep   = ` ` ) ).
   ENDMETHOD.
 
   METHOD sort_by_descending.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `A` value = 1 ) ( name = `C` value = 3 ) ( name = `B` value = 2 ) ).
+    TYPES temp9 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp9.
+    DATA temp39 LIKE lt_tab.
+    DATA temp40 LIKE LINE OF temp39.
+    FIELD-SYMBOLS <temp41> LIKE LINE OF lt_tab.
+    DATA temp42 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp43> LIKE LINE OF lt_tab.
+    DATA temp44 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp45> LIKE LINE OF lt_tab.
+    DATA temp46 LIKE sy-tabix.
+    CLEAR temp39.
+    temp40-name = `A`.
+    temp40-value = 1.
+    INSERT temp40 INTO TABLE temp39.
+    temp40-name = `C`.
+    temp40-value = 3.
+    INSERT temp40 INTO TABLE temp39.
+    temp40-name = `B`.
+    temp40-value = 2.
+    INSERT temp40 INTO TABLE temp39.
+    lt_tab = temp39.
     zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = `VALUE` descending = abap_true CHANGING tab = lt_tab ).
-    cl_abap_unit_assert=>assert_equals( exp = 3 act = lt_tab[ 1 ]-value ).
-    cl_abap_unit_assert=>assert_equals( exp = 2 act = lt_tab[ 2 ]-value ).
-    cl_abap_unit_assert=>assert_equals( exp = 1 act = lt_tab[ 3 ]-value ).
+    temp42 = sy-tabix.
+    READ TABLE lt_tab INDEX 1 ASSIGNING <temp41>.
+    sy-tabix = temp42.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 3 act = <temp41>-value ).
+    temp44 = sy-tabix.
+    READ TABLE lt_tab INDEX 2 ASSIGNING <temp43>.
+    sy-tabix = temp44.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 2 act = <temp43>-value ).
+    temp46 = sy-tabix.
+    READ TABLE lt_tab INDEX 3 ASSIGNING <temp45>.
+    sy-tabix = temp46.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 1 act = <temp45>-value ).
   ENDMETHOD.
 
   METHOD slice_basic.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ( id = 3 ) ( id = 4 ) ( id = 5 ) ).
-    DATA(lr_result) = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 2 to = 4 ).
+    TYPES temp10 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp10.
+    DATA temp47 LIKE lt_tab.
+    DATA temp48 LIKE LINE OF temp47.
+    DATA lr_result TYPE REF TO data.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    CLEAR temp47.
+    temp48-id = 1.
+    INSERT temp48 INTO TABLE temp47.
+    temp48-id = 2.
+    INSERT temp48 INTO TABLE temp47.
+    temp48-id = 3.
+    INSERT temp48 INTO TABLE temp47.
+    temp48-id = 4.
+    INSERT temp48 INTO TABLE temp47.
+    temp48-id = 5.
+    INSERT temp48 INTO TABLE temp47.
+    lt_tab = temp47.
+    lr_result = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 2 to = 4 ).
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( <tab> ) ).
   ENDMETHOD.
 
   METHOD slice_from_only.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ( id = 3 ) ).
-    DATA(lr_result) = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 2 ).
+    TYPES temp11 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp11.
+    DATA temp49 LIKE lt_tab.
+    DATA temp50 LIKE LINE OF temp49.
+    DATA lr_result TYPE REF TO data.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    CLEAR temp49.
+    temp50-id = 1.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-id = 2.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-id = 3.
+    INSERT temp50 INTO TABLE temp49.
+    lt_tab = temp49.
+    lr_result = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 2 ).
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( <tab> ) ).
   ENDMETHOD.
 
   METHOD slice_to_exceeds.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ).
-    DATA(lr_result) = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 1 to = 99 ).
+    TYPES temp12 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp12.
+    DATA temp51 LIKE lt_tab.
+    DATA temp52 LIKE LINE OF temp51.
+    DATA lr_result TYPE REF TO data.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    CLEAR temp51.
+    temp52-id = 1.
+    INSERT temp52 INTO TABLE temp51.
+    temp52-id = 2.
+    INSERT temp52 INTO TABLE temp51.
+    lt_tab = temp51.
+    lr_result = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 1 to = 99 ).
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( <tab> ) ).
   ENDMETHOD.
 
   METHOD paginate_page_1.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ( id = 3 ) ( id = 4 ) ( id = 5 ) ).
+    TYPES temp13 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp13.
+    DATA temp53 LIKE lt_tab.
+    DATA temp54 LIKE LINE OF temp53.
     DATA lr_result TYPE REF TO data.
     DATA lv_total_count TYPE i.
     DATA lv_total_pages TYPE i.
+    FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    CLEAR temp53.
+    temp54-id = 1.
+    INSERT temp54 INTO TABLE temp53.
+    temp54-id = 2.
+    INSERT temp54 INTO TABLE temp53.
+    temp54-id = 3.
+    INSERT temp54 INTO TABLE temp53.
+    temp54-id = 4.
+    INSERT temp54 INTO TABLE temp53.
+    temp54-id = 5.
+    INSERT temp54 INTO TABLE temp53.
+    lt_tab = temp53.
     zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab = lt_tab page = 1 page_size = 2
                                    IMPORTING result = lr_result total_count = lv_total_count total_pages = lv_total_pages ).
-    FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( <tab> ) ).
     cl_abap_unit_assert=>assert_equals( exp = 5 act = lv_total_count ).
@@ -1673,25 +2604,49 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
 
   METHOD paginate_page_2.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ( id = 3 ) ( id = 4 ) ( id = 5 ) ).
+    TYPES temp14 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp14.
+    DATA temp55 LIKE lt_tab.
+    DATA temp56 LIKE LINE OF temp55.
     DATA lr_result TYPE REF TO data.
     DATA lv_total_count TYPE i.
     DATA lv_total_pages TYPE i.
+    FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    CLEAR temp55.
+    temp56-id = 1.
+    INSERT temp56 INTO TABLE temp55.
+    temp56-id = 2.
+    INSERT temp56 INTO TABLE temp55.
+    temp56-id = 3.
+    INSERT temp56 INTO TABLE temp55.
+    temp56-id = 4.
+    INSERT temp56 INTO TABLE temp55.
+    temp56-id = 5.
+    INSERT temp56 INTO TABLE temp55.
+    lt_tab = temp55.
     zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab = lt_tab page = 2 page_size = 2
                                    IMPORTING result = lr_result total_count = lv_total_count total_pages = lv_total_pages ).
-    FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( <tab> ) ).
   ENDMETHOD.
 
   METHOD paginate_total_pages.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ( id = 3 ) ).
+    TYPES temp15 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp15.
+    DATA temp57 LIKE lt_tab.
+    DATA temp58 LIKE LINE OF temp57.
     DATA lr_result TYPE REF TO data.
     DATA lv_total_count TYPE i.
     DATA lv_total_pages TYPE i.
+    CLEAR temp57.
+    temp58-id = 1.
+    INSERT temp58 INTO TABLE temp57.
+    temp58-id = 2.
+    INSERT temp58 INTO TABLE temp57.
+    temp58-id = 3.
+    INSERT temp58 INTO TABLE temp57.
+    lt_tab = temp57.
     zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab = lt_tab page = 1 page_size = 2
                                    IMPORTING result = lr_result total_count = lv_total_count total_pages = lv_total_pages ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lv_total_pages ).
@@ -1699,28 +2654,81 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
 
   METHOD count_by_basic.
     TYPES: BEGIN OF ty, category TYPE string, name TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( category = `A` name = `1` ) ( category = `B` name = `2` )
-                      ( category = `A` name = `3` ) ( category = `A` name = `4` ) ).
-    DATA(lt_result) = zabaputil_cl_util_util_context=>itab_count_by( tab = lt_tab fieldname = `CATEGORY` ).
-    cl_abap_unit_assert=>assert_equals( exp = `3` act = lt_result[ n = `A` ]-v ).
-    cl_abap_unit_assert=>assert_equals( exp = `1` act = lt_result[ n = `B` ]-v ).
+    TYPES temp16 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp16.
+    DATA temp59 LIKE lt_tab.
+    DATA temp60 LIKE LINE OF temp59.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp61> LIKE LINE OF lt_result.
+    DATA temp62 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp63> LIKE LINE OF lt_result.
+    DATA temp64 LIKE sy-tabix.
+    CLEAR temp59.
+    temp60-category = `A`.
+    temp60-name = `1`.
+    INSERT temp60 INTO TABLE temp59.
+    temp60-category = `B`.
+    temp60-name = `2`.
+    INSERT temp60 INTO TABLE temp59.
+    temp60-category = `A`.
+    temp60-name = `3`.
+    INSERT temp60 INTO TABLE temp59.
+    temp60-category = `A`.
+    temp60-name = `4`.
+    INSERT temp60 INTO TABLE temp59.
+    lt_tab = temp59.
+    lt_result = zabaputil_cl_util_util_context=>itab_count_by( tab = lt_tab fieldname = `CATEGORY` ).
+    temp62 = sy-tabix.
+    READ TABLE lt_result WITH KEY n = `A` ASSIGNING <temp61>.
+    sy-tabix = temp62.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `3` act = <temp61>-v ).
+    temp64 = sy-tabix.
+    READ TABLE lt_result WITH KEY n = `B` ASSIGNING <temp63>.
+    sy-tabix = temp64.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `1` act = <temp63>-v ).
   ENDMETHOD.
 
   METHOD filter_by_val_basic.
     TYPES: BEGIN OF ty, name TYPE string, city TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `Alice` city = `Berlin` )
-                      ( name = `Bob` city = `Paris` )
-                      ( name = `Charlie` city = `Berlin` ) ).
+    TYPES temp17 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp17.
+    DATA temp65 LIKE lt_tab.
+    DATA temp66 LIKE LINE OF temp65.
+    CLEAR temp65.
+    temp66-name = `Alice`.
+    temp66-city = `Berlin`.
+    INSERT temp66 INTO TABLE temp65.
+    temp66-name = `Bob`.
+    temp66-city = `Paris`.
+    INSERT temp66 INTO TABLE temp65.
+    temp66-name = `Charlie`.
+    temp66-city = `Berlin`.
+    INSERT temp66 INTO TABLE temp65.
+    lt_tab = temp65.
     zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val = `Berlin` CHANGING tab = lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_tab ) ).
   ENDMETHOD.
 
   METHOD filter_by_val_case_ignore.
     TYPES: BEGIN OF ty, name TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `HELLO` ) ( name = `world` ) ( name = `Hello` ) ).
+    TYPES temp18 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp18.
+    DATA temp67 LIKE lt_tab.
+    DATA temp68 LIKE LINE OF temp67.
+    CLEAR temp67.
+    temp68-name = `HELLO`.
+    INSERT temp68 INTO TABLE temp67.
+    temp68-name = `world`.
+    INSERT temp68 INTO TABLE temp67.
+    temp68-name = `Hello`.
+    INSERT temp68 INTO TABLE temp67.
+    lt_tab = temp67.
     zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val = `hello` ignore_case = abap_true CHANGING tab = lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_tab ) ).
   ENDMETHOD.
@@ -1729,62 +2737,187 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
     " guards the DELETE ... INDEX in itab_filter_by_val: with a plain DELETE the
     " wrong rows are removed as soon as several non-matching rows are dropped
     TYPES: BEGIN OF ty, name TYPE string, city TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `Alice`   city = `Paris` )
-                      ( name = `Bob`     city = `Berlin` )
-                      ( name = `Charlie` city = `Rome` )
-                      ( name = `Dave`    city = `Berlin` )
-                      ( name = `Eve`     city = `Madrid` ) ).
+    TYPES temp19 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp19.
+    DATA temp69 LIKE lt_tab.
+    DATA temp70 LIKE LINE OF temp69.
+    FIELD-SYMBOLS <temp71> LIKE LINE OF lt_tab.
+    DATA temp72 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp73> LIKE LINE OF lt_tab.
+    DATA temp74 LIKE sy-tabix.
+    CLEAR temp69.
+    temp70-name = `Alice`.
+    temp70-city = `Paris`.
+    INSERT temp70 INTO TABLE temp69.
+    temp70-name = `Bob`.
+    temp70-city = `Berlin`.
+    INSERT temp70 INTO TABLE temp69.
+    temp70-name = `Charlie`.
+    temp70-city = `Rome`.
+    INSERT temp70 INTO TABLE temp69.
+    temp70-name = `Dave`.
+    temp70-city = `Berlin`.
+    INSERT temp70 INTO TABLE temp69.
+    temp70-name = `Eve`.
+    temp70-city = `Madrid`.
+    INSERT temp70 INTO TABLE temp69.
+    lt_tab = temp69.
     zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val = `Berlin`
                                                    CHANGING  tab = lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_tab ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `Bob`  act = lt_tab[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `Dave` act = lt_tab[ 2 ]-name ).
+    temp72 = sy-tabix.
+    READ TABLE lt_tab INDEX 1 ASSIGNING <temp71>.
+    sy-tabix = temp72.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `Bob`  act = <temp71>-name ).
+    temp74 = sy-tabix.
+    READ TABLE lt_tab INDEX 2 ASSIGNING <temp73>.
+    sy-tabix = temp74.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `Dave` act = <temp73>-name ).
   ENDMETHOD.
 
   METHOD filter_by_val_fields_subset.
     " only the listed field is searched, the match in the other column is ignored
     TYPES: BEGIN OF ty, name TYPE string, city TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `Berlin` city = `Paris` )
-                      ( name = `Bob`    city = `Berlin` ) ).
+    TYPES temp20 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp20.
+    DATA temp75 LIKE lt_tab.
+    DATA temp76 LIKE LINE OF temp75.
+    DATA temp77 TYPE string_table.
+    FIELD-SYMBOLS <temp79> LIKE LINE OF lt_tab.
+    DATA temp80 LIKE sy-tabix.
+    CLEAR temp75.
+    temp76-name = `Berlin`.
+    temp76-city = `Paris`.
+    INSERT temp76 INTO TABLE temp75.
+    temp76-name = `Bob`.
+    temp76-city = `Berlin`.
+    INSERT temp76 INTO TABLE temp75.
+    lt_tab = temp75.
+    CLEAR temp77.
+    INSERT `CITY` INTO TABLE temp77.
     zabaputil_cl_util_util_context=>itab_filter_by_val(
       EXPORTING val    = `Berlin`
-                fields = VALUE string_table( ( `CITY` ) )
+                fields = temp77
       CHANGING  tab    = lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_tab ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `Bob` act = lt_tab[ 1 ]-name ).
+    temp80 = sy-tabix.
+    READ TABLE lt_tab INDEX 1 ASSIGNING <temp79>.
+    sy-tabix = temp80.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `Bob` act = <temp79>-name ).
   ENDMETHOD.
 
   METHOD corresponding_basic.
     TYPES: BEGIN OF ty_src, a TYPE string, b TYPE string, c TYPE string, END OF ty_src.
     TYPES: BEGIN OF ty_dst, a TYPE string, b TYPE string, END OF ty_dst.
-    DATA lt_src TYPE STANDARD TABLE OF ty_src WITH EMPTY KEY.
-    DATA lt_dst TYPE STANDARD TABLE OF ty_dst WITH EMPTY KEY.
-    lt_src = VALUE #( ( a = `1` b = `2` c = `3` ) ).
+    TYPES temp21 TYPE STANDARD TABLE OF ty_src WITH DEFAULT KEY.
+DATA lt_src TYPE temp21.
+    TYPES temp22 TYPE STANDARD TABLE OF ty_dst WITH DEFAULT KEY.
+DATA lt_dst TYPE temp22.
+    DATA temp81 LIKE lt_src.
+    DATA temp82 LIKE LINE OF temp81.
+    FIELD-SYMBOLS <temp83> LIKE LINE OF lt_dst.
+    DATA temp84 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp85> LIKE LINE OF lt_dst.
+    DATA temp86 LIKE sy-tabix.
+    CLEAR temp81.
+    temp82-a = `1`.
+    temp82-b = `2`.
+    temp82-c = `3`.
+    INSERT temp82 INTO TABLE temp81.
+    lt_src = temp81.
     zabaputil_cl_util_util_context=>itab_corresponding( EXPORTING val = lt_src CHANGING tab = lt_dst ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_dst ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `1` act = lt_dst[ 1 ]-a ).
-    cl_abap_unit_assert=>assert_equals( exp = `2` act = lt_dst[ 1 ]-b ).
+    temp84 = sy-tabix.
+    READ TABLE lt_dst INDEX 1 ASSIGNING <temp83>.
+    sy-tabix = temp84.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `1` act = <temp83>-a ).
+    temp86 = sy-tabix.
+    READ TABLE lt_dst INDEX 1 ASSIGNING <temp85>.
+    sy-tabix = temp86.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `2` act = <temp85>-b ).
   ENDMETHOD.
 
   METHOD get_by_struc_basic.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE string, END OF ty.
-    DATA(ls_data) = VALUE ty( name = `hello` value = `world` ).
-    DATA(lt_result) = zabaputil_cl_util_util_context=>itab_get_by_struc( ls_data ).
+    DATA temp87 TYPE ty.
+    DATA ls_data LIKE temp87.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp88> LIKE LINE OF lt_result.
+    DATA temp89 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp90> LIKE LINE OF lt_result.
+    DATA temp91 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp92> LIKE LINE OF lt_result.
+    DATA temp93 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp94> LIKE LINE OF lt_result.
+    DATA temp95 LIKE sy-tabix.
+    CLEAR temp87.
+    temp87-name = `hello`.
+    temp87-value = `world`.
+    ls_data = temp87.
+    lt_result = zabaputil_cl_util_util_context=>itab_get_by_struc( ls_data ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `NAME` act = lt_result[ 1 ]-n ).
-    cl_abap_unit_assert=>assert_equals( exp = `hello` act = lt_result[ 1 ]-v ).
-    cl_abap_unit_assert=>assert_equals( exp = `VALUE` act = lt_result[ 2 ]-n ).
-    cl_abap_unit_assert=>assert_equals( exp = `world` act = lt_result[ 2 ]-v ).
+    temp89 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp88>.
+    sy-tabix = temp89.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `NAME` act = <temp88>-n ).
+    temp91 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp90>.
+    sy-tabix = temp91.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `hello` act = <temp90>-v ).
+    temp93 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp92>.
+    sy-tabix = temp93.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `VALUE` act = <temp92>-n ).
+    temp95 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp94>.
+    sy-tabix = temp95.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `world` act = <temp94>-v ).
   ENDMETHOD.
 
   METHOD csv_roundtrip.
     TYPES: BEGIN OF ty, col1 TYPE string, col2 TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( col1 = `A` col2 = `B` ) ( col1 = `C` col2 = `D` ) ).
+    TYPES temp23 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp23.
+    DATA temp96 LIKE lt_tab.
+    DATA temp97 LIKE LINE OF temp96.
+    DATA lv_csv TYPE string.
+    CLEAR temp96.
+    temp97-col1 = `A`.
+    temp97-col2 = `B`.
+    INSERT temp97 INTO TABLE temp96.
+    temp97-col1 = `C`.
+    temp97-col2 = `D`.
+    INSERT temp97 INTO TABLE temp96.
+    lt_tab = temp96.
 
-    DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
+    lv_csv = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
     cl_abap_unit_assert=>assert_not_initial( lv_csv ).
 
     " CSV should contain header and data
@@ -1796,10 +2929,22 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
     " a table inside a row has no text - its cell stays empty instead of
     " ending the call
     TYPES: BEGIN OF ty, col1 TYPE string, sub TYPE string_table, col2 TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( col1 = `A` sub = VALUE #( ( `x` ) ) col2 = `B` ) ).
+    TYPES temp24 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp24.
+    DATA temp98 LIKE lt_tab.
+    DATA temp99 LIKE LINE OF temp98.
+    DATA temp3 TYPE string_table.
+    DATA lv_csv TYPE string.
+    CLEAR temp98.
+    temp99-col1 = `A`.
+    CLEAR temp3.
+    INSERT `x` INTO TABLE temp3.
+    temp99-sub = temp3.
+    temp99-col2 = `B`.
+    INSERT temp99 INTO TABLE temp98.
+    lt_tab = temp98.
 
-    DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
+    lv_csv = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>c_contains( val = lv_csv sub = `A;;B` ) ).
   ENDMETHOD.
 
@@ -1813,21 +2958,35 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
     INCLUDE TYPE ty_inc.
     TYPES d TYPE string.
     TYPES END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
+    TYPES temp25 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp25.
     FIELD-SYMBOLS <back> TYPE STANDARD TABLE.
-    lt_tab = VALUE #( ( a = `1` b = `2` c = `3` d = `4` ) ).
+    DATA temp100 LIKE lt_tab.
+    DATA temp101 LIKE LINE OF temp100.
+    DATA lv_csv TYPE string.
+    DATA lr_back TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE data.
+    FIELD-SYMBOLS <c> TYPE any.
+    FIELD-SYMBOLS <d> TYPE any.
+    CLEAR temp100.
+    temp101-a = `1`.
+    temp101-b = `2`.
+    temp101-c = `3`.
+    temp101-d = `4`.
+    INSERT temp101 INTO TABLE temp100.
+    lt_tab = temp100.
 
-    DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
+    lv_csv = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = |A;B;C;D\r\n1;2;3;4|
                                         act = lv_csv ).
 
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( lv_csv ).
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( lv_csv ).
     ASSIGN lr_back->* TO <back>.
-    ASSIGN <back>[ 1 ] TO FIELD-SYMBOL(<row>).
-    ASSIGN COMPONENT `C` OF STRUCTURE <row> TO FIELD-SYMBOL(<c>).
+    READ TABLE <back> INDEX 1 ASSIGNING <row>.
+    ASSIGN COMPONENT `C` OF STRUCTURE <row> TO <c>.
     cl_abap_unit_assert=>assert_equals( exp = `3`
                                         act = <c> ).
-    ASSIGN COMPONENT `D` OF STRUCTURE <row> TO FIELD-SYMBOL(<d>).
+    ASSIGN COMPONENT `D` OF STRUCTURE <row> TO <d>.
     cl_abap_unit_assert=>assert_equals( exp = `4`
                                         act = <d> ).
   ENDMETHOD.
@@ -1835,12 +2994,15 @@ CLASS ltcl_itab_ops IMPLEMENTATION.
   METHOD json_roundtrip.
     TYPES: BEGIN OF ty, name TYPE string, value TYPE i, END OF ty.
     DATA ls_data TYPE ty.
-    ls_data = VALUE #( name = `test` value = 42 ).
+    DATA lv_json TYPE string.
+    DATA ls_back TYPE ty.
+    CLEAR ls_data.
+    ls_data-name = `test`.
+    ls_data-value = 42.
 
-    DATA(lv_json) = zabaputil_cl_util_util_context=>json_stringify( ls_data ).
+    lv_json = zabaputil_cl_util_util_context=>json_stringify( ls_data ).
     cl_abap_unit_assert=>assert_not_initial( lv_json ).
 
-    DATA ls_back TYPE ty.
     zabaputil_cl_util_util_context=>json_parse( EXPORTING val = lv_json CHANGING data = ls_back ).
     cl_abap_unit_assert=>assert_equals( exp = `test` act = ls_back-name ).
     cl_abap_unit_assert=>assert_equals( exp = 42 act = ls_back-value ).
@@ -1893,29 +3055,78 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
 
   METHOD expand_components_plain.
     " components that are not includes are passed through unchanged and in order
-    DATA(lo_str) = cl_abap_elemdescr=>get_string( ).
-    DATA(lt_comps) = VALUE abap_component_tab( ( name = `A` type = lo_str )
-                                               ( name = `B` type = lo_str )
-                                               ( name = `C` type = lo_str ) ).
-    DATA(lt_result) = zabaputil_cl_util_util_context=>expand_components( lt_comps ).
+    DATA lo_str TYPE REF TO cl_abap_elemdescr.
+    DATA temp102 TYPE abap_component_tab.
+    DATA temp103 LIKE LINE OF temp102.
+    DATA lt_comps LIKE temp102.
+    DATA lt_result TYPE abap_component_tab.
+    FIELD-SYMBOLS <temp104> LIKE LINE OF lt_result.
+    DATA temp105 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp106> LIKE LINE OF lt_result.
+    DATA temp107 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp108> LIKE LINE OF lt_result.
+    DATA temp109 LIKE sy-tabix.
+    lo_str = cl_abap_elemdescr=>get_string( ).
+    CLEAR temp102.
+    temp103-name = `A`.
+    temp103-type = lo_str.
+    INSERT temp103 INTO TABLE temp102.
+    temp103-name = `B`.
+    temp103-type = lo_str.
+    INSERT temp103 INTO TABLE temp102.
+    temp103-name = `C`.
+    temp103-type = lo_str.
+    INSERT temp103 INTO TABLE temp102.
+    lt_comps = temp102.
+    lt_result = zabaputil_cl_util_util_context=>expand_components( lt_comps ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_result ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `A` act = lt_result[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `B` act = lt_result[ 2 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `C` act = lt_result[ 3 ]-name ).
+    temp105 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp104>.
+    sy-tabix = temp105.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A` act = <temp104>-name ).
+    temp107 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp106>.
+    sy-tabix = temp107.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `B` act = <temp106>-name ).
+    temp109 = sy-tabix.
+    READ TABLE lt_result INDEX 3 ASSIGNING <temp108>.
+    sy-tabix = temp109.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `C` act = <temp108>-name ).
   ENDMETHOD.
 
   METHOD expand_components_empty.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>expand_components( VALUE abap_component_tab( ) ).
+    DATA temp110 TYPE abap_component_tab.
+    DATA lt_result TYPE abap_component_tab.
+    CLEAR temp110.
+    lt_result = zabaputil_cl_util_util_context=>expand_components( temp110 ).
     cl_abap_unit_assert=>assert_initial( lt_result ).
   ENDMETHOD.
 
   METHOD expand_components_depth_ok.
     " the last level that is still inside the bound expands normally - the
     " guard must not cost a real DDIC structure its deepest include
-    DATA(lo_str) = cl_abap_elemdescr=>get_string( ).
-    DATA(lt_comps) = VALUE abap_component_tab( ( name = `A` type = lo_str ) ).
+    DATA lo_str TYPE REF TO cl_abap_elemdescr.
+    DATA temp111 TYPE abap_component_tab.
+    DATA temp112 LIKE LINE OF temp111.
+    DATA lt_comps LIKE temp111.
+    DATA lt_result TYPE abap_component_tab.
+    lo_str = cl_abap_elemdescr=>get_string( ).
+    CLEAR temp111.
+    temp112-name = `A`.
+    temp112-type = lo_str.
+    INSERT temp112 INTO TABLE temp111.
+    lt_comps = temp111.
 
-    DATA(lt_result) = zabaputil_cl_util_util_context=>expand_components( val   = lt_comps
+    lt_result = zabaputil_cl_util_util_context=>expand_components( val   = lt_comps
                                                                     depth = 16 ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_result ) ).
@@ -1924,14 +3135,23 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
   METHOD expand_components_depth_stop.
     " past the bound the mutual recursion stops with a readable error
     " instead of running the stack out - a cyclic include used to dump
-    DATA(lo_str) = cl_abap_elemdescr=>get_string( ).
-    DATA(lt_comps) = VALUE abap_component_tab( ( name = `A` type = lo_str ) ).
+    DATA lo_str TYPE REF TO cl_abap_elemdescr.
+    DATA temp113 TYPE abap_component_tab.
+    DATA temp114 LIKE LINE OF temp113.
+    DATA lt_comps LIKE temp113.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
+    lo_str = cl_abap_elemdescr=>get_string( ).
+    CLEAR temp113.
+    temp114-name = `A`.
+    temp114-type = lo_str.
+    INSERT temp114 INTO TABLE temp113.
+    lt_comps = temp113.
 
     TRY.
         zabaputil_cl_util_util_context=>expand_components( val   = lt_comps
                                                       depth = 17 ).
         cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*RTTI_INCLUDE_RECURSION*` ).
     ENDTRY.
@@ -1945,7 +3165,10 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
            END OF ty_incl.
     DATA ls_incl TYPE ty_incl ##NEEDED.
 
-    DATA(lo_type) = CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_data( ls_incl ) ).
+    DATA temp115 TYPE REF TO cl_abap_datadescr.
+    DATA lo_type LIKE temp115.
+    temp115 ?= cl_abap_typedescr=>describe_by_data( ls_incl ).
+    lo_type = temp115.
 
     TRY.
         zabaputil_cl_util_util_context=>rtti_get_t_attri_by_include( type  = lo_type
@@ -1958,25 +3181,53 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
   METHOD attri_by_any_struct.
     TYPES: BEGIN OF ty, alpha TYPE string, beta TYPE i, END OF ty.
     DATA ls_struc TYPE ty.
-    DATA(lt_attri) = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( ls_struc ).
+    DATA lt_attri TYPE abap_component_tab.
+    FIELD-SYMBOLS <temp116> LIKE LINE OF lt_attri.
+    DATA temp117 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp118> LIKE LINE OF lt_attri.
+    DATA temp119 LIKE sy-tabix.
+    lt_attri = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( ls_struc ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_attri ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `ALPHA` act = lt_attri[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `BETA`  act = lt_attri[ 2 ]-name ).
+    temp117 = sy-tabix.
+    READ TABLE lt_attri INDEX 1 ASSIGNING <temp116>.
+    sy-tabix = temp117.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `ALPHA` act = <temp116>-name ).
+    temp119 = sy-tabix.
+    READ TABLE lt_attri INDEX 2 ASSIGNING <temp118>.
+    sy-tabix = temp119.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `BETA`  act = <temp118>-name ).
   ENDMETHOD.
 
   METHOD attri_by_any_table.
     " for a table the components of the line type are returned
     TYPES: BEGIN OF ty, alpha TYPE string, beta TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    DATA(lt_attri) = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( lt_tab ).
+    TYPES temp26 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp26.
+    DATA lt_attri TYPE abap_component_tab.
+    FIELD-SYMBOLS <temp120> LIKE LINE OF lt_attri.
+    DATA temp121 LIKE sy-tabix.
+    lt_attri = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( lt_tab ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_attri ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `ALPHA` act = lt_attri[ 1 ]-name ).
+    temp121 = sy-tabix.
+    READ TABLE lt_attri INDEX 1 ASSIGNING <temp120>.
+    sy-tabix = temp121.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `ALPHA` act = <temp120>-name ).
   ENDMETHOD.
 
   METHOD msg_get_empty_no_dump.
     " input without any message must return an initial structure instead of
     " raising CX_SY_ITAB_LINE_NOT_FOUND on lt_msg[ 1 ]
-    DATA(ls_msg) = zabaputil_cl_util_util_context=>msg_get( 42 ).
+    DATA ls_msg TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+    ls_msg = zabaputil_cl_util_util_context=>msg_get( 42 ).
     cl_abap_unit_assert=>assert_initial( ls_msg-text ).
   ENDMETHOD.
 
@@ -2035,13 +3286,13 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
     " an OBJECT reference is a reference, but not a reference to DATA -
     " the caller that dereferences on a true answer cannot do `->*` on it
     DATA lo_obj TYPE REF TO ltcl_test_app.
-    lo_obj = NEW #( ).
+    CREATE OBJECT lo_obj.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_ref_data( lo_obj ) ).
   ENDMETHOD.
 
   METHOD check_ref_data_iref.
     DATA li_ref TYPE REF TO if_serializable_object.
-    li_ref = NEW ltcl_test_app( ).
+    CREATE OBJECT li_ref TYPE ltcl_test_app.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_ref_data( li_ref ) ).
   ENDMETHOD.
 
@@ -2050,7 +3301,7 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
     " anywhere - a bound data reference stays true
     DATA lr_ref TYPE REF TO data.
     DATA lv_str TYPE string VALUE `x`.
-    lr_ref = REF #( lv_str ).
+    GET REFERENCE OF lv_str INTO lr_ref.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_ref_data( lr_ref ) ).
   ENDMETHOD.
 
@@ -2061,11 +3312,12 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
     DATA lo_obj  TYPE REF TO ltcl_test_app.
     DATA lo_back TYPE REF TO ltcl_test_app.
     FIELD-SYMBOLS <copy> TYPE any.
+    DATA lr_copy TYPE REF TO data.
 
-    lo_obj = NEW #( ).
+    CREATE OBJECT lo_obj.
     lo_obj->mv_val = `payload`.
 
-    DATA(lr_copy) = zabaputil_cl_util_util_context=>conv_copy_ref_data( lo_obj ).
+    lr_copy = zabaputil_cl_util_util_context=>conv_copy_ref_data( lo_obj ).
     cl_abap_unit_assert=>assert_bound( lr_copy ).
 
     ASSIGN lr_copy->* TO <copy>.
@@ -2077,8 +3329,10 @@ CLASS ltcl_rtti_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD get_classname.
-    DATA(lo_obj) = NEW ltcl_test_app( ).
-    DATA(lv_name) = zabaputil_cl_util_util_context=>rtti_get_classname_by_ref( lo_obj ).
+    DATA lo_obj TYPE REF TO ltcl_test_app.
+    DATA lv_name TYPE string.
+    CREATE OBJECT lo_obj TYPE ltcl_test_app.
+    lv_name = zabaputil_cl_util_util_context=>rtti_get_classname_by_ref( lo_obj ).
     cl_abap_unit_assert=>assert_equals( exp = `LTCL_TEST_APP` act = lv_name ).
   ENDMETHOD.
 
@@ -2143,28 +3397,31 @@ ENDCLASS.
 CLASS ltcl_exception_ops IMPLEMENTATION.
 
   METHOD x_raise_basic.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>x_raise( ).
         cl_abap_unit_assert=>fail( `Exception expected` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD x_raise_custom_msg.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>x_raise( `MY_ERROR` ).
         cl_abap_unit_assert=>fail( `Exception expected` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>c_contains( val = lx->get_text( ) sub = `MY_ERROR` ) ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD x_check_raise_true.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>x_check_raise( v = `OOPS` when = abap_true ).
         cl_abap_unit_assert=>fail( `Exception expected` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx ).
     ENDTRY.
   ENDMETHOD.
@@ -2179,10 +3436,12 @@ CLASS ltcl_exception_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD x_get_last_t100_basic.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
+        DATA lv_result TYPE string.
     TRY.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error EXPORTING val = `INNER_ERROR`.
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
-        DATA(lv_result) = zabaputil_cl_util_util_context=>x_get_last_t100( lx ).
+      CATCH zabaputil_cx_util_util_error INTO lx.
+        lv_result = zabaputil_cl_util_util_context=>x_get_last_t100( lx ).
         cl_abap_unit_assert=>assert_not_initial( lv_result ).
     ENDTRY.
   ENDMETHOD.
@@ -2216,7 +3475,7 @@ CLASS ltcl_ref_ops IMPLEMENTATION.
   METHOD bound_not_initial_true.
     DATA lv_val TYPE string VALUE `hello`.
     DATA lr_ref TYPE REF TO data.
-    lr_ref = REF #( lv_val ).
+    GET REFERENCE OF lv_val INTO lr_ref.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_bound_a_not_initial( lr_ref ) ).
   ENDMETHOD.
 
@@ -2228,7 +3487,7 @@ CLASS ltcl_ref_ops IMPLEMENTATION.
   METHOD bound_not_initial_initial.
     DATA lv_val TYPE string.
     DATA lr_ref TYPE REF TO data.
-    lr_ref = REF #( lv_val ).
+    GET REFERENCE OF lv_val INTO lr_ref.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_bound_a_not_initial( lr_ref ) ).
   ENDMETHOD.
 
@@ -2240,22 +3499,23 @@ CLASS ltcl_ref_ops IMPLEMENTATION.
   METHOD unassign_initial_empty.
     DATA lv_val TYPE string.
     DATA lr_ref TYPE REF TO data.
-    lr_ref = REF #( lv_val ).
+    GET REFERENCE OF lv_val INTO lr_ref.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_unassign_initial( lr_ref ) ).
   ENDMETHOD.
 
   METHOD unassign_initial_filled.
     DATA lv_val TYPE string VALUE `x`.
     DATA lr_ref TYPE REF TO data.
-    lr_ref = REF #( lv_val ).
+    GET REFERENCE OF lv_val INTO lr_ref.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_unassign_initial( lr_ref ) ).
   ENDMETHOD.
 
   METHOD conv_get_as_data_ref.
     DATA lv_val TYPE string VALUE `test`.
-    DATA(lr_ref) = zabaputil_cl_util_util_context=>conv_get_as_data_ref( lv_val ).
-    cl_abap_unit_assert=>assert_bound( lr_ref ).
+    DATA lr_ref TYPE REF TO data.
     FIELD-SYMBOLS <val> TYPE string.
+    lr_ref = zabaputil_cl_util_util_context=>conv_get_as_data_ref( lv_val ).
+    cl_abap_unit_assert=>assert_bound( lr_ref ).
     ASSIGN lr_ref->* TO <val>.
     cl_abap_unit_assert=>assert_equals( exp = `test` act = <val> ).
   ENDMETHOD.
@@ -2264,17 +3524,19 @@ CLASS ltcl_ref_ops IMPLEMENTATION.
     " an unbound reference must return an initial result instead of dumping in
     " CREATE DATA ... LIKE <from> with an unassigned field symbol
     DATA lr_ref TYPE REF TO data.
-    DATA(lr_copy) = zabaputil_cl_util_util_context=>conv_copy_ref_data( lr_ref ).
+    DATA lr_copy TYPE REF TO data.
+    lr_copy = zabaputil_cl_util_util_context=>conv_copy_ref_data( lr_ref ).
     cl_abap_unit_assert=>assert_initial( lr_copy ).
   ENDMETHOD.
 
   METHOD copy_ref_data_bound.
     DATA lv_val TYPE string VALUE `hello`.
     DATA lr_ref TYPE REF TO data.
-    lr_ref = REF #( lv_val ).
-    DATA(lr_copy) = zabaputil_cl_util_util_context=>conv_copy_ref_data( lr_ref ).
-    cl_abap_unit_assert=>assert_bound( lr_copy ).
+    DATA lr_copy TYPE REF TO data.
     FIELD-SYMBOLS <copy> TYPE string.
+    GET REFERENCE OF lv_val INTO lr_ref.
+    lr_copy = zabaputil_cl_util_util_context=>conv_copy_ref_data( lr_ref ).
+    cl_abap_unit_assert=>assert_bound( lr_copy ).
     ASSIGN lr_copy->* TO <copy>.
     cl_abap_unit_assert=>assert_equals( exp = `hello` act = <copy> ).
     " a copy, not an alias
@@ -2283,9 +3545,10 @@ CLASS ltcl_ref_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD copy_ref_data_plain_value.
-    DATA(lr_copy) = zabaputil_cl_util_util_context=>conv_copy_ref_data( `plain` ).
-    cl_abap_unit_assert=>assert_bound( lr_copy ).
+    DATA lr_copy TYPE REF TO data.
     FIELD-SYMBOLS <copy> TYPE data.
+    lr_copy = zabaputil_cl_util_util_context=>conv_copy_ref_data( `plain` ).
+    cl_abap_unit_assert=>assert_bound( lr_copy ).
     ASSIGN lr_copy->* TO <copy>.
     cl_abap_unit_assert=>assert_equals( exp = `plain` act = <copy> ).
   ENDMETHOD.
@@ -2320,94 +3583,141 @@ CLASS ltcl_time_ops IMPLEMENTATION.
 
   METHOD get_timestamp_short.
     " whole seconds, never ahead of the precise stamp taken right after
-    DATA(lv_short) = zabaputil_cl_util_util_context=>time_get_timestamp( ).
-    DATA(lv_long) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    DATA lv_short TYPE timestamp.
+    DATA lv_long TYPE timestampl.
+    DATA temp1 TYPE xsdboolean.
+    lv_short = zabaputil_cl_util_util_context=>time_get_timestamp( ).
+    lv_long = zabaputil_cl_util_util_context=>time_get_timestampl( ).
     cl_abap_unit_assert=>assert_not_initial( lv_short ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_short <= lv_long ) ).
+    temp1 = boolc( lv_short <= lv_long ).
+    cl_abap_unit_assert=>assert_true( temp1 ).
   ENDMETHOD.
 
   METHOD text_by_stampl.
     " a fraction of zero is left out - the shape a short TIMESTAMP gives
+    DATA temp122 TYPE timestampl.
+    temp122 = `20261123140509`.
     cl_abap_unit_assert=>assert_equals(
         exp = `2026-11-23 14:05:09`
-        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( CONV timestampl( `20261123140509` ) ) ).
+        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( temp122 ) ).
   ENDMETHOD.
 
   METHOD text_by_stampl_fraction.
+    DATA temp123 TYPE timestampl.
+    temp123 = `20261123140509.1234567`.
     cl_abap_unit_assert=>assert_equals(
         exp = `2026-11-23 14:05:09,1234567`
-        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( CONV timestampl( `20261123140509.1234567` ) ) ).
+        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( temp123 ) ).
   ENDMETHOD.
 
   METHOD text_by_stampl_utc_zone.
     " an explicit UTC changes nothing - the stamp is stored in UTC
+    DATA temp124 TYPE timestampl.
+    DATA temp5 TYPE timestampl.
+    temp124 = `20261123140509`.
+    temp5 = `20261123140509`.
     cl_abap_unit_assert=>assert_equals(
-        exp = zabaputil_cl_util_util_context=>time_get_text_by_stampl( CONV timestampl( `20261123140509` ) )
-        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( val       = CONV timestampl( `20261123140509` )
+        exp = zabaputil_cl_util_util_context=>time_get_text_by_stampl( temp124 )
+        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( val       = temp5
                                                                   time_zone = `UTC` ) ).
   ENDMETHOD.
 
   METHOD stampl_tz_roundtrip.
-    zabaputil_cl_util_util_context=>time_stampl_to_tz( EXPORTING val  = CONV timestampl( `20261123140509` )
-                                                  IMPORTING date = DATA(lv_date)
-                                                            time = DATA(lv_time) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20261123` ) act = lv_date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( `140509` ) act = lv_time ).
+    DATA temp125 TYPE timestampl.
+    DATA lv_date TYPE d.
+    DATA lv_time TYPE t.
+    DATA temp126 TYPE d.
+    DATA temp127 TYPE t.
+    DATA temp128 TYPE timestampl.
+    temp125 = `20261123140509`.
+    zabaputil_cl_util_util_context=>time_stampl_to_tz( EXPORTING val  = temp125
+                                                  IMPORTING date = lv_date
+                                                            time = lv_time ).
+    temp126 = `20261123`.
+    cl_abap_unit_assert=>assert_equals( exp = temp126 act = lv_date ).
+    temp127 = `140509`.
+    cl_abap_unit_assert=>assert_equals( exp = temp127 act = lv_time ).
+    temp128 = `20261123140509`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV timestampl( `20261123140509` )
+        exp = temp128
         act = zabaputil_cl_util_util_context=>time_stampl_from_tz( date = lv_date
                                                               time = lv_time ) ).
   ENDMETHOD.
 
   METHOD stampl_tz_no_sap_key.
+        DATA temp129 TYPE timestampl.
+        DATA lv_date TYPE d.
     " an IANA name was cut to `Europe` and gave an empty date and time
     TRY.
-        zabaputil_cl_util_util_context=>time_stampl_to_tz( EXPORTING val  = CONV timestampl( `20261123140509` )
+        temp129 = `20261123140509`.
+        zabaputil_cl_util_util_context=>time_stampl_to_tz( EXPORTING val  = temp129
                                                                 tz   = `Europe/Berlin`
-                                                      IMPORTING date = DATA(lv_date) ).
+                                                      IMPORTING date = lv_date ).
         cl_abap_unit_assert=>fail( |no exception, date { lv_date }| ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
   ENDMETHOD.
 
   METHOD get_timestampl.
-    DATA(lv_ts) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    DATA lv_ts TYPE timestampl.
+    lv_ts = zabaputil_cl_util_util_context=>time_get_timestampl( ).
     cl_abap_unit_assert=>assert_not_initial( lv_ts ).
   ENDMETHOD.
 
   METHOD add_seconds.
-    DATA(lv_ts) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>time_add_seconds( time = lv_ts seconds = 60 ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_result > lv_ts ) ).
+    DATA lv_ts TYPE timestampl.
+    DATA lv_result TYPE timestampl.
+    DATA temp2 TYPE xsdboolean.
+    DATA lv_diff TYPE i.
+    lv_ts = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    lv_result = zabaputil_cl_util_util_context=>time_add_seconds( time = lv_ts seconds = 60 ).
+    temp2 = boolc( lv_result > lv_ts ).
+    cl_abap_unit_assert=>assert_true( temp2 ).
     " Difference should be ~60 seconds
-    DATA(lv_diff) = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = lv_ts time_to = lv_result ).
+    lv_diff = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = lv_ts time_to = lv_result ).
     cl_abap_unit_assert=>assert_equals( exp = 60 act = lv_diff ).
   ENDMETHOD.
 
   METHOD subtract_seconds.
-    DATA(lv_ts) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
-    DATA(lv_result) = zabaputil_cl_util_util_context=>time_subtract_seconds( time = lv_ts seconds = 30 ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_result < lv_ts ) ).
+    DATA lv_ts TYPE timestampl.
+    DATA lv_result TYPE timestampl.
+    DATA temp3 TYPE xsdboolean.
+    lv_ts = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    lv_result = zabaputil_cl_util_util_context=>time_subtract_seconds( time = lv_ts seconds = 30 ).
+    temp3 = boolc( lv_result < lv_ts ).
+    cl_abap_unit_assert=>assert_true( temp3 ).
   ENDMETHOD.
 
   METHOD diff_seconds.
-    DATA(lv_from) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
-    DATA(lv_to) = zabaputil_cl_util_util_context=>time_add_seconds( time = lv_from seconds = 120 ).
-    DATA(lv_diff) = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = lv_from time_to = lv_to ).
+    DATA lv_from TYPE timestampl.
+    DATA lv_to TYPE timestampl.
+    DATA lv_diff TYPE i.
+    lv_from = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    lv_to = zabaputil_cl_util_util_context=>time_add_seconds( time = lv_from seconds = 120 ).
+    lv_diff = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = lv_from time_to = lv_to ).
     cl_abap_unit_assert=>assert_equals( exp = 120 act = lv_diff ).
   ENDMETHOD.
 
   METHOD measure_start_stop.
-    DATA(lv_start) = zabaputil_cl_util_util_context=>time_measure_start( ).
+    DATA lv_start TYPE timestampl.
+    DATA lv_ms TYPE i.
+    DATA temp4 TYPE xsdboolean.
+    lv_start = zabaputil_cl_util_util_context=>time_measure_start( ).
     cl_abap_unit_assert=>assert_not_initial( lv_start ).
     " Result is milliseconds, should be >= 0
-    DATA(lv_ms) = zabaputil_cl_util_util_context=>time_measure_stop( lv_start ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_ms >= 0 ) ).
+    lv_ms = zabaputil_cl_util_util_context=>time_measure_stop( lv_start ).
+    temp4 = boolc( lv_ms >= 0 ).
+    cl_abap_unit_assert=>assert_true( temp4 ).
   ENDMETHOD.
 
   METHOD stampl_by_date_time.
-    DATA(lv_ts) = zabaputil_cl_util_util_context=>time_get_stampl_by_date_time( date = CONV d( `20240101` )
-                                                                time = CONV t( `120000` ) ).
+    DATA temp130 TYPE d.
+    DATA temp6 TYPE t.
+    DATA lv_ts TYPE timestampl.
+    temp130 = `20240101`.
+    temp6 = `120000`.
+    lv_ts = zabaputil_cl_util_util_context=>time_get_stampl_by_date_time( date = temp130
+                                                                time = temp6 ).
     cl_abap_unit_assert=>assert_not_initial( lv_ts ).
   ENDMETHOD.
 
@@ -2496,13 +3806,15 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
 
   METHOD token_empty_input.
     " Empty input should not crash - returns empty/initial range
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `` ).
     cl_abap_unit_assert=>assert_initial( ls_range-option ).
   ENDMETHOD.
 
   METHOD token_single_star.
     " Single '*' - the match-all pattern, kept as it was typed
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `*` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `*` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `CP` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `*` act = ls_range-low ).
@@ -2510,21 +3822,24 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
 
   METHOD token_single_equals.
     " Just "=" with nothing after → EQ with empty low
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `=` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `=` ).
     cl_abap_unit_assert=>assert_equals( exp = `EQ` act = ls_range-option ).
     cl_abap_unit_assert=>assert_initial( ls_range-low ).
   ENDMETHOD.
 
   METHOD token_just_number.
     " Plain number without operator → EQ
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `42` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `42` ).
     cl_abap_unit_assert=>assert_equals( exp = `EQ` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `42` act = ls_range-low ).
   ENDMETHOD.
 
   METHOD token_with_spaces.
     " Token with spaces in value
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `=hello world` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `=hello world` ).
     cl_abap_unit_assert=>assert_equals( exp = `EQ` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `hello world` act = ls_range-low ).
   ENDMETHOD.
@@ -2544,8 +3859,18 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
   METHOD filter_by_val_cs_insensitive.
     " After fix: ignore_case=false now uses find() for true case-sensitivity
     TYPES: BEGIN OF ty, name TYPE string, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( name = `Hello` ) ( name = `WORLD` ) ( name = `test` ) ).
+    TYPES temp27 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp27.
+    DATA temp131 LIKE lt_tab.
+    DATA temp132 LIKE LINE OF temp131.
+    CLEAR temp131.
+    temp132-name = `Hello`.
+    INSERT temp132 INTO TABLE temp131.
+    temp132-name = `WORLD`.
+    INSERT temp132 INTO TABLE temp131.
+    temp132-name = `test`.
+    INSERT temp132 INTO TABLE temp131.
+    lt_tab = temp131.
 
     " Search for 'hello' with ignore_case = FALSE (case-sensitive)
     " After fix: should NOT match 'Hello' (capital H)
@@ -2557,14 +3882,17 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
   METHOD trim_only_newlines.
     " TRANSPILER NOTE: c_trim only removes spaces and horizontal tabs.
     " Newlines are NOT removed by c_trim! (shift_left/right only trim spaces)
-    DATA(lv_nl) = zabaputil_cl_util_util_context=>cv_char_util_newline.
-    DATA(lv_result) = zabaputil_cl_util_util_context=>c_trim( lv_nl && lv_nl ).
+    DATA lv_nl LIKE zabaputil_cl_util_util_context=>cv_char_util_newline.
+    DATA lv_result TYPE string.
+    lv_nl = zabaputil_cl_util_util_context=>cv_char_util_newline.
+    lv_result = zabaputil_cl_util_util_context=>c_trim( lv_nl && lv_nl ).
     " Newlines survive trimming
     cl_abap_unit_assert=>assert_not_initial( lv_result ).
   ENDMETHOD.
 
   METHOD trim_mixed_whitespace.
-    DATA(lv_tab) = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    DATA lv_tab LIKE zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
+    lv_tab = zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab.
     cl_abap_unit_assert=>assert_equals( exp = `hello`
         act = zabaputil_cl_util_util_context=>c_trim( ` ` && lv_tab && `hello` && lv_tab && ` ` ) ).
   ENDMETHOD.
@@ -2578,59 +3906,85 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
   METHOD split_empty_input.
     " TRANSPILER NOTE: ABAP SPLIT of empty string gives table with 0 entries!
     " This differs from JS ''.split(',') which gives [''].
-    DATA(lt_result) = zabaputil_cl_util_util_context=>c_split( val = `` sep = `,` ).
+    DATA lt_result TYPE string_table.
+    lt_result = zabaputil_cl_util_util_context=>c_split( val = `` sep = `,` ).
     cl_abap_unit_assert=>assert_equals( exp = 0 act = lines( lt_result ) ).
   ENDMETHOD.
 
   METHOD split_only_separator.
     " TRANSPILER NOTE: ABAP SPLIT ',' AT ',' gives 1 entry (empty string),
     " while JS ','.split(',') gives ['', '']. Different behavior!
-    DATA(lt_result) = zabaputil_cl_util_util_context=>c_split( val = `,` sep = `,` ).
+    DATA lt_result TYPE string_table.
+    DATA temp5 TYPE xsdboolean.
+    lt_result = zabaputil_cl_util_util_context=>c_split( val = `,` sep = `,` ).
     " Document actual ABAP behavior:
-    cl_abap_unit_assert=>assert_true( xsdbool( lines( lt_result ) >= 1 ) ).
+    temp5 = boolc( lines( lt_result ) >= 1 ).
+    cl_abap_unit_assert=>assert_true( temp5 ).
   ENDMETHOD.
 
   METHOD num_one_thousand_no_dot.
     " a single separator is the decimal one: '1,000' is 1 (European
     " convention) - see conv_string_to_number
-    DATA(lv_result) = zabaputil_cl_util_util_context=>conv_string_to_number( `1,000` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1.000' ) act = lv_result ).
+    DATA lv_result TYPE decfloat34.
+    DATA temp133 TYPE decfloat34.
+    lv_result = zabaputil_cl_util_util_context=>conv_string_to_number( `1,000` ).
+    temp133 = '1.000'.
+    cl_abap_unit_assert=>assert_equals( exp = temp133 act = lv_result ).
   ENDMETHOD.
 
   METHOD num_european_format.
     " both separators: the last one is the decimal separator
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1234.56' )
+    DATA temp134 TYPE decfloat34.
+    DATA temp135 TYPE decfloat34.
+    DATA temp136 TYPE decfloat34.
+    temp134 = '1234.56'.
+    cl_abap_unit_assert=>assert_equals( exp = temp134
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1.234,56` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1234567.89' )
+    temp135 = '1234567.89'.
+    cl_abap_unit_assert=>assert_equals( exp = temp135
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1.234.567,89` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1234567.89' )
+    temp136 = '1234567.89'.
+    cl_abap_unit_assert=>assert_equals( exp = temp136
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1,234,567.89` ) ).
   ENDMETHOD.
 
   METHOD num_thousands_only.
     " one kind of separator, several times: thousands separators
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 1234567 )
+    DATA temp137 TYPE decfloat34.
+    DATA temp138 TYPE decfloat34.
+    DATA temp139 TYPE decfloat34.
+    temp137 = 1234567.
+    cl_abap_unit_assert=>assert_equals( exp = temp137
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1.234.567` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 1000000 )
+    temp138 = 1000000.
+    cl_abap_unit_assert=>assert_equals( exp = temp138
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1,000,000` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( -1000000 )
+    temp139 = -1000000.
+    cl_abap_unit_assert=>assert_equals( exp = temp139
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `-1,000,000` ) ).
   ENDMETHOD.
 
   METHOD num_only_minus.
     " Just a minus sign
-    DATA(lv_result) = zabaputil_cl_util_util_context=>conv_string_to_number( `-` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 0 ) act = lv_result ).
+    DATA lv_result TYPE decfloat34.
+    DATA temp140 TYPE decfloat34.
+    lv_result = zabaputil_cl_util_util_context=>conv_string_to_number( `-` ).
+    temp140 = 0.
+    cl_abap_unit_assert=>assert_equals( exp = temp140 act = lv_result ).
   ENDMETHOD.
 
   METHOD num_leading_zeros.
-    DATA(lv_result) = zabaputil_cl_util_util_context=>conv_string_to_number( `007` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 7 ) act = lv_result ).
+    DATA lv_result TYPE decfloat34.
+    DATA temp141 TYPE decfloat34.
+    lv_result = zabaputil_cl_util_util_context=>conv_string_to_number( `007` ).
+    temp141 = 7.
+    cl_abap_unit_assert=>assert_equals( exp = temp141 act = lv_result ).
   ENDMETHOD.
 
   METHOD date_short_input.
     " fewer digits than the format asks for: no date, and no exception
-    DATA(lv_result) = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `24`
+    DATA lv_result TYPE d.
+    lv_result = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `24`
                                                                       format = `YYYY-MM-DD` ).
     cl_abap_unit_assert=>assert_initial( lv_result ).
   ENDMETHOD.
@@ -2639,13 +3993,19 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
     " a day or a month written with one digit is read by its part, not
     " digit by digit - `5.3.2024` was an initial date, with a time behind
     " it the year 2410
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240305` )
+    DATA temp142 TYPE d.
+    DATA temp143 TYPE d.
+    DATA temp144 TYPE d.
+    temp142 = `20240305`.
+    cl_abap_unit_assert=>assert_equals( exp = temp142
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `5.3.2024`
                                                                                               format = `DD.MM.YYYY` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240305` )
+    temp143 = `20240305`.
+    cl_abap_unit_assert=>assert_equals( exp = temp143
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `5.3.2024 10:30`
                                                                                               format = `DD.MM.YYYY` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240105` )
+    temp144 = `20240105`.
+    cl_abap_unit_assert=>assert_equals( exp = temp144
                                         act = zabaputil_cl_util_util_context=>conv_string_to_date( `2024-1-5` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_date_valid( `2024-1-5` ) ).
     " a part longer than the format allows, or a year that is too short
@@ -2672,19 +4032,30 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
 
   METHOD slice_from_exceeds_lines.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( id = 1 ) ( id = 2 ) ).
-    DATA(lr_result) = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 99 ).
+    TYPES temp28 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp28.
+    DATA temp145 LIKE lt_tab.
+    DATA temp146 LIKE LINE OF temp145.
+    DATA lr_result TYPE REF TO data.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    CLEAR temp145.
+    temp146-id = 1.
+    INSERT temp146 INTO TABLE temp145.
+    temp146-id = 2.
+    INSERT temp146 INTO TABLE temp145.
+    lt_tab = temp145.
+    lr_result = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 99 ).
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 0 act = lines( <tab> ) ).
   ENDMETHOD.
 
   METHOD slice_empty_table.
     TYPES: BEGIN OF ty, id TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    DATA(lr_result) = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 1 to = 5 ).
+    TYPES temp29 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp29.
+    DATA lr_result TYPE REF TO data.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
+    lr_result = zabaputil_cl_util_util_context=>itab_slice( tab = lt_tab from = 1 to = 5 ).
     ASSIGN lr_result->* TO <tab>.
     cl_abap_unit_assert=>assert_equals( exp = 0 act = lines( <tab> ) ).
   ENDMETHOD.
@@ -2703,7 +4074,11 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
   METHOD path_with_leading_dash.
     " Leading dash creates an empty first segment - should be skipped
     TYPES: BEGIN OF ty, name TYPE string, END OF ty.
-    DATA(ls_data) = VALUE ty( name = `hello` ).
+    DATA temp147 TYPE ty.
+    DATA ls_data LIKE temp147.
+    CLEAR temp147.
+    temp147-name = `hello`.
+    ls_data = temp147.
     cl_abap_unit_assert=>assert_equals( exp = `hello`
         act = zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data path = `-name` ) ).
   ENDMETHOD.
@@ -2729,7 +4104,8 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
 
   METHOD url_set_preserves_value_case.
     " After fix: value case should be preserved
-    DATA(lv_result) = zabaputil_cl_util_util_context=>url_param_set(
+    DATA lv_result TYPE string.
+    lv_result = zabaputil_cl_util_util_context=>url_param_set(
         url = `a=1` name = `class` value = `ZCL_MY_CLASS` ).
     cl_abap_unit_assert=>assert_true(
         zabaputil_cl_util_util_context=>c_contains( val = lv_result sub = `ZCL_MY_CLASS` ) ).
@@ -2750,9 +4126,14 @@ CLASS ltcl_edge_cases IMPLEMENTATION.
   METHOD json_special_chars.
     " JSON with quotes, backslashes, newlines
     TYPES: BEGIN OF ty, text TYPE string, END OF ty.
-    DATA(ls_data) = VALUE ty( text = `He said "hello" \\ yes` ).
-    DATA(lv_json) = zabaputil_cl_util_util_context=>json_stringify( ls_data ).
+    DATA temp148 TYPE ty.
+    DATA ls_data LIKE temp148.
+    DATA lv_json TYPE string.
     DATA ls_back TYPE ty.
+    CLEAR temp148.
+    temp148-text = `He said "hello" \\ yes`.
+    ls_data = temp148.
+    lv_json = zabaputil_cl_util_util_context=>json_stringify( ls_data ).
     zabaputil_cl_util_util_context=>json_parse( EXPORTING val = lv_json CHANGING data = ls_back ).
     cl_abap_unit_assert=>assert_equals( exp = ls_data-text act = ls_back-text ).
   ENDMETHOD.
@@ -2792,11 +4173,12 @@ ENDCLASS.
 CLASS ltcl_bal_ops IMPLEMENTATION.
 
   METHOD read_without_handle.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " no handle is no log: a text that says so, before any BAL call
     TRY.
         zabaputil_cl_util_util_context=>bal_read_by_handle( `` ).
         cl_abap_unit_assert=>fail( `no handle must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*no log handle*` ).
     ENDTRY.
@@ -2812,6 +4194,7 @@ CLASS ltcl_bal_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD delete_without_keys.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " no keys are no filter - they would delete every log of the client
     " (or of every object), so nothing is searched and nothing deleted:
     " no call that could fail is made
@@ -2820,7 +4203,7 @@ CLASS ltcl_bal_ops IMPLEMENTATION.
                                                subobject = ``
                                                id        = `` ).
         zabaputil_cl_util_util_context=>bal_delete_before( `` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>fail( lx->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
@@ -2848,8 +4231,10 @@ CLASS ltcl_dyn_call IMPLEMENTATION.
     " called as ZABAPUTIL_IF_UTIL_AJS~GET_NODE_TYPE, its one importing
     " parameter filled from arg
     FIELD-SYMBOLS <value> TYPE any.
-    DATA(lo_json) = zabaputil_cl_util_ajs=>parse( `{"a":"x"}` ).
-    DATA(lr_value) = zabaputil_cl_util_util_context=>dyn_call( obj  = lo_json
+    DATA lo_json TYPE REF TO zabaputil_cl_util_ajs.
+    DATA lr_value TYPE REF TO data.
+    lo_json = zabaputil_cl_util_ajs=>parse( `{"a":"x"}` ).
+    lr_value = zabaputil_cl_util_util_context=>dyn_call( obj  = lo_json
                                                          name = `get_node_type`
                                                          arg  = `/a` ).
     ASSIGN lr_value->* TO <value>.
@@ -2881,15 +4266,22 @@ CLASS ltcl_dyn_call IMPLEMENTATION.
     DATA ls_out TYPE ty_s_out.
     FIELD-SYMBOLS <value> TYPE any.
 
-    DATA(lr_value) = zabaputil_cl_util_util_context=>dyn_value( type = cl_abap_elemdescr=>get_c( 3 )
+    DATA lr_value TYPE REF TO data.
+    DATA temp149 TYPE ty_s_in.
+    DATA temp7 TYPE REF TO cl_abap_datadescr.
+    lr_value = zabaputil_cl_util_util_context=>dyn_value( type = cl_abap_elemdescr=>get_c( 3 )
                                                            val  = `abcdef` ).
     ASSIGN lr_value->* TO <value>.
     cl_abap_unit_assert=>assert_equals( exp = `abc`
                                         act = <value> ).
 
+    CLEAR temp149.
+    temp149-a = `xy`.
+    temp149-b = `7`.
+    temp7 ?= cl_abap_typedescr=>describe_by_data( ls_out ).
     lr_value = zabaputil_cl_util_util_context=>dyn_value(
-                   type = CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_data( ls_out ) )
-                   val  = VALUE ty_s_in( a = `xy` b = `7` ) ).
+                   type = temp7
+                   val  = temp149 ).
     ASSIGN lr_value->* TO <value>.
     ls_out = <value>.
     cl_abap_unit_assert=>assert_equals( exp = `xy`
@@ -2972,95 +4364,142 @@ ENDCLASS.
 CLASS ltcl_calendar_ops IMPLEMENTATION.
 
   METHOD weekday_monday.
+    DATA temp150 TYPE d.
+    temp150 = `20240101`.
     cl_abap_unit_assert=>assert_equals( exp = 1
-        act = zabaputil_cl_util_util_context=>cal_get_weekday( CONV d( `20240101` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_get_weekday( temp150 ) ).
   ENDMETHOD.
 
   METHOD weekday_sunday.
+    DATA temp151 TYPE d.
+    temp151 = `20240107`.
     cl_abap_unit_assert=>assert_equals( exp = 7
-        act = zabaputil_cl_util_util_context=>cal_get_weekday( CONV d( `20240107` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_get_weekday( temp151 ) ).
   ENDMETHOD.
 
   METHOD weekday_wednesday.
+    DATA temp152 TYPE d.
+    temp152 = `20240103`.
     cl_abap_unit_assert=>assert_equals( exp = 3
-        act = zabaputil_cl_util_util_context=>cal_get_weekday( CONV d( `20240103` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_get_weekday( temp152 ) ).
   ENDMETHOD.
 
   METHOD weekday_saturday.
+    DATA temp153 TYPE d.
+    temp153 = `20240106`.
     cl_abap_unit_assert=>assert_equals( exp = 6
-        act = zabaputil_cl_util_util_context=>cal_get_weekday( CONV d( `20240106` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_get_weekday( temp153 ) ).
   ENDMETHOD.
 
   METHOD is_weekend_saturday.
+    DATA temp154 TYPE d.
+    temp154 = `20240106`.
     cl_abap_unit_assert=>assert_true(
-        zabaputil_cl_util_util_context=>cal_is_weekend( CONV d( `20240106` ) ) ).
+        zabaputil_cl_util_util_context=>cal_is_weekend( temp154 ) ).
   ENDMETHOD.
 
   METHOD is_weekend_sunday.
+    DATA temp155 TYPE d.
+    temp155 = `20240107`.
     cl_abap_unit_assert=>assert_true(
-        zabaputil_cl_util_util_context=>cal_is_weekend( CONV d( `20240107` ) ) ).
+        zabaputil_cl_util_util_context=>cal_is_weekend( temp155 ) ).
   ENDMETHOD.
 
   METHOD is_weekend_friday.
+    DATA temp156 TYPE d.
+    temp156 = `20240105`.
     cl_abap_unit_assert=>assert_false(
-        zabaputil_cl_util_util_context=>cal_is_weekend( CONV d( `20240105` ) ) ).
+        zabaputil_cl_util_util_context=>cal_is_weekend( temp156 ) ).
   ENDMETHOD.
 
   METHOD add_workdays_skip_weekend.
+    DATA temp157 TYPE d.
+    DATA temp8 TYPE d.
+    temp157 = `20240318`.
+    temp8 = `20240315`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV d( `20240318` )
-        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = CONV d( `20240315` ) days = 1 ) ).
+        exp = temp157
+        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = temp8 days = 1 ) ).
   ENDMETHOD.
 
   METHOD add_workdays_mid_week.
+    DATA temp158 TYPE d.
+    DATA temp9 TYPE d.
+    temp158 = `20240104`.
+    temp9 = `20240102`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV d( `20240104` )
-        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = CONV d( `20240102` ) days = 2 ) ).
+        exp = temp158
+        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = temp9 days = 2 ) ).
   ENDMETHOD.
 
   METHOD add_workdays_zero.
+    DATA temp159 TYPE d.
+    DATA temp10 TYPE d.
+    temp159 = `20240315`.
+    temp10 = `20240315`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV d( `20240315` )
-        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = CONV d( `20240315` ) days = 0 ) ).
+        exp = temp159
+        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = temp10 days = 0 ) ).
   ENDMETHOD.
 
   METHOD count_workdays_full_week.
+    DATA temp160 TYPE d.
+    DATA temp11 TYPE d.
+    temp160 = `20240101`.
+    temp11 = `20240108`.
     cl_abap_unit_assert=>assert_equals(
         exp = 5
-        act = zabaputil_cl_util_util_context=>cal_count_workdays( date_from = CONV d( `20240101` )
-                                                      date_to   = CONV d( `20240108` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_count_workdays( date_from = temp160
+                                                      date_to   = temp11 ) ).
   ENDMETHOD.
 
   METHOD count_workdays_invalid_date.
     " 30 February: the loop never met it and ran forever - a variable, so
     " the syntax check does not reject the literal
-    DATA(lv_invalid) = `20240230`.
+    DATA lv_invalid TYPE string.
+        DATA temp161 TYPE d.
+        DATA temp12 TYPE d.
+        DATA temp162 TYPE d.
+        DATA temp13 TYPE d.
+    lv_invalid = `20240230`.
     TRY.
-        zabaputil_cl_util_util_context=>cal_count_workdays( date_from = CONV d( `20240101` )
-                                                       date_to   = CONV d( lv_invalid ) ).
+        temp161 = `20240101`.
+        temp12 = lv_invalid.
+        zabaputil_cl_util_util_context=>cal_count_workdays( date_from = temp161
+                                                       date_to   = temp12 ).
         cl_abap_unit_assert=>fail( `invalid date - must raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
     TRY.
-        zabaputil_cl_util_util_context=>cal_count_workdays( date_from = CONV d( `20240101` )
-                                                       date_to   = VALUE d( ) ).
+        CLEAR temp162.
+        temp13 = `20240101`.
+        zabaputil_cl_util_util_context=>cal_count_workdays( date_from = temp13
+                                                       date_to   = temp162 ).
         cl_abap_unit_assert=>fail( `initial date - must raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
   ENDMETHOD.
 
   METHOD count_workdays_backwards.
+    DATA temp163 TYPE d.
+    DATA temp14 TYPE d.
+    temp163 = `20240108`.
+    temp14 = `20240101`.
     cl_abap_unit_assert=>assert_equals(
         exp = 5
-        act = zabaputil_cl_util_util_context=>cal_count_workdays( date_from = CONV d( `20240108` )
-                                                             date_to   = CONV d( `20240101` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_count_workdays( date_from = temp163
+                                                             date_to   = temp14 ) ).
   ENDMETHOD.
 
   METHOD count_workdays_same_day.
+    DATA temp164 TYPE d.
+    DATA temp15 TYPE d.
+    temp164 = `20240101`.
+    temp15 = `20240101`.
     cl_abap_unit_assert=>assert_equals(
         exp = 0
-        act = zabaputil_cl_util_util_context=>cal_count_workdays( date_from = CONV d( `20240101` )
-                                                      date_to   = CONV d( `20240101` ) ) ).
+        act = zabaputil_cl_util_util_context=>cal_count_workdays( date_from = temp164
+                                                      date_to   = temp15 ) ).
   ENDMETHOD.
 
 ENDCLASS.
@@ -3086,20 +4525,39 @@ CLASS ltcl_zip_ops IMPLEMENTATION.
 
   METHOD one_file_at_a_time.
     DATA lo_probe TYPE REF TO object.
+    DATA temp165 TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA temp166 LIKE LINE OF temp165.
+    DATA temp16 TYPE xstring.
+    DATA temp17 TYPE xstring.
+    DATA lv_zip TYPE xstring.
+    DATA lo_zip TYPE REF TO object.
+    DATA temp167 TYPE string_table.
+    DATA temp169 TYPE xstring.
+        DATA temp170 TYPE xstring.
     TRY.
         CREATE OBJECT lo_probe TYPE ('CL_ABAP_ZIP').
       CATCH cx_root.
         RETURN.
     ENDTRY.
 
-    DATA(lv_zip) = zabaputil_cl_util_util_context=>zip_pack( VALUE #( ( name    = `a.txt`
-                                                                   content = CONV xstring( `41` ) )
-                                                                 ( name    = `dir/b.txt`
-                                                                   content = CONV xstring( `4242` ) ) ) ).
-    DATA(lo_zip) = zabaputil_cl_util_util_context=>zip_load( lv_zip ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `a.txt` ) ( `dir/b.txt` ) )
+    CLEAR temp165.
+    temp166-name = `a.txt`.
+    temp16 = `41`.
+    temp166-content = temp16.
+    INSERT temp166 INTO TABLE temp165.
+    temp166-name = `dir/b.txt`.
+    temp17 = `4242`.
+    temp166-content = temp17.
+    INSERT temp166 INTO TABLE temp165.
+    lv_zip = zabaputil_cl_util_util_context=>zip_pack( temp165 ).
+    lo_zip = zabaputil_cl_util_util_context=>zip_load( lv_zip ).
+    CLEAR temp167.
+    INSERT `a.txt` INTO TABLE temp167.
+    INSERT `dir/b.txt` INTO TABLE temp167.
+    cl_abap_unit_assert=>assert_equals( exp = temp167
                                         act = zabaputil_cl_util_util_context=>zip_names( lo_zip ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `4242` )
+    temp169 = `4242`.
+    cl_abap_unit_assert=>assert_equals( exp = temp169
                                         act = zabaputil_cl_util_util_context=>zip_get( zip  = lo_zip
                                                                                   name = `dir/b.txt` ) ).
     TRY.
@@ -3109,7 +4567,8 @@ CLASS ltcl_zip_ops IMPLEMENTATION.
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
     TRY.
-        zabaputil_cl_util_util_context=>zip_load( CONV xstring( `48656C6C6F` ) ).
+        temp170 = `48656C6C6F`.
+        zabaputil_cl_util_util_context=>zip_load( temp170 ).
         cl_abap_unit_assert=>fail( `data that is no archive has to raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
@@ -3117,6 +4576,7 @@ CLASS ltcl_zip_ops IMPLEMENTATION.
 
   METHOD unpack_no_archive.
     DATA lo_probe TYPE REF TO object.
+        DATA temp171 TYPE xstring.
     TRY.
         CREATE OBJECT lo_probe TYPE ('CL_ABAP_ZIP').
       CATCH cx_root.
@@ -3127,7 +4587,8 @@ CLASS ltcl_zip_ops IMPLEMENTATION.
     " repository - the ZIP class reports them with a classic exception,
     " which nobody took: a dump
     TRY.
-        zabaputil_cl_util_util_context=>zip_unpack( CONV xstring( `48656C6C6F2C20776F726C6421` ) ).
+        temp171 = `48656C6C6F2C20776F726C6421`.
+        zabaputil_cl_util_util_context=>zip_unpack( temp171 ).
         cl_abap_unit_assert=>fail( `data that is no archive has to raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
@@ -3135,50 +4596,86 @@ CLASS ltcl_zip_ops IMPLEMENTATION.
 
   METHOD pack_basic.
     DATA lo_probe TYPE REF TO object.
+    DATA temp172 TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA temp173 LIKE LINE OF temp172.
+    DATA temp18 TYPE xstring.
+    DATA lt_files LIKE temp172.
+    DATA lv_archive TYPE xstring.
     TRY.
         CREATE OBJECT lo_probe TYPE ('CL_ABAP_ZIP').
       CATCH cx_root.
         RETURN.
     ENDTRY.
 
-    DATA(lt_files) = VALUE zabaputil_cl_util_util_context=>ty_t_zip_file(
-        ( name = `test.txt` content = CONV xstring( `48656C6C6F` ) ) ).
-    DATA(lv_archive) = zabaputil_cl_util_util_context=>zip_pack( lt_files ).
+    CLEAR temp172.
+    temp173-name = `test.txt`.
+    temp18 = `48656C6C6F`.
+    temp173-content = temp18.
+    INSERT temp173 INTO TABLE temp172.
+    lt_files = temp172.
+    lv_archive = zabaputil_cl_util_util_context=>zip_pack( lt_files ).
     cl_abap_unit_assert=>assert_not_initial( lv_archive ).
   ENDMETHOD.
 
   METHOD pack_empty.
     DATA lo_probe TYPE REF TO object.
+    DATA temp174 TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA lt_files LIKE temp174.
+    DATA lv_archive TYPE xstring.
     TRY.
         CREATE OBJECT lo_probe TYPE ('CL_ABAP_ZIP').
       CATCH cx_root.
         RETURN.
     ENDTRY.
 
-    DATA(lt_files) = VALUE zabaputil_cl_util_util_context=>ty_t_zip_file( ).
-    DATA(lv_archive) = zabaputil_cl_util_util_context=>zip_pack( lt_files ).
+    CLEAR temp174.
+    lt_files = temp174.
+    lv_archive = zabaputil_cl_util_util_context=>zip_pack( lt_files ).
     cl_abap_unit_assert=>assert_not_initial( lv_archive ).
   ENDMETHOD.
 
   METHOD roundtrip.
     DATA lo_probe TYPE REF TO object.
+    DATA temp175 TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA temp176 LIKE LINE OF temp175.
+    DATA temp19 TYPE xstring.
+    DATA temp20 TYPE xstring.
+    DATA lt_in LIKE temp175.
+    DATA lv_archive TYPE xstring.
+    DATA lt_out TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA ls_in LIKE LINE OF lt_in.
+      DATA temp177 TYPE zabaputil_cl_util_util_context=>ty_s_zip_file.
+      DATA temp178 TYPE zabaputil_cl_util_util_context=>ty_s_zip_file.
+      DATA ls_out LIKE temp177.
     TRY.
         CREATE OBJECT lo_probe TYPE ('CL_ABAP_ZIP').
       CATCH cx_root.
         RETURN.
     ENDTRY.
 
-    DATA(lt_in) = VALUE zabaputil_cl_util_util_context=>ty_t_zip_file(
-        ( name = `a.txt` content = CONV xstring( `414141` ) )
-        ( name = `b.txt` content = CONV xstring( `424242` ) ) ).
+    CLEAR temp175.
+    temp176-name = `a.txt`.
+    temp19 = `414141`.
+    temp176-content = temp19.
+    INSERT temp176 INTO TABLE temp175.
+    temp176-name = `b.txt`.
+    temp20 = `424242`.
+    temp176-content = temp20.
+    INSERT temp176 INTO TABLE temp175.
+    lt_in = temp175.
 
-    DATA(lv_archive) = zabaputil_cl_util_util_context=>zip_pack( lt_in ).
-    DATA(lt_out) = zabaputil_cl_util_util_context=>zip_unpack( lv_archive ).
+    lv_archive = zabaputil_cl_util_util_context=>zip_pack( lt_in ).
+    lt_out = zabaputil_cl_util_util_context=>zip_unpack( lv_archive ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_out ) ).
 
-    LOOP AT lt_in INTO DATA(ls_in).
-      DATA(ls_out) = VALUE #( lt_out[ name = ls_in-name ] OPTIONAL ).
+    LOOP AT lt_in INTO ls_in.
+      CLEAR temp177.
+      READ TABLE lt_out INTO temp178 WITH KEY name = ls_in-name.
+      IF sy-subrc = 0.
+        temp177 = temp178.
+      ENDIF.
+      ls_out = temp177.
       cl_abap_unit_assert=>assert_equals( exp = ls_in-content act = ls_out-content ).
     ENDLOOP.
   ENDMETHOD.
@@ -3216,8 +4713,10 @@ ENDCLASS.
 CLASS ltcl_gzip_ops IMPLEMENTATION.
 
   METHOD has_gzip.
+        DATA temp179 TYPE xstring.
     TRY.
-        zabaputil_cl_util_util_context=>gzip_compress( CONV xstring( `00` ) ).
+        temp179 = `00`.
+        zabaputil_cl_util_util_context=>gzip_compress( temp179 ).
         result = abap_true.
       CATCH cx_root.
         result = abap_false.
@@ -3225,95 +4724,135 @@ CLASS ltcl_gzip_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD gzip_roundtrip.
+    DATA temp180 TYPE xstring.
+    DATA lv_in LIKE temp180.
+    DATA lv_packed TYPE xstring.
     IF has_gzip( ) = abap_false.
       RETURN.
     ENDIF.
 
-    DATA(lv_in) = CONV xstring( `48656C6C6F2C2048656C6C6F2C2048656C6C6F21` ).
-    DATA(lv_packed) = zabaputil_cl_util_util_context=>gzip_compress( lv_in ).
+    temp180 = `48656C6C6F2C2048656C6C6F2C2048656C6C6F21`.
+    lv_in = temp180.
+    lv_packed = zabaputil_cl_util_util_context=>gzip_compress( lv_in ).
     cl_abap_unit_assert=>assert_not_initial( lv_packed ).
     cl_abap_unit_assert=>assert_equals( exp = lv_in
                                         act = zabaputil_cl_util_util_context=>gzip_decompress( lv_packed ) ).
   ENDMETHOD.
 
   METHOD gzip_shrinks.
+    DATA lv_hex TYPE string.
+    DATA temp181 TYPE xstring.
+    DATA lv_in LIKE temp181.
+    DATA lv_packed TYPE xstring.
+    DATA temp6 TYPE xsdboolean.
     IF has_gzip( ) = abap_false.
       RETURN.
     ENDIF.
 
-    DATA lv_hex TYPE string.
     DO 500 TIMES.
       lv_hex = lv_hex && `41424344`.
     ENDDO.
-    DATA(lv_in) = CONV xstring( lv_hex ).
-    DATA(lv_packed) = zabaputil_cl_util_util_context=>gzip_compress( lv_in ).
-    cl_abap_unit_assert=>assert_true( xsdbool( xstrlen( lv_packed ) < 200 ) ).
+    temp181 = lv_hex.
+    lv_in = temp181.
+    lv_packed = zabaputil_cl_util_util_context=>gzip_compress( lv_in ).
+    temp6 = boolc( xstrlen( lv_packed ) < 200 ).
+    cl_abap_unit_assert=>assert_true( temp6 ).
   ENDMETHOD.
 
   METHOD zlib_roundtrip.
+    DATA temp182 TYPE xstring.
+    DATA lv_in LIKE temp182.
+    DATA lv_packed TYPE xstring.
     IF has_gzip( ) = abap_false.
       RETURN.
     ENDIF.
 
-    DATA(lv_in) = CONV xstring( `000102030405060708090A0B0C0D0E0FFFFEFDFC` ).
-    DATA(lv_packed) = zabaputil_cl_util_util_context=>zlib_compress( lv_in ).
+    temp182 = `000102030405060708090A0B0C0D0E0FFFFEFDFC`.
+    lv_in = temp182.
+    lv_packed = zabaputil_cl_util_util_context=>zlib_compress( lv_in ).
     cl_abap_unit_assert=>assert_equals( exp = lv_in
                                         act = zabaputil_cl_util_util_context=>zlib_decompress( lv_packed ) ).
   ENDMETHOD.
 
   METHOD zlib_header_and_checksum.
+    DATA temp183 TYPE xstring.
+    DATA lv_packed TYPE xstring.
+    DATA lv_len TYPE i.
+    DATA lv_off TYPE i.
+    DATA lv_head TYPE xstring.
+    DATA lv_tail TYPE xstring.
+    DATA temp184 TYPE xstring.
+    DATA temp185 TYPE xstring.
     IF has_gzip( ) = abap_false.
       RETURN.
     ENDIF.
 
     " `Wikipedia` in ASCII, Adler-32 11E60398
-    DATA(lv_packed) = zabaputil_cl_util_util_context=>zlib_compress( CONV xstring( `57696B697065646961` ) ).
-    DATA(lv_len) = xstrlen( lv_packed ).
-    DATA(lv_off) = lv_len - 4.
-    DATA(lv_head) = lv_packed(2).
-    DATA(lv_tail) = lv_packed+lv_off(4).
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `789C` )
+    temp183 = `57696B697065646961`.
+    lv_packed = zabaputil_cl_util_util_context=>zlib_compress( temp183 ).
+    lv_len = xstrlen( lv_packed ).
+    lv_off = lv_len - 4.
+    lv_head = lv_packed(2).
+    lv_tail = lv_packed+lv_off(4).
+    temp184 = `789C`.
+    cl_abap_unit_assert=>assert_equals( exp = temp184
                                         act = lv_head ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `11E60398` )
+    temp185 = `11E60398`.
+    cl_abap_unit_assert=>assert_equals( exp = temp185
                                         act = lv_tail ).
   ENDMETHOD.
 
   METHOD zlib_decompress_foreign.
+    DATA temp186 TYPE xstring.
+    DATA lv_packed LIKE temp186.
+    DATA temp187 TYPE xstring.
     IF has_gzip( ) = abap_false.
       RETURN.
     ENDIF.
 
     " `hello hello hello hello`, packed by another implementation with the
     " best compression - the header is 78 DA there, not 78 9C
-    DATA(lv_packed) = CONV xstring( `78DACB48CDC9C957C8402701680308B1` ).
+    temp186 = `78DACB48CDC9C957C8402701680308B1`.
+    lv_packed = temp186.
+    temp187 = `68656C6C6F2068656C6C6F2068656C6C6F2068656C6C6F`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `68656C6C6F2068656C6C6F2068656C6C6F2068656C6C6F` )
+        exp = temp187
         act = zabaputil_cl_util_util_context=>zlib_decompress( lv_packed ) ).
   ENDMETHOD.
 
   METHOD zlib_decompress_no_stream.
+        DATA temp188 TYPE xstring.
+        DATA temp189 TYPE xstring.
     TRY.
-        zabaputil_cl_util_util_context=>zlib_decompress( CONV xstring( `0102030405060708` ) ).
+        temp188 = `0102030405060708`.
+        zabaputil_cl_util_util_context=>zlib_decompress( temp188 ).
         cl_abap_unit_assert=>fail( ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
 
     TRY.
-        zabaputil_cl_util_util_context=>zlib_decompress( CONV xstring( `789C` ) ).
+        temp189 = `789C`.
+        zabaputil_cl_util_util_context=>zlib_decompress( temp189 ).
         cl_abap_unit_assert=>fail( ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
   ENDMETHOD.
 
   METHOD adler32_known.
+    DATA temp190 TYPE xstring.
+    DATA temp21 TYPE xstring.
+    temp190 = `11E60398`.
+    temp21 = `57696B697065646961`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `11E60398` )
-        act = zabaputil_cl_util_util_context=>hash_adler32( CONV xstring( `57696B697065646961` ) ) ).
+        exp = temp190
+        act = zabaputil_cl_util_util_context=>hash_adler32( temp21 ) ).
   ENDMETHOD.
 
   METHOD adler32_empty.
     DATA lv_empty TYPE xstring.
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `00000001` )
+    DATA temp191 TYPE xstring.
+    temp191 = `00000001`.
+    cl_abap_unit_assert=>assert_equals( exp = temp191
                                         act = zabaputil_cl_util_util_context=>hash_adler32( lv_empty ) ).
   ENDMETHOD.
 
@@ -3321,31 +4860,96 @@ CLASS ltcl_gzip_ops IMPLEMENTATION.
     " 5000 bytes FF, past the deferred modulo - the value another
     " implementation computes for them
     DATA lv_hex TYPE string.
+    DATA temp192 TYPE xstring.
+    DATA temp22 TYPE xstring.
     DO 5000 TIMES.
       lv_hex = lv_hex && `FF`.
     ENDDO.
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `54B27596` )
-                                        act = zabaputil_cl_util_util_context=>hash_adler32( CONV xstring( lv_hex ) ) ).
+    temp192 = `54B27596`.
+    temp22 = lv_hex.
+    cl_abap_unit_assert=>assert_equals( exp = temp192
+                                        act = zabaputil_cl_util_util_context=>hash_adler32( temp22 ) ).
   ENDMETHOD.
 
   METHOD codepoints_ascii.
-    DATA(lt_cp) = zabaputil_cl_util_util_context=>c_get_codepoints( `Az 0` ).
+    DATA lt_cp TYPE zabaputil_cl_util_util_context=>ty_t_codepoint.
+    FIELD-SYMBOLS <temp193> LIKE LINE OF lt_cp.
+    DATA temp194 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp195> LIKE LINE OF lt_cp.
+    DATA temp196 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp197> LIKE LINE OF lt_cp.
+    DATA temp198 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp199> LIKE LINE OF lt_cp.
+    DATA temp200 LIKE sy-tabix.
+    lt_cp = zabaputil_cl_util_util_context=>c_get_codepoints( `Az 0` ).
     cl_abap_unit_assert=>assert_equals( exp = 4 act = lines( lt_cp ) ).
-    cl_abap_unit_assert=>assert_equals( exp = 65 act = lt_cp[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = 122 act = lt_cp[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = 32 act = lt_cp[ 3 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = 48 act = lt_cp[ 4 ] ).
+    temp194 = sy-tabix.
+    READ TABLE lt_cp INDEX 1 ASSIGNING <temp193>.
+    sy-tabix = temp194.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 65 act = <temp193> ).
+    temp196 = sy-tabix.
+    READ TABLE lt_cp INDEX 2 ASSIGNING <temp195>.
+    sy-tabix = temp196.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 122 act = <temp195> ).
+    temp198 = sy-tabix.
+    READ TABLE lt_cp INDEX 3 ASSIGNING <temp197>.
+    sy-tabix = temp198.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 32 act = <temp197> ).
+    temp200 = sy-tabix.
+    READ TABLE lt_cp INDEX 4 ASSIGNING <temp199>.
+    sy-tabix = temp200.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 48 act = <temp199> ).
   ENDMETHOD.
 
   METHOD codepoints_multibyte.
     " a-umlaut (C3 A4), the euro sign (E2 82 AC) and U+1F600 (F0 9F 98 80)
-    DATA(lv_text) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring(
-                        CONV xstring( `C3A4E282ACF09F9880` ) ).
-    DATA(lt_cp) = zabaputil_cl_util_util_context=>c_get_codepoints( lv_text ).
+    DATA temp201 TYPE xstring.
+    DATA lv_text TYPE string.
+    DATA lt_cp TYPE zabaputil_cl_util_util_context=>ty_t_codepoint.
+    FIELD-SYMBOLS <temp202> LIKE LINE OF lt_cp.
+    DATA temp203 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp204> LIKE LINE OF lt_cp.
+    DATA temp205 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp206> LIKE LINE OF lt_cp.
+    DATA temp207 LIKE sy-tabix.
+    temp201 = `C3A4E282ACF09F9880`.
+    lv_text = zabaputil_cl_util_util_context=>conv_get_string_by_xstring(
+                        temp201 ).
+    lt_cp = zabaputil_cl_util_util_context=>c_get_codepoints( lv_text ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_cp ) ).
-    cl_abap_unit_assert=>assert_equals( exp = 228 act = lt_cp[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = 8364 act = lt_cp[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = 128512 act = lt_cp[ 3 ] ).
+    temp203 = sy-tabix.
+    READ TABLE lt_cp INDEX 1 ASSIGNING <temp202>.
+    sy-tabix = temp203.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 228 act = <temp202> ).
+    temp205 = sy-tabix.
+    READ TABLE lt_cp INDEX 2 ASSIGNING <temp204>.
+    sy-tabix = temp205.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 8364 act = <temp204> ).
+    temp207 = sy-tabix.
+    READ TABLE lt_cp INDEX 3 ASSIGNING <temp206>.
+    sy-tabix = temp207.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 128512 act = <temp206> ).
   ENDMETHOD.
 
   METHOD codepoints_empty.
@@ -3387,6 +4991,7 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
 
   METHOD check_dfies_available.
     DATA lo_descr TYPE REF TO cl_abap_typedescr.
+    DATA temp7 TYPE xsdboolean.
     cl_abap_typedescr=>describe_by_name(
       EXPORTING
         p_name         = `DFIES`
@@ -3395,24 +5000,29 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
       EXCEPTIONS
         type_not_found = 1
         OTHERS         = 2 ).
-    result = xsdbool( sy-subrc = 0 ).
+    temp7 = boolc( sy-subrc = 0 ).
+    result = temp7.
   ENDMETHOD.
 
   METHOD dfies_by_table_basic.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_dfies.
     IF check_dfies_available( ) = abap_false.
       RETURN.
     ENDIF.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name( `ZABAPUTIL_T_91` ).
+    lt_result = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name( `ZABAPUTIL_T_91` ).
     cl_abap_unit_assert=>assert_not_initial( lt_result ).
   ENDMETHOD.
 
   METHOD dfies_by_table_has_fields.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_dfies.
+    DATA lv_found LIKE abap_false.
+    DATA ls_dfies LIKE LINE OF lt_result.
     IF check_dfies_available( ) = abap_false.
       RETURN.
     ENDIF.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name( `ZABAPUTIL_T_91` ).
-    DATA(lv_found) = abap_false.
-    LOOP AT lt_result INTO DATA(ls_dfies).
+    lt_result = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name( `ZABAPUTIL_T_91` ).
+    lv_found = abap_false.
+    LOOP AT lt_result INTO ls_dfies.
       IF ls_dfies-fieldname = `ID`.
         lv_found = abap_true.
         EXIT.
@@ -3432,14 +5042,28 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
     DATA lv_id   TYPE string.
     DATA lv_qty  TYPE i.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
-    DATA(lr_tab) = zabaputil_cl_util_util_context=>rtti_create_tab_by_comps( VALUE #(
-        ( name = `ID`  type = CAST #( cl_abap_datadescr=>describe_by_data( lv_id ) ) )
-        ( name = `QTY` type = CAST #( cl_abap_datadescr=>describe_by_data( lv_qty ) ) ) ) ).
+    DATA temp208 TYPE abap_component_tab.
+    DATA temp209 LIKE LINE OF temp208.
+    DATA temp23 TYPE REF TO cl_abap_datadescr.
+    DATA temp24 TYPE REF TO cl_abap_datadescr.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE any.
+    FIELD-SYMBOLS <qty> TYPE any.
+    CLEAR temp208.
+    temp209-name = `ID`.
+    temp23 ?= cl_abap_datadescr=>describe_by_data( lv_id ).
+    temp209-type = temp23.
+    INSERT temp209 INTO TABLE temp208.
+    temp209-name = `QTY`.
+    temp24 ?= cl_abap_datadescr=>describe_by_data( lv_qty ).
+    temp209-type = temp24.
+    INSERT temp209 INTO TABLE temp208.
+    lr_tab = zabaputil_cl_util_util_context=>rtti_create_tab_by_comps( temp208 ).
     cl_abap_unit_assert=>assert_bound( lr_tab ).
     ASSIGN lr_tab->* TO <tab>.
     cl_abap_unit_assert=>assert_initial( <tab> ).
-    INSERT INITIAL LINE INTO TABLE <tab> ASSIGNING FIELD-SYMBOL(<row>).
-    ASSIGN COMPONENT `QTY` OF STRUCTURE <row> TO FIELD-SYMBOL(<qty>).
+    INSERT INITIAL LINE INTO TABLE <tab> ASSIGNING <row>.
+    ASSIGN COMPONENT `QTY` OF STRUCTURE <row> TO <qty>.
     cl_abap_unit_assert=>assert_subrc( ).
     <qty> = 7.
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( <tab> ) ).
@@ -3454,12 +5078,51 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
 
   METHOD type_nodes_by_name.
     " a table of the dictionary: a structure of fields of characters
-    DATA(lt_node) = zabaputil_cl_util_util_context=>rtti_get_t_type_node_by_name( `zabaputil_t_91` ).
+    DATA lt_node TYPE zabaputil_cl_util_util_context=>ty_t_type_node.
+    FIELD-SYMBOLS <temp210> LIKE LINE OF lt_node.
+    DATA temp211 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp212> LIKE LINE OF lt_node.
+    DATA temp213 LIKE sy-tabix.
+    DATA temp8 TYPE xsdboolean.
+    DATA temp1 LIKE sy-subrc.
+    DATA temp2 LIKE sy-subrc.
+    DATA temp3 LIKE sy-tabix.
+    DATA ls_id LIKE LINE OF lt_node.
+    FIELD-SYMBOLS <temp25> LIKE LINE OF lt_node.
+    DATA temp26 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp214> LIKE LINE OF lt_node.
+    DATA temp215 LIKE sy-tabix.
+    lt_node = zabaputil_cl_util_util_context=>rtti_get_t_type_node_by_name( `zabaputil_t_91` ).
     cl_abap_unit_assert=>assert_not_initial( lt_node ).
-    cl_abap_unit_assert=>assert_equals( exp = `S` act = lt_node[ 1 ]-kind ).
-    cl_abap_unit_assert=>assert_equals( exp = 0 act = lt_node[ 1 ]-parent ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_node[ name = `ID` ] ) ) ).
-    DATA(ls_id) = lt_node[ name = `ID` ].
+    temp211 = sy-tabix.
+    READ TABLE lt_node INDEX 1 ASSIGNING <temp210>.
+    sy-tabix = temp211.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `S` act = <temp210>-kind ).
+    temp213 = sy-tabix.
+    READ TABLE lt_node INDEX 1 ASSIGNING <temp212>.
+    sy-tabix = temp213.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 0 act = <temp212>-parent ).
+    temp2 = sy-subrc.
+    temp3 = sy-tabix.
+    READ TABLE lt_node WITH KEY name = `ID` TRANSPORTING NO FIELDS.
+    temp1 = sy-subrc.
+    sy-subrc = temp2.
+    sy-tabix = temp3.
+    temp8 = boolc( temp1 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp8 ).
+    temp26 = sy-tabix.
+    READ TABLE lt_node WITH KEY name = `ID` ASSIGNING <temp25>.
+    sy-tabix = temp26.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_id = <temp25>.
     cl_abap_unit_assert=>assert_equals( exp = 1 act = ls_id-parent ).
     cl_abap_unit_assert=>assert_equals( exp = `E` act = ls_id-kind ).
     cl_abap_unit_assert=>assert_equals( exp = `C` act = ls_id-type ).
@@ -3467,7 +5130,13 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
     " an elementary type of the language
     lt_node = zabaputil_cl_util_util_context=>rtti_get_t_type_node_by_name( `STRING` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_node ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `STRING` act = lt_node[ 1 ]-type ).
+    temp215 = sy-tabix.
+    READ TABLE lt_node INDEX 1 ASSIGNING <temp214>.
+    sy-tabix = temp215.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `STRING` act = <temp214>-type ).
     " no data type, and no type at all
     cl_abap_unit_assert=>assert_initial(
         zabaputil_cl_util_util_context=>rtti_get_t_type_node_by_name( `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT` ) ).
@@ -3483,16 +5152,73 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
 
     " a structure: a number text, an amount, a table of rows of two
     " components, a structure without components
-    DATA(lr_data) = zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( VALUE #(
-        ( id = 1 parent = 0 kind = `S` )
-        ( id = 2 parent = 1 kind = `E` name = `VBELN` type = `N` length = 10 )
-        ( id = 3 parent = 1 kind = `E` name = `AMOUNT` type = `P` length = 8 decimals = 2 )
-        ( id = 4 parent = 1 kind = `T` name = `T_ITEMS` )
-        ( id = 5 parent = 4 kind = `S` )
-        ( id = 6 parent = 5 kind = `E` name = `POS` type = `I` )
-        ( id = 7 parent = 5 kind = `E` name = `TEXT` type = `STRING` )
-        ( id = 8 parent = 1 kind = `S` name = `EMPTY` )
-        ( id = 9 parent = 1 kind = `D` name = `NOWHERE` type = `ZZ_NO_SUCH_TYPE_AT_ALL` ) ) ).
+    DATA temp216 TYPE zabaputil_cl_util_util_context=>ty_t_type_node.
+    DATA temp217 LIKE LINE OF temp216.
+    DATA lr_data TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE any.
+    DATA temp218 TYPE zabaputil_cl_util_util_context=>ty_t_type_node.
+    CLEAR temp216.
+    CLEAR temp217.
+    temp217-id = 1.
+    temp217-parent = 0.
+    temp217-kind = `S`.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 2.
+    temp217-parent = 1.
+    temp217-kind = `E`.
+    temp217-name = `VBELN`.
+    temp217-type = `N`.
+    temp217-length = 10.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 3.
+    temp217-parent = 1.
+    temp217-kind = `E`.
+    temp217-name = `AMOUNT`.
+    temp217-type = `P`.
+    temp217-length = 8.
+    temp217-decimals = 2.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 4.
+    temp217-parent = 1.
+    temp217-kind = `T`.
+    temp217-name = `T_ITEMS`.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 5.
+    temp217-parent = 4.
+    temp217-kind = `S`.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 6.
+    temp217-parent = 5.
+    temp217-kind = `E`.
+    temp217-name = `POS`.
+    temp217-type = `I`.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 7.
+    temp217-parent = 5.
+    temp217-kind = `E`.
+    temp217-name = `TEXT`.
+    temp217-type = `STRING`.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 8.
+    temp217-parent = 1.
+    temp217-kind = `S`.
+    temp217-name = `EMPTY`.
+    INSERT temp217 INTO TABLE temp216.
+    CLEAR temp217.
+    temp217-id = 9.
+    temp217-parent = 1.
+    temp217-kind = `D`.
+    temp217-name = `NOWHERE`.
+    temp217-type = `ZZ_NO_SUCH_TYPE_AT_ALL`.
+    INSERT temp217 INTO TABLE temp216.
+    lr_data = zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( temp216 ).
     cl_abap_unit_assert=>assert_bound( lr_data ).
     ASSIGN lr_data->* TO <data>.
 
@@ -3507,7 +5233,7 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
 
     ASSIGN COMPONENT `T_ITEMS` OF STRUCTURE <data> TO <rows>.
     cl_abap_unit_assert=>assert_subrc( ).
-    INSERT INITIAL LINE INTO TABLE <rows> ASSIGNING FIELD-SYMBOL(<row>).
+    INSERT INITIAL LINE INTO TABLE <rows> ASSIGNING <row>.
     ASSIGN COMPONENT `TEXT` OF STRUCTURE <row> TO <field>.
     cl_abap_unit_assert=>assert_subrc( ).
 
@@ -3520,11 +5246,14 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `a text` act = <field> ).
 
     " no type, no data
-    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( VALUE #( ) ) ).
+    CLEAR temp218.
+    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( temp218 ) ).
   ENDMETHOD.
 
   METHOD dfies_by_rollname_basic.
     DATA lo_descr TYPE REF TO cl_abap_typedescr.
+    DATA ls_result TYPE zabaputil_cl_util_util_context=>ty_s_dfies.
+    DATA temp219 TYPE string.
     IF check_dfies_available( ) = abap_false.
       RETURN.
     ENDIF.
@@ -3536,11 +5265,12 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
     IF sy-subrc <> 0.
       RETURN.
     ENDIF.
-    DATA(ls_result) = zabaputil_cl_util_util_context=>rtti_get_s_dfies_by_rollname( `MANDT` ).
+    ls_result = zabaputil_cl_util_util_context=>rtti_get_s_dfies_by_rollname( `MANDT` ).
     " rollname and inttype hold on every runtime - DATATYPE and LENG do
     " not: the JS runtime reports MANDT as CHAR of 6 bytes, a system as CLNT 3
+    temp219 = ls_result-rollname.
     cl_abap_unit_assert=>assert_equals( exp = `MANDT`
-                                        act = condense( CONV string( ls_result-rollname ) ) ).
+                                        act = condense( temp219 ) ).
     cl_abap_unit_assert=>assert_equals( exp = `C`
                                         act = ls_result-inttype ).
   ENDMETHOD.
@@ -3548,14 +5278,16 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
   METHOD dfies_by_rollname_unknown.
     " no data element of that name - empty, not an exception; also the
     " answer on ABAP Cloud and in the JS runtime, which have no DFIES
-    DATA(ls_result) = zabaputil_cl_util_util_context=>rtti_get_s_dfies_by_rollname( `ZZ_NO_SUCH_DATA_ELEMENT` ).
+    DATA ls_result TYPE zabaputil_cl_util_util_context=>ty_s_dfies.
+    ls_result = zabaputil_cl_util_util_context=>rtti_get_s_dfies_by_rollname( `ZZ_NO_SUCH_DATA_ELEMENT` ).
     cl_abap_unit_assert=>assert_initial( ls_result ).
   ENDMETHOD.
 
   METHOD data_element_text_types.
     " each type picks its field of rtti_get_data_element_texts - compared
     " against that method, so the test holds whatever the texts are
-    DATA(ls_texts) = zabaputil_cl_util_util_context=>rtti_get_data_element_texts( `MANDT` ).
+    DATA ls_texts TYPE zabaputil_cl_util_util_context=>ty_s_data_element_text.
+    ls_texts = zabaputil_cl_util_util_context=>rtti_get_data_element_texts( `MANDT` ).
     cl_abap_unit_assert=>assert_equals(
         exp = ls_texts-header
         act = zabaputil_cl_util_util_context=>rtti_get_data_element_text( val = `MANDT` type = `H` ) ).
@@ -3574,10 +5306,11 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD table_descr_basic.
+    DATA lv_result TYPE string.
     IF check_dfies_available( ) = abap_false.
       RETURN.
     ENDIF.
-    DATA(lv_result) = zabaputil_cl_util_util_context=>rtti_get_table_desrc( `ZABAPUTIL_T_91` ).
+    lv_result = zabaputil_cl_util_util_context=>rtti_get_table_desrc( `ZABAPUTIL_T_91` ).
     cl_abap_unit_assert=>assert_not_initial( lv_result ).
   ENDMETHOD.
 
@@ -3599,7 +5332,8 @@ ENDCLASS.
 CLASS ltcl_transport_ops IMPLEMENTATION.
 
   METHOD get_user_requests.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>tr_get_user_requests( ) ##NEEDED.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_tr_request.
+    lt_result = zabaputil_cl_util_util_context=>tr_get_user_requests( ) ##NEEDED.
   ENDMETHOD.
 
 ENDCLASS.
@@ -3623,13 +5357,20 @@ CLASS ltcl_tab_by_names IMPLEMENTATION.
   METHOD string_columns.
     FIELD-SYMBOLS <tab> TYPE STANDARD TABLE.
 
-    DATA(lr_tab) = zabaputil_cl_util_util_context=>rtti_create_tab_by_names(
-                       VALUE #( ( `ORDER_ID` ) ( `TEXT` ) ) ).
+    DATA temp220 TYPE string_table.
+    DATA lr_tab TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE any.
+    FIELD-SYMBOLS <text> TYPE any.
+    CLEAR temp220.
+    INSERT `ORDER_ID` INTO TABLE temp220.
+    INSERT `TEXT` INTO TABLE temp220.
+    lr_tab = zabaputil_cl_util_util_context=>rtti_create_tab_by_names(
+                       temp220 ).
     ASSIGN lr_tab->* TO <tab>.
     cl_abap_unit_assert=>assert_initial( <tab> ).
 
-    INSERT INITIAL LINE INTO TABLE <tab> ASSIGNING FIELD-SYMBOL(<row>).
-    ASSIGN COMPONENT `TEXT` OF STRUCTURE <row> TO FIELD-SYMBOL(<text>).
+    INSERT INITIAL LINE INTO TABLE <tab> ASSIGNING <row>.
+    ASSIGN COMPONENT `TEXT` OF STRUCTURE <row> TO <text>.
     cl_abap_unit_assert=>assert_subrc( ).
     " a string: nothing of a long value is cut off
     <text> = repeat( val = `x`
@@ -3703,7 +5444,9 @@ CLASS ltcl_xml_reader IMPLEMENTATION.
     DATA lv_value TYPE string.
     DATA lt_attr  TYPE zabaputil_cl_util_util_context=>ty_t_xml_attribute.
 
-    DATA(lo_reader) = zabaputil_cl_util_util_context=>xml_reader_create(
+    DATA lo_reader TYPE REF TO object.
+          DATA ls_attr LIKE LINE OF lt_attr.
+    lo_reader = zabaputil_cl_util_util_context=>xml_reader_create(
                           zabaputil_cl_util_util_context=>conv_get_xstring_by_string( xml ) ).
     DO.
       zabaputil_cl_util_util_context=>xml_reader_next( EXPORTING reader      = lo_reader
@@ -3714,7 +5457,7 @@ CLASS ltcl_xml_reader IMPLEMENTATION.
       CASE lv_kind.
         WHEN zabaputil_cl_util_util_context=>cs_xml_node-open.
           result = |{ result }+{ lv_name }|.
-          LOOP AT lt_attr INTO DATA(ls_attr).
+          LOOP AT lt_attr INTO ls_attr.
             result = |{ result }[{ ls_attr-name }={ ls_attr-value }]|.
           ENDLOOP.
         WHEN zabaputil_cl_util_util_context=>cs_xml_node-value.
@@ -3746,8 +5489,11 @@ CLASS ltcl_xml_reader IMPLEMENTATION.
 
   METHOD namespace_prefix.
     " the name without its prefix, on an element and on an attribute
-    DATA(lv_act) = read( `<x:a xmlns:x="urn:x" xmlns:r="urn:r"><x:b r:id="rId1"/></x:a>` ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_act CS `+b[id=rId1]-b-a` ) ).
+    DATA lv_act TYPE string.
+    DATA temp9 TYPE xsdboolean.
+    lv_act = read( `<x:a xmlns:x="urn:x" xmlns:r="urn:r"><x:b r:id="rId1"/></x:a>` ).
+    temp9 = boolc( lv_act CS `+b[id=rId1]-b-a` ).
+    cl_abap_unit_assert=>assert_true( temp9 ).
     cl_abap_unit_assert=>assert_equals( exp = `+a`
                                         act = substring( val = lv_act
                                                          len = 2 ) ).
@@ -3788,24 +5534,72 @@ CLASS ltcl_xlsx_ops IMPLEMENTATION.
              numc   TYPE n LENGTH 4,
              sub    TYPE string_table,
            END OF ty_row.
-    DATA lt_tab TYPE STANDARD TABLE OF ty_row WITH EMPTY KEY.
-    lt_tab = VALUE #( ( text = `  a&b<c` num = -5 amount = `-12.5` date = `20240315` numc = `0042` )
-                      ( text = |x{ cl_abap_char_utilities=>form_feed }y| ) ).
+    TYPES temp30 TYPE STANDARD TABLE OF ty_row WITH DEFAULT KEY.
+DATA lt_tab TYPE temp30.
+    DATA temp222 LIKE lt_tab.
+    DATA temp223 LIKE LINE OF temp222.
+    DATA lt_files TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA temp10 TYPE xsdboolean.
+    DATA temp4 LIKE sy-subrc.
+    DATA temp5 LIKE sy-subrc.
+    DATA temp6 LIKE sy-tabix.
+    DATA temp11 TYPE xsdboolean.
+    DATA temp7 LIKE sy-subrc.
+    DATA temp8 LIKE sy-subrc.
+    DATA temp9 LIKE sy-tabix.
+    DATA lv_sheet TYPE string.
+    FIELD-SYMBOLS <temp27> LIKE LINE OF lt_files.
+    DATA temp28 LIKE sy-tabix.
+    DATA lv_text TYPE string.
+    DATA lv_end TYPE string.
+    DATA lv_exp TYPE string.
+    CLEAR temp222.
+    CLEAR temp223.
+    temp223-text = `  a&b<c`.
+    temp223-num = -5.
+    temp223-amount = `-12.5`.
+    temp223-date = `20240315`.
+    temp223-numc = `0042`.
+    INSERT temp223 INTO TABLE temp222.
+    CLEAR temp223.
+    temp223-text = |x{ cl_abap_char_utilities=>form_feed }y|.
+    INSERT temp223 INTO TABLE temp222.
+    lt_tab = temp222.
 
-    DATA(lt_files) = zabaputil_cl_util_util_context=>zip_unpack( zabaputil_cl_util_util_context=>conv_get_xlsx_by_itab( lt_tab ) ).
+    lt_files = zabaputil_cl_util_util_context=>zip_unpack( zabaputil_cl_util_util_context=>conv_get_xlsx_by_itab( lt_tab ) ).
     cl_abap_unit_assert=>assert_equals( exp = 5
                                         act = lines( lt_files ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_files[ name = `[Content_Types].xml` ] ) ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_files[ name = `xl/workbook.xml` ] ) ) ).
+    temp5 = sy-subrc.
+    temp6 = sy-tabix.
+    READ TABLE lt_files WITH KEY name = `[Content_Types].xml` TRANSPORTING NO FIELDS.
+    temp4 = sy-subrc.
+    sy-subrc = temp5.
+    sy-tabix = temp6.
+    temp10 = boolc( temp4 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp10 ).
+    temp8 = sy-subrc.
+    temp9 = sy-tabix.
+    READ TABLE lt_files WITH KEY name = `xl/workbook.xml` TRANSPORTING NO FIELDS.
+    temp7 = sy-subrc.
+    sy-subrc = temp8.
+    sy-tabix = temp9.
+    temp11 = boolc( temp7 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp11 ).
 
-    DATA(lv_sheet) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring(
-                         lt_files[ name = `xl/worksheets/sheet1.xml` ]-content ).
+    temp28 = sy-tabix.
+    READ TABLE lt_files WITH KEY name = `xl/worksheets/sheet1.xml` ASSIGNING <temp27>.
+    sy-tabix = temp28.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_sheet = zabaputil_cl_util_util_context=>conv_get_string_by_xstring(
+                         <temp27>-content ).
     " a number as value, leading blanks kept, & and < escaped, the form
     " feed XML forbids dropped, a NUMC as text, a date in ISO form, a table
     " column and an initial date empty
-    DATA(lv_text) = `<c t="inlineStr"><is><t xml:space="preserve">`.
-    DATA(lv_end) = `</t></is></c>`.
-    DATA(lv_exp) = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    lv_text = `<c t="inlineStr"><is><t xml:space="preserve">`.
+    lv_end = `</t></is></c>`.
+    lv_exp = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
                 && `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`
                 && |<row>{ lv_text }TEXT{ lv_end }{ lv_text }NUM{ lv_end }{ lv_text }AMOUNT{ lv_end }|
                 && |{ lv_text }DATE{ lv_end }{ lv_text }NUMC{ lv_end }{ lv_text }SUB{ lv_end }</row>|
@@ -3819,11 +5613,26 @@ CLASS ltcl_xlsx_ops IMPLEMENTATION.
 
   METHOD xlsx_by_itab_elementary.
     " a table without components is one column
-    DATA(lt_files) = zabaputil_cl_util_util_context=>zip_unpack(
-                         zabaputil_cl_util_util_context=>conv_get_xlsx_by_itab( VALUE string_table( ( `a` ) ) ) ).
-    DATA(lv_sheet) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring(
-                         lt_files[ name = `xl/worksheets/sheet1.xml` ]-content ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_sheet CS `<row><c t="inlineStr"><is><t xml:space="preserve">a</t></is></c></row>` ) ).
+    DATA temp224 TYPE string_table.
+    DATA lt_files TYPE zabaputil_cl_util_util_context=>ty_t_zip_file.
+    DATA lv_sheet TYPE string.
+    FIELD-SYMBOLS <temp29> LIKE LINE OF lt_files.
+    DATA temp30 LIKE sy-tabix.
+    DATA temp12 TYPE xsdboolean.
+    CLEAR temp224.
+    INSERT `a` INTO TABLE temp224.
+    lt_files = zabaputil_cl_util_util_context=>zip_unpack(
+                         zabaputil_cl_util_util_context=>conv_get_xlsx_by_itab( temp224 ) ).
+    temp30 = sy-tabix.
+    READ TABLE lt_files WITH KEY name = `xl/worksheets/sheet1.xml` ASSIGNING <temp29>.
+    sy-tabix = temp30.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_sheet = zabaputil_cl_util_util_context=>conv_get_string_by_xstring(
+                         <temp29>-content ).
+    temp12 = boolc( lv_sheet CS `<row><c t="inlineStr"><is><t xml:space="preserve">a</t></is></c></row>` ).
+    cl_abap_unit_assert=>assert_true( temp12 ).
   ENDMETHOD.
 
   METHOD itab_by_xlsx_empty.
@@ -3855,7 +5664,8 @@ ENDCLASS.
 CLASS ltcl_source_ops IMPLEMENTATION.
 
   METHOD source_get_method_basic.
-    DATA(lt_source) = zabaputil_cl_util_util_context=>source_get_method(
+    DATA lt_source TYPE string_table.
+    lt_source = zabaputil_cl_util_util_context=>source_get_method(
         iv_classname  = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
         iv_methodname = `C_TRIM` ).
     cl_abap_unit_assert=>assert_not_initial( lt_source ).
@@ -3897,21 +5707,27 @@ CLASS ltcl_hash_digest IMPLEMENTATION.
 
   METHOD hash_of_bytes.
     DATA lv_abc TYPE xstring.
+    DATA temp226 TYPE xstring.
+    DATA temp227 TYPE xstring.
+    DATA temp228 TYPE xstring.
 
     IF zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_MESSAGE_DIGEST` ) = abap_false.
       RETURN.
     ENDIF.
     lv_abc = `616263`.
+    temp226 = `900150983CD24FB0D6963F7D28E17F72`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `900150983CD24FB0D6963F7D28E17F72` )
+        exp = temp226
         act = zabaputil_cl_util_util_context=>hash_calculate_raw( val       = lv_abc
                                                              algorithm = `MD5` ) ).
+    temp227 = `A9993E364706816ABA3E25717850C26C9CD0D89D`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `A9993E364706816ABA3E25717850C26C9CD0D89D` )
+        exp = temp227
         act = zabaputil_cl_util_util_context=>hash_calculate_raw( val       = lv_abc
                                                              algorithm = `SHA1` ) ).
+    temp228 = `BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD` )
+        exp = temp228
         act = zabaputil_cl_util_util_context=>hash_calculate_raw( lv_abc ) ).
   ENDMETHOD.
 
@@ -3920,14 +5736,16 @@ CLASS ltcl_hash_digest IMPLEMENTATION.
     " not what reaches the digest class
     DATA lv_abc       TYPE xstring.
     DATA lv_algorithm TYPE c LENGTH 10.
+    DATA temp229 TYPE xstring.
 
     IF zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_MESSAGE_DIGEST` ) = abap_false.
       RETURN.
     ENDIF.
     lv_abc = `616263`.
     lv_algorithm = `md5`.
+    temp229 = `900150983CD24FB0D6963F7D28E17F72`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `900150983CD24FB0D6963F7D28E17F72` )
+        exp = temp229
         act = zabaputil_cl_util_util_context=>hash_calculate_raw( val       = lv_abc
                                                              algorithm = lv_algorithm ) ).
   ENDMETHOD.
@@ -4005,7 +5823,10 @@ CLASS ltcl_escaping IMPLEMENTATION.
     " a character outside the BMP is two UTF-16 code units - encoded as one
     " UTF-8 sequence, not as two broken halves. Built from its bytes: the
     " source stays 7-bit
-    DATA(lv_emoji) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `F09F9880` ) ).
+    DATA temp230 TYPE xstring.
+    DATA lv_emoji TYPE string.
+    temp230 = `F09F9880`.
+    lv_emoji = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp230 ).
     cl_abap_unit_assert=>assert_equals(
         act = zabaputil_cl_util_util_context=>url_encode( |a{ lv_emoji }b| )
         exp = `a%F0%9F%98%80b` ).
@@ -4024,7 +5845,8 @@ CLASS ltcl_escaping IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD url_roundtrip.
-    DATA(lv_original) = `Straße 5 / Haus?x=1&y=äöü`.
+    DATA lv_original TYPE string.
+    lv_original = `Straße 5 / Haus?x=1&y=äöü`.
     cl_abap_unit_assert=>assert_equals(
         act = zabaputil_cl_util_util_context=>url_decode( zabaputil_cl_util_util_context=>url_encode( lv_original ) )
         exp = lv_original ).
@@ -4118,15 +5940,18 @@ CLASS ltcl_uuid_conv IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD c22_roundtrip.
-    DATA(lv_c32) = `00112233445566778899AABBCCDDEEFF`.
-    DATA(lv_c22) = zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( lv_c32 ).
+    DATA lv_c32 TYPE string.
+    DATA lv_c22 TYPE string.
+    lv_c32 = `00112233445566778899AABBCCDDEEFF`.
+    lv_c22 = zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( lv_c32 ).
     cl_abap_unit_assert=>assert_equals(
         act = zabaputil_cl_util_util_context=>uuid_conv_c22_to_c32( lv_c22 )
         exp = lv_c32 ).
   ENDMETHOD.
 
   METHOD c22_length.
-    DATA(lv_c22) = zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( `550E8400E29B41D4A716446655440000` ).
+    DATA lv_c22 TYPE string.
+    lv_c22 = zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( `550E8400E29B41D4A716446655440000` ).
     cl_abap_unit_assert=>assert_equals(
         act = strlen( lv_c22 )
         exp = 22 ).
@@ -4144,7 +5969,7 @@ CLASS ltcl_itab_aggregations DEFINITION FINAL
         carrid TYPE string,
         price  TYPE i,
       END OF ty_s_flight.
-    TYPES ty_t_flight TYPE STANDARD TABLE OF ty_s_flight WITH EMPTY KEY.
+    TYPES ty_t_flight TYPE STANDARD TABLE OF ty_s_flight WITH DEFAULT KEY.
 
     METHODS get_flights
       RETURNING
@@ -4161,37 +5986,70 @@ ENDCLASS.
 CLASS ltcl_itab_aggregations IMPLEMENTATION.
 
   METHOD get_flights.
-    result = VALUE #( ( carrid = `LH` price = 100 )
-                      ( carrid = `LH` price = 150 )
-                      ( carrid = `AA` price = 200 )
-                      ( carrid = `LH` price = 50 ) ).
+    DATA temp231 TYPE ltcl_itab_aggregations=>ty_t_flight.
+    DATA temp232 LIKE LINE OF temp231.
+    CLEAR temp231.
+    temp232-carrid = `LH`.
+    temp232-price = 100.
+    INSERT temp232 INTO TABLE temp231.
+    temp232-carrid = `LH`.
+    temp232-price = 150.
+    INSERT temp232 INTO TABLE temp231.
+    temp232-carrid = `AA`.
+    temp232-price = 200.
+    INSERT temp232 INTO TABLE temp231.
+    temp232-carrid = `LH`.
+    temp232-price = 50.
+    INSERT temp232 INTO TABLE temp231.
+    result = temp231.
   ENDMETHOD.
 
   METHOD sum_by.
+    DATA temp233 TYPE decfloat34.
+    temp233 = 500.
     cl_abap_unit_assert=>assert_equals(
         act = zabaputil_cl_util_util_context=>itab_sum_by( tab       = get_flights( )
                                                       fieldname = `PRICE` )
-        exp = CONV decfloat34( 500 ) ).
+        exp = temp233 ).
   ENDMETHOD.
 
   METHOD sum_by_unknown_field.
+    DATA temp234 TYPE decfloat34.
+    temp234 = 0.
     cl_abap_unit_assert=>assert_equals(
         act = zabaputil_cl_util_util_context=>itab_sum_by( tab       = get_flights( )
                                                       fieldname = `DOES_NOT_EXIST` )
-        exp = CONV decfloat34( 0 ) ).
+        exp = temp234 ).
   ENDMETHOD.
 
   METHOD distinct.
-    DATA(lt_distinct) = zabaputil_cl_util_util_context=>itab_distinct( tab       = get_flights( )
+    DATA lt_distinct TYPE string_table.
+    FIELD-SYMBOLS <temp235> LIKE LINE OF lt_distinct.
+    DATA temp236 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp237> LIKE LINE OF lt_distinct.
+    DATA temp238 LIKE sy-tabix.
+    lt_distinct = zabaputil_cl_util_util_context=>itab_distinct( tab       = get_flights( )
                                                                   fieldname = `CARRID` ).
     cl_abap_unit_assert=>assert_equals(
         act = lines( lt_distinct )
         exp = 2 ).
+    temp236 = sy-tabix.
+    READ TABLE lt_distinct INDEX 1 ASSIGNING <temp235>.
+    sy-tabix = temp236.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        act = lt_distinct[ 1 ]
+        act = <temp235>
         exp = `LH` ).
+    temp238 = sy-tabix.
+    READ TABLE lt_distinct INDEX 2 ASSIGNING <temp237>.
+    sy-tabix = temp238.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        act = lt_distinct[ 2 ]
+        act = <temp237>
         exp = `AA` ).
   ENDMETHOD.
 
@@ -4199,52 +6057,145 @@ CLASS ltcl_itab_aggregations IMPLEMENTATION.
     " a negative number is written `-5` by distinct, group_sum_by and
     " count_by alike - a plain move wrote `5-`
     TYPES: BEGIN OF ty, grp TYPE i, val TYPE i, END OF ty.
-    DATA lt_tab TYPE STANDARD TABLE OF ty WITH EMPTY KEY.
-    lt_tab = VALUE #( ( grp = -5 val = 1 ) ( grp = 3 val = 2 ) ( grp = -5 val = 4 ) ).
+    TYPES temp31 TYPE STANDARD TABLE OF ty WITH DEFAULT KEY.
+DATA lt_tab TYPE temp31.
+    DATA temp239 LIKE lt_tab.
+    DATA temp240 LIKE LINE OF temp239.
+    DATA lt_distinct TYPE string_table.
+    DATA temp241 TYPE string_table.
+    DATA lt_sums TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp243> LIKE LINE OF lt_sums.
+    DATA temp244 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp245> LIKE LINE OF lt_sums.
+    DATA temp246 LIKE sy-tabix.
+    DATA lt_count TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp247> LIKE LINE OF lt_count.
+    DATA temp248 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp249> LIKE LINE OF lt_count.
+    DATA temp250 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp251> LIKE LINE OF lt_count.
+    DATA temp252 LIKE sy-tabix.
+    CLEAR temp239.
+    temp240-grp = -5.
+    temp240-val = 1.
+    INSERT temp240 INTO TABLE temp239.
+    temp240-grp = 3.
+    temp240-val = 2.
+    INSERT temp240 INTO TABLE temp239.
+    temp240-grp = -5.
+    temp240-val = 4.
+    INSERT temp240 INTO TABLE temp239.
+    lt_tab = temp239.
 
-    DATA(lt_distinct) = zabaputil_cl_util_util_context=>itab_distinct( tab       = lt_tab
+    lt_distinct = zabaputil_cl_util_util_context=>itab_distinct( tab       = lt_tab
                                                                   fieldname = `GRP` ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `-5` ) ( `3` ) )
+    CLEAR temp241.
+    INSERT `-5` INTO TABLE temp241.
+    INSERT `3` INTO TABLE temp241.
+    cl_abap_unit_assert=>assert_equals( exp = temp241
                                         act = lt_distinct ).
 
-    DATA(lt_sums) = zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = lt_tab
+    lt_sums = zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = lt_tab
                                                                   group_by = `GRP`
                                                                   sum_by   = `VAL` ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_sums ) ).
+    temp244 = sy-tabix.
+    READ TABLE lt_sums INDEX 1 ASSIGNING <temp243>.
+    sy-tabix = temp244.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `-5`
-                                        act = lt_sums[ 1 ]-n ).
+                                        act = <temp243>-n ).
+    temp246 = sy-tabix.
+    READ TABLE lt_sums INDEX 1 ASSIGNING <temp245>.
+    sy-tabix = temp246.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `5`
-                                        act = lt_sums[ 1 ]-v ).
+                                        act = <temp245>-v ).
 
-    DATA(lt_count) = zabaputil_cl_util_util_context=>itab_count_by( tab       = lt_tab
+    lt_count = zabaputil_cl_util_util_context=>itab_count_by( tab       = lt_tab
                                                                fieldname = `GRP` ).
+    temp248 = sy-tabix.
+    READ TABLE lt_count INDEX 1 ASSIGNING <temp247>.
+    sy-tabix = temp248.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `-5`
-                                        act = lt_count[ 1 ]-n ).
+                                        act = <temp247>-n ).
+    temp250 = sy-tabix.
+    READ TABLE lt_count INDEX 1 ASSIGNING <temp249>.
+    sy-tabix = temp250.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `2`
-                                        act = lt_count[ 1 ]-v ).
+                                        act = <temp249>-v ).
+    temp252 = sy-tabix.
+    READ TABLE lt_count INDEX 2 ASSIGNING <temp251>.
+    sy-tabix = temp252.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `3`
-                                        act = lt_count[ 2 ]-n ).
+                                        act = <temp251>-n ).
   ENDMETHOD.
 
   METHOD group_sum_by.
-    DATA(lt_sums) = zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = get_flights( )
+    DATA lt_sums TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp253> LIKE LINE OF lt_sums.
+    DATA temp254 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp255> LIKE LINE OF lt_sums.
+    DATA temp256 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp257> LIKE LINE OF lt_sums.
+    DATA temp258 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp259> LIKE LINE OF lt_sums.
+    DATA temp260 LIKE sy-tabix.
+    lt_sums = zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = get_flights( )
                                                                   group_by = `CARRID`
                                                                   sum_by   = `PRICE` ).
     cl_abap_unit_assert=>assert_equals(
         act = lines( lt_sums )
         exp = 2 ).
+    temp254 = sy-tabix.
+    READ TABLE lt_sums INDEX 1 ASSIGNING <temp253>.
+    sy-tabix = temp254.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        act = lt_sums[ 1 ]-n
+        act = <temp253>-n
         exp = `LH` ).
+    temp256 = sy-tabix.
+    READ TABLE lt_sums INDEX 1 ASSIGNING <temp255>.
+    sy-tabix = temp256.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        act = lt_sums[ 1 ]-v
+        act = <temp255>-v
         exp = `300` ).
+    temp258 = sy-tabix.
+    READ TABLE lt_sums INDEX 2 ASSIGNING <temp257>.
+    sy-tabix = temp258.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        act = lt_sums[ 2 ]-n
+        act = <temp257>-n
         exp = `AA` ).
+    temp260 = sy-tabix.
+    READ TABLE lt_sums INDEX 2 ASSIGNING <temp259>.
+    sy-tabix = temp260.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals(
-        act = lt_sums[ 2 ]-v
+        act = <temp259>-v
         exp = `200` ).
   ENDMETHOD.
 
@@ -4266,39 +6217,63 @@ ENDCLASS.
 CLASS ltcl_num_round IMPLEMENTATION.
 
   METHOD round_half_up.
+    DATA temp261 TYPE decfloat34.
+    DATA temp31 TYPE decfloat34.
+    DATA temp262 TYPE decfloat34.
+    DATA temp32 TYPE decfloat34.
+    temp261 = '2.5'.
+    temp31 = 3.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>num_round( CONV decfloat34( '2.5' ) )
-        exp = CONV decfloat34( 3 ) ).
+        act = zabaputil_cl_util_util_context=>num_round( temp261 )
+        exp = temp31 ).
+    temp262 = '2.4'.
+    temp32 = 2.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>num_round( CONV decfloat34( '2.4' ) )
-        exp = CONV decfloat34( 2 ) ).
+        act = zabaputil_cl_util_util_context=>num_round( temp262 )
+        exp = temp32 ).
   ENDMETHOD.
 
   METHOD round_half_up_negative.
+    DATA temp263 TYPE decfloat34.
+    DATA temp33 TYPE decfloat34.
+    temp263 = '-2.5'.
+    temp33 = -3.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>num_round( CONV decfloat34( '-2.5' ) )
-        exp = CONV decfloat34( -3 ) ).
+        act = zabaputil_cl_util_util_context=>num_round( temp263 )
+        exp = temp33 ).
   ENDMETHOD.
 
   METHOD round_up.
+    DATA temp264 TYPE decfloat34.
+    DATA temp34 TYPE decfloat34.
+    temp264 = '2.1'.
+    temp34 = 3.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>num_round( val  = CONV decfloat34( '2.1' )
+        act = zabaputil_cl_util_util_context=>num_round( val  = temp264
                                                     mode = `UP` )
-        exp = CONV decfloat34( 3 ) ).
+        exp = temp34 ).
   ENDMETHOD.
 
   METHOD round_down.
+    DATA temp265 TYPE decfloat34.
+    DATA temp35 TYPE decfloat34.
+    temp265 = '2.9'.
+    temp35 = 2.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>num_round( val  = CONV decfloat34( '2.9' )
+        act = zabaputil_cl_util_util_context=>num_round( val  = temp265
                                                     mode = `DOWN` )
-        exp = CONV decfloat34( 2 ) ).
+        exp = temp35 ).
   ENDMETHOD.
 
   METHOD round_two_decimals.
+    DATA temp266 TYPE decfloat34.
+    DATA temp36 TYPE decfloat34.
+    temp266 = '2.345'.
+    temp36 = '2.35'.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>num_round( val      = CONV decfloat34( '2.345' )
+        act = zabaputil_cl_util_util_context=>num_round( val      = temp266
                                                     decimals = 2 )
-        exp = CONV decfloat34( '2.35' ) ).
+        exp = temp36 ).
   ENDMETHOD.
 
 ENDCLASS.
@@ -4436,36 +6411,55 @@ CLASS ltcl_cur_amounts IMPLEMENTATION.
 
   METHOD to_external_zero_decimals.
     " JPY-style currency: stored 123.45 means 12345
+    DATA temp267 TYPE decfloat34.
+    DATA temp37 TYPE decfloat34.
+    temp267 = '123.45'.
+    temp37 = 12345.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = CONV decfloat34( '123.45' )
+        act = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = temp267
                                                                  decimals = 0 )
-        exp = CONV decfloat34( 12345 ) ).
+        exp = temp37 ).
   ENDMETHOD.
 
   METHOD to_external_three_decimals.
     " BHD-style currency: stored 123.45 means 12.345
+    DATA temp268 TYPE decfloat34.
+    DATA temp38 TYPE decfloat34.
+    temp268 = '123.45'.
+    temp38 = '12.345'.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = CONV decfloat34( '123.45' )
+        act = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = temp268
                                                                  decimals = 3 )
-        exp = CONV decfloat34( '12.345' ) ).
+        exp = temp38 ).
   ENDMETHOD.
 
   METHOD to_external_two_decimals.
+    DATA temp269 TYPE decfloat34.
+    DATA temp39 TYPE decfloat34.
+    temp269 = '123.45'.
+    temp39 = '123.45'.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = CONV decfloat34( '123.45' )
+        act = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = temp269
                                                                  decimals = 2 )
-        exp = CONV decfloat34( '123.45' ) ).
+        exp = temp39 ).
   ENDMETHOD.
 
   METHOD to_internal_zero_decimals.
+    DATA temp270 TYPE decfloat34.
+    DATA temp40 TYPE decfloat34.
+    temp270 = 12345.
+    temp40 = '123.45'.
     cl_abap_unit_assert=>assert_equals(
-        act = zabaputil_cl_util_util_context=>cur_amount_to_internal( val      = CONV decfloat34( 12345 )
+        act = zabaputil_cl_util_util_context=>cur_amount_to_internal( val      = temp270
                                                                  decimals = 0 )
-        exp = CONV decfloat34( '123.45' ) ).
+        exp = temp40 ).
   ENDMETHOD.
 
   METHOD roundtrip.
-    DATA(lv_val) = CONV decfloat34( '987.65' ).
+    DATA temp271 TYPE decfloat34.
+    DATA lv_val LIKE temp271.
+    temp271 = '987.65'.
+    lv_val = temp271.
     cl_abap_unit_assert=>assert_equals(
         act = zabaputil_cl_util_util_context=>cur_amount_to_internal(
                   val      = zabaputil_cl_util_util_context=>cur_amount_to_external( val      = lv_val
@@ -4655,11 +6649,20 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     " drops its trailing blanks, exactly as CONV string( ) did - the name
     " is used both as the lookup key and in ASSIGN val->(lv_name), so a
     " padded name would find no attribute at all
-    DATA(lx) = NEW lcx_sync_test( `the_detail` ).
-    DATA(lt_attri) = zabaputil_cl_util_util_context=>error_get_attributes( lx ).
+    DATA lx TYPE REF TO lcx_sync_test.
+    DATA lt_attri TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    DATA temp13 TYPE xsdboolean.
+    DATA temp10 LIKE sy-subrc.
+    DATA temp272 LIKE LINE OF lt_attri.
+    DATA lr_attri LIKE REF TO temp272.
+    CREATE OBJECT lx TYPE lcx_sync_test EXPORTING DETAIL = `the_detail`.
+    lt_attri = zabaputil_cl_util_util_context=>error_get_attributes( lx ).
 
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_attri[ n = `MV_DETAIL` ] ) ) ).
-    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri).
+    READ TABLE lt_attri WITH KEY n = `MV_DETAIL` TRANSPORTING NO FIELDS.
+    temp10 = sy-subrc.
+    temp13 = boolc( temp10 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp13 ).
+    LOOP AT lt_attri REFERENCE INTO lr_attri.
       cl_abap_unit_assert=>assert_equals( act = strlen( lr_attri->n )
                                           exp = strlen( condense( lr_attri->n ) ) ).
     ENDLOOP.
@@ -4675,8 +6678,10 @@ CLASS ltcl_sync_back IMPLEMENTATION.
            END OF ty_cached.
     DATA ls_val TYPE ty_cached ##NEEDED.
 
-    DATA(lt_first)  = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( ls_val ).
-    DATA(lt_second) = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( ls_val ).
+    DATA lt_first TYPE abap_component_tab.
+    DATA lt_second TYPE abap_component_tab.
+    lt_first  = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( ls_val ).
+    lt_second = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( ls_val ).
 
     cl_abap_unit_assert=>assert_equals( act = lines( lt_first )
                                         exp = 2 ).
@@ -4699,13 +6704,15 @@ CLASS ltcl_sync_back IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD position_bound_no_dump.
+        DATA lx TYPE REF TO lcx_sync_test.
+        DATA lv_position TYPE string.
     " the contract is "never let the diagnostic be the reason a caller fails"
     " - the content depends on the runtime (empty on the transpiler), that it
     " returns at all is what is asserted here
     TRY.
         RAISE EXCEPTION TYPE lcx_sync_test.
-      CATCH lcx_sync_test INTO DATA(lx).
-        DATA(lv_position) = zabaputil_cl_util_util_context=>error_get_source_position( lx ).
+      CATCH lcx_sync_test INTO lx.
+        lv_position = zabaputil_cl_util_util_context=>error_get_source_position( lx ).
         cl_abap_unit_assert=>assert_equals( act = zabaputil_cl_util_util_context=>rtti_check_clike( lv_position )
                                             exp = abap_true ).
     ENDTRY.
@@ -4717,21 +6724,53 @@ CLASS ltcl_sync_back IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD attributes_own_attribute.
-    DATA(lx) = NEW lcx_sync_test( `the_detail` ).
-    DATA(lt_attri) = zabaputil_cl_util_util_context=>error_get_attributes( lx ).
-    cl_abap_unit_assert=>assert_equals( act = lt_attri[ n = `MV_DETAIL` ]-v
+    DATA lx TYPE REF TO lcx_sync_test.
+    DATA lt_attri TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp273> LIKE LINE OF lt_attri.
+    DATA temp274 LIKE sy-tabix.
+    CREATE OBJECT lx TYPE lcx_sync_test EXPORTING DETAIL = `the_detail`.
+    lt_attri = zabaputil_cl_util_util_context=>error_get_attributes( lx ).
+    temp274 = sy-tabix.
+    READ TABLE lt_attri WITH KEY n = `MV_DETAIL` ASSIGNING <temp273>.
+    sy-tabix = temp274.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp273>-v
                                         exp = `the_detail` ).
   ENDMETHOD.
 
   METHOD attributes_skip_general.
-    DATA(lx) = NEW lcx_sync_test( `the_detail` ).
-    DATA(lt_attri) = zabaputil_cl_util_util_context=>error_get_attributes( lx ).
+    DATA lx TYPE REF TO lcx_sync_test.
+    DATA lt_attri TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    DATA temp14 TYPE xsdboolean.
+    DATA temp11 LIKE sy-subrc.
+    DATA temp15 TYPE xsdboolean.
+    DATA temp12 LIKE sy-subrc.
+    DATA temp16 TYPE xsdboolean.
+    DATA temp13 LIKE sy-subrc.
+    DATA temp17 TYPE xsdboolean.
+    DATA temp18 LIKE sy-subrc.
+    CREATE OBJECT lx TYPE lcx_sync_test EXPORTING DETAIL = `the_detail`.
+    lt_attri = zabaputil_cl_util_util_context=>error_get_attributes( lx ).
     " rendered by the caller or without information value
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_attri[ n = `PREVIOUS` ] ) ) ).
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_attri[ n = `TEXTID` ] ) ) ).
+    READ TABLE lt_attri WITH KEY n = `PREVIOUS` TRANSPORTING NO FIELDS.
+    temp11 = sy-subrc.
+    temp14 = boolc( temp11 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp14 ).
+    READ TABLE lt_attri WITH KEY n = `TEXTID` TRANSPORTING NO FIELDS.
+    temp12 = sy-subrc.
+    temp15 = boolc( temp12 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp15 ).
     " initial and non-printable attributes carry nothing to show
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_attri[ n = `MV_EMPTY` ] ) ) ).
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_attri[ n = `MT_TAB` ] ) ) ).
+    READ TABLE lt_attri WITH KEY n = `MV_EMPTY` TRANSPORTING NO FIELDS.
+    temp13 = sy-subrc.
+    temp16 = boolc( temp13 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp16 ).
+    READ TABLE lt_attri WITH KEY n = `MT_TAB` TRANSPORTING NO FIELDS.
+    temp18 = sy-subrc.
+    temp17 = boolc( temp18 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp17 ).
   ENDMETHOD.
 
   METHOD unassign_data_unbound.
@@ -4749,11 +6788,12 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     DATA lr_inner TYPE REF TO data.
     DATA lr_outer TYPE REF TO data.
     FIELD-SYMBOLS <val> TYPE any.
+    DATA lr_act TYPE REF TO data.
 
-    lr_inner = REF #( lv_str ).
-    lr_outer = REF #( lr_inner ).
+    GET REFERENCE OF lv_str INTO lr_inner.
+    GET REFERENCE OF lr_inner INTO lr_outer.
 
-    DATA(lr_act) = zabaputil_cl_util_util_context=>unassign_data( lr_outer ).
+    lr_act = zabaputil_cl_util_util_context=>unassign_data( lr_outer ).
     cl_abap_unit_assert=>assert_bound( lr_act ).
     ASSIGN lr_act->* TO <val>.
     cl_abap_unit_assert=>assert_equals( act = <val>
@@ -4764,8 +6804,8 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     DATA lo_inner TYPE REF TO object.
     DATA lr_outer TYPE REF TO data.
 
-    lo_inner = NEW ltcl_test_app( ).
-    lr_outer = REF #( lo_inner ).
+    CREATE OBJECT lo_inner TYPE ltcl_test_app.
+    GET REFERENCE OF lo_inner INTO lr_outer.
 
     cl_abap_unit_assert=>assert_equals( act = zabaputil_cl_util_util_context=>unassign_object( lr_outer )
                                         exp = lo_inner ).
@@ -4780,11 +6820,12 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     DATA lr_inner TYPE REF TO data.
     DATA lr_outer TYPE REF TO data.
     DATA lt_empty TYPE string_table.
+    FIELD-SYMBOLS <lv_none> TYPE string.
 
-    lr_inner = REF #( lv_str ).
-    lr_outer = REF #( lr_inner ).
+    GET REFERENCE OF lv_str INTO lr_inner.
+    GET REFERENCE OF lr_inner INTO lr_outer.
 
-    ASSIGN lt_empty[ 1 ] TO FIELD-SYMBOL(<lv_none>).
+    READ TABLE lt_empty INDEX 1 ASSIGNING <lv_none>.
     cl_abap_unit_assert=>assert_differs( act = sy-subrc
                                          exp = 0 ).
 
@@ -4796,9 +6837,10 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     " symbol through into `result = <unassign>`
     DATA lr_data  TYPE REF TO data.
     DATA lt_one   TYPE string_table.
+    FIELD-SYMBOLS <lv_one> TYPE string.
 
     INSERT `x` INTO TABLE lt_one.
-    ASSIGN lt_one[ 1 ] TO FIELD-SYMBOL(<lv_one>).
+    READ TABLE lt_one INDEX 1 ASSIGNING <lv_one>.
     cl_abap_unit_assert=>assert_subrc( ).
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>unassign_data( lr_data ) ).
@@ -4812,12 +6854,26 @@ CLASS ltcl_sync_back IMPLEMENTATION.
   METHOD filter_elementary_line_type.
     " a table without components used to lose every row, because the failing
     " ASSIGN COMPONENT 1 was read as "no more fields, nothing matched"
-    DATA(lt_tab) = VALUE string_table( ( `alpha` ) ( `beta` ) ( `gamma` ) ).
+    DATA temp275 TYPE string_table.
+    DATA lt_tab LIKE temp275.
+    FIELD-SYMBOLS <temp277> LIKE LINE OF lt_tab.
+    DATA temp278 LIKE sy-tabix.
+    CLEAR temp275.
+    INSERT `alpha` INTO TABLE temp275.
+    INSERT `beta` INTO TABLE temp275.
+    INSERT `gamma` INTO TABLE temp275.
+    lt_tab = temp275.
     zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val = `et`
                                                    CHANGING  tab = lt_tab ).
     cl_abap_unit_assert=>assert_equals( act = lines( lt_tab )
                                         exp = 1 ).
-    cl_abap_unit_assert=>assert_equals( act = lt_tab[ 1 ]
+    temp278 = sy-tabix.
+    READ TABLE lt_tab INDEX 1 ASSIGNING <temp277>.
+    sy-tabix = temp278.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp277>
                                         exp = `beta` ).
   ENDMETHOD.
 
@@ -4832,71 +6888,231 @@ CLASS ltcl_sync_back IMPLEMENTATION.
         ref    TYPE REF TO data,
         obj    TYPE REF TO object,
       END OF ls_struc.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp279> LIKE LINE OF lt_result.
+    DATA temp280 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp281> LIKE LINE OF lt_result.
+    DATA temp282 LIKE sy-tabix.
 
     ls_struc-name = `the_name`.
-    DATA(lt_result) = zabaputil_cl_util_util_context=>itab_get_by_struc( ls_struc ).
+    lt_result = zabaputil_cl_util_util_context=>itab_get_by_struc( ls_struc ).
 
     cl_abap_unit_assert=>assert_equals( act = lines( lt_result )
                                         exp = 1 ).
-    cl_abap_unit_assert=>assert_equals( act = lt_result[ 1 ]-n
+    temp280 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp279>.
+    sy-tabix = temp280.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp279>-n
                                         exp = `NAME` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_result[ 1 ]-v
+    temp282 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp281>.
+    sy-tabix = temp282.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp281>-v
                                         exp = `the_name` ).
   ENDMETHOD.
 
   METHOD token_excluding_is_negated.
-    DATA(lt_range) = VALUE zabaputil_cl_util_util_context=>ty_t_range(
-                             ( sign = `E` option = `EQ` low = `4711` ) ).
-    DATA(lt_token) = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
-    cl_abap_unit_assert=>assert_equals( act = lt_token[ 1 ]-text
+    DATA temp283 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp284 LIKE LINE OF temp283.
+    DATA lt_range LIKE temp283.
+    DATA lt_token TYPE zabaputil_cl_util_util_context=>ty_t_token.
+    FIELD-SYMBOLS <temp285> LIKE LINE OF lt_token.
+    DATA temp286 LIKE sy-tabix.
+    CLEAR temp283.
+    temp284-sign = `E`.
+    temp284-option = `EQ`.
+    temp284-low = `4711`.
+    INSERT temp284 INTO TABLE temp283.
+    lt_range = temp283.
+    lt_token = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
+    temp286 = sy-tabix.
+    READ TABLE lt_token INDEX 1 ASSIGNING <temp285>.
+    sy-tabix = temp286.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp285>-text
                                         exp = `!(=4711)` ).
   ENDMETHOD.
 
   METHOD token_negated_roundtrip.
     " every negated token comes back as the range it was rendered from (or
     " its equivalent: I NE x is E EQ x)
-    DATA(lt_range) = VALUE zabaputil_cl_util_util_context=>ty_t_range(
-                             ( sign = `E` option = `EQ` low = `4711` )
-                             ( sign = `I` option = `NE` low = `4711` )
-                             ( sign = `I` option = `NB` low = `1` high = `9` )
-                             ( sign = `I` option = `NP` low = `ab*` )
-                             ( sign = `E` option = `NE` low = `5` ) ).
-    DATA(lt_token) = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
-    DATA(lt_back) = zabaputil_cl_util_util_context=>filter_get_range_t_by_token_t( lt_token ).
+    DATA temp287 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp288 LIKE LINE OF temp287.
+    DATA lt_range LIKE temp287.
+    DATA lt_token TYPE zabaputil_cl_util_util_context=>ty_t_token.
+    DATA lt_back TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp289 TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    FIELD-SYMBOLS <temp41> LIKE LINE OF lt_back.
+    DATA temp42 LIKE sy-tabix.
+    DATA temp290 TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    FIELD-SYMBOLS <temp43> LIKE LINE OF lt_back.
+    DATA temp44 LIKE sy-tabix.
+    DATA temp291 TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    FIELD-SYMBOLS <temp45> LIKE LINE OF lt_back.
+    DATA temp46 LIKE sy-tabix.
+    DATA temp292 TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    FIELD-SYMBOLS <temp47> LIKE LINE OF lt_back.
+    DATA temp48 LIKE sy-tabix.
+    DATA temp293 TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    FIELD-SYMBOLS <temp49> LIKE LINE OF lt_back.
+    DATA temp50 LIKE sy-tabix.
+    CLEAR temp287.
+    CLEAR temp288.
+    temp288-sign = `E`.
+    temp288-option = `EQ`.
+    temp288-low = `4711`.
+    INSERT temp288 INTO TABLE temp287.
+    CLEAR temp288.
+    temp288-sign = `I`.
+    temp288-option = `NE`.
+    temp288-low = `4711`.
+    INSERT temp288 INTO TABLE temp287.
+    CLEAR temp288.
+    temp288-sign = `I`.
+    temp288-option = `NB`.
+    temp288-low = `1`.
+    temp288-high = `9`.
+    INSERT temp288 INTO TABLE temp287.
+    CLEAR temp288.
+    temp288-sign = `I`.
+    temp288-option = `NP`.
+    temp288-low = `ab*`.
+    INSERT temp288 INTO TABLE temp287.
+    CLEAR temp288.
+    temp288-sign = `E`.
+    temp288-option = `NE`.
+    temp288-low = `5`.
+    INSERT temp288 INTO TABLE temp287.
+    lt_range = temp287.
+    lt_token = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
+    lt_back = zabaputil_cl_util_util_context=>filter_get_range_t_by_token_t( lt_token ).
 
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_s_range( sign = `E` option = `EQ` low = `4711` )
-                                        act = lt_back[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_s_range( sign = `E` option = `EQ` low = `4711` )
-                                        act = lt_back[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_s_range( sign = `E` option = `BT` low = `1` high = `9` )
-                                        act = lt_back[ 3 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_s_range( sign = `E` option = `CP` low = `ab*` )
-                                        act = lt_back[ 4 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_s_range( sign = `I` option = `EQ` low = `5` )
-                                        act = lt_back[ 5 ] ).
+    CLEAR temp289.
+    temp289-sign = `E`.
+    temp289-option = `EQ`.
+    temp289-low = `4711`.
+    temp42 = sy-tabix.
+    READ TABLE lt_back INDEX 1 ASSIGNING <temp41>.
+    sy-tabix = temp42.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp289
+                                        act = <temp41> ).
+    CLEAR temp290.
+    temp290-sign = `E`.
+    temp290-option = `EQ`.
+    temp290-low = `4711`.
+    temp44 = sy-tabix.
+    READ TABLE lt_back INDEX 2 ASSIGNING <temp43>.
+    sy-tabix = temp44.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp290
+                                        act = <temp43> ).
+    CLEAR temp291.
+    temp291-sign = `E`.
+    temp291-option = `BT`.
+    temp291-low = `1`.
+    temp291-high = `9`.
+    temp46 = sy-tabix.
+    READ TABLE lt_back INDEX 3 ASSIGNING <temp45>.
+    sy-tabix = temp46.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp291
+                                        act = <temp45> ).
+    CLEAR temp292.
+    temp292-sign = `E`.
+    temp292-option = `CP`.
+    temp292-low = `ab*`.
+    temp48 = sy-tabix.
+    READ TABLE lt_back INDEX 4 ASSIGNING <temp47>.
+    sy-tabix = temp48.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp292
+                                        act = <temp47> ).
+    CLEAR temp293.
+    temp293-sign = `I`.
+    temp293-option = `EQ`.
+    temp293-low = `5`.
+    temp50 = sy-tabix.
+    READ TABLE lt_back INDEX 5 ASSIGNING <temp49>.
+    sy-tabix = temp50.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp293
+                                        act = <temp49> ).
   ENDMETHOD.
 
   METHOD token_including_unchanged.
-    DATA(lt_range) = VALUE zabaputil_cl_util_util_context=>ty_t_range(
-                             ( sign = `I` option = `EQ` low = `4711` ) ).
-    DATA(lt_token) = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
-    cl_abap_unit_assert=>assert_equals( act = lt_token[ 1 ]-text
+    DATA temp294 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp295 LIKE LINE OF temp294.
+    DATA lt_range LIKE temp294.
+    DATA lt_token TYPE zabaputil_cl_util_util_context=>ty_t_token.
+    FIELD-SYMBOLS <temp296> LIKE LINE OF lt_token.
+    DATA temp297 LIKE sy-tabix.
+    CLEAR temp294.
+    temp295-sign = `I`.
+    temp295-option = `EQ`.
+    temp295-low = `4711`.
+    INSERT temp295 INTO TABLE temp294.
+    lt_range = temp294.
+    lt_token = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
+    temp297 = sy-tabix.
+    READ TABLE lt_token INDEX 1 ASSIGNING <temp296>.
+    sy-tabix = temp297.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp296>-text
                                         exp = `=4711` ).
   ENDMETHOD.
 
   METHOD url_lower_case_encoded_equals.
     " RFC 3986 allows lowercase hex digits in percent-encodings, so the
     " packed value decodes %3d the same way as %3D
-    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab( `?sap-startup-params=name%3dvalue` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `name` ]-v
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp298> LIKE LINE OF lt_param.
+    DATA temp299 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>url_param_get_tab( `?sap-startup-params=name%3dvalue` ).
+    temp299 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `name` ASSIGNING <temp298>.
+    sy-tabix = temp299.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp298>-v
                                         exp = `value` ).
   ENDMETHOD.
 
   METHOD url_startup_params_first.
     " sap-startup-params as the first/only parameter has no leading & to
     " match on - the wrapper used to stay in the parameter name
-    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab( `?sap-startup-params=name%3Dvalue` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `name` ]-v
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp300> LIKE LINE OF lt_param.
+    DATA temp301 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>url_param_get_tab( `?sap-startup-params=name%3Dvalue` ).
+    temp301 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `name` ASSIGNING <temp300>.
+    sy-tabix = temp301.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp300>-v
                                         exp = `value` ).
   ENDMETHOD.
 
@@ -4905,12 +7121,29 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     " apart: `a=x%26y` became the two parameters a=x and y= , and
     " url_param_create_url wrote the damage back into every generated link.
     " Only the sap-startup-params value is decoded now
-    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab( `?a=x%26y&b=2` ).
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp302> LIKE LINE OF lt_param.
+    DATA temp303 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp304> LIKE LINE OF lt_param.
+    DATA temp305 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>url_param_get_tab( `?a=x%26y&b=2` ).
     cl_abap_unit_assert=>assert_equals( act = lines( lt_param )
                                         exp = 2 ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `a` ]-v
+    temp303 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `a` ASSIGNING <temp302>.
+    sy-tabix = temp303.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp302>-v
                                         exp = `x%26y` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `b` ]-v
+    temp305 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `b` ASSIGNING <temp304>.
+    sy-tabix = temp305.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp304>-v
                                         exp = `2` ).
   ENDMETHOD.
 
@@ -4918,34 +7151,85 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     " the cut is at the FIRST `?` only - a later one is a legal, unencoded
     " character of a value, and cutting there dropped every parameter
     " before it
-    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab( `?app_start=zcl_x&title=why?` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `app_start` ]-v
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp306> LIKE LINE OF lt_param.
+    DATA temp307 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp308> LIKE LINE OF lt_param.
+    DATA temp309 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>url_param_get_tab( `?app_start=zcl_x&title=why?` ).
+    temp307 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `app_start` ASSIGNING <temp306>.
+    sy-tabix = temp307.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp306>-v
                                         exp = `zcl_x` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `title` ]-v
+    temp309 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `title` ASSIGNING <temp308>.
+    sy-tabix = temp309.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp308>-v
                                         exp = `why?` ).
   ENDMETHOD.
 
   METHOD url_startup_with_siblings.
     " the packed value is unwrapped in place: what stood next to
     " sap-startup-params in the query stays a parameter of its own
-    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab(
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp310> LIKE LINE OF lt_param.
+    DATA temp311 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp312> LIKE LINE OF lt_param.
+    DATA temp313 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp314> LIKE LINE OF lt_param.
+    DATA temp315 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>url_param_get_tab(
                          `?sap-ui-tech=x&sap-startup-params=name%3Dvalue%26other%3D2&sap-lang=EN` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `name` ]-v
+    temp311 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `name` ASSIGNING <temp310>.
+    sy-tabix = temp311.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp310>-v
                                         exp = `value` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `other` ]-v
+    temp313 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `other` ASSIGNING <temp312>.
+    sy-tabix = temp313.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp312>-v
                                         exp = `2` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `sap-lang` ]-v
+    temp315 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `sap-lang` ASSIGNING <temp314>.
+    sy-tabix = temp315.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp314>-v
                                         exp = `EN` ).
   ENDMETHOD.
 
   METHOD url_full_url_with_path.
     " a full URL, not just a query string - the path in front of the first
     " `?` is not a parameter
-    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab(
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp316> LIKE LINE OF lt_param.
+    DATA temp317 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>url_param_get_tab(
                          `https://host/sap/bc/z2ui5?app_start=zcl_x&b=2` ).
     cl_abap_unit_assert=>assert_equals( act = lines( lt_param )
                                         exp = 2 ).
-    cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `app_start` ]-v
+    temp317 = sy-tabix.
+    READ TABLE lt_param WITH KEY n = `app_start` ASSIGNING <temp316>.
+    sy-tabix = temp317.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp316>-v
                                         exp = `zcl_x` ).
   ENDMETHOD.
 
@@ -4956,17 +7240,31 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     FIELD-SYMBOLS <row>  TYPE any.
     FIELD-SYMBOLS <comp> TYPE any.
 
-    DATA(lo_string) = cl_abap_elemdescr=>get_string( ).
+    DATA lo_string TYPE REF TO cl_abap_elemdescr.
+    DATA temp318 TYPE abap_componentdescr.
+    DATA temp319 TYPE abap_componentdescr.
+      DATA temp320 TYPE abap_componentdescr.
+      DATA temp51 TYPE abap_component_tab.
+      DATA temp52 LIKE LINE OF temp51.
+    lo_string = cl_abap_elemdescr=>get_string( ).
 
-    INSERT VALUE #( name = `%CID`
-                    type = lo_string ) INTO TABLE lt_comp.
-    INSERT VALUE #( name = `%MSG`
-                    type = lo_string ) INTO TABLE lt_comp.
+    CLEAR temp318.
+    temp318-name = `%CID`.
+    temp318-type = lo_string.
+    INSERT temp318 INTO TABLE lt_comp.
+    CLEAR temp319.
+    temp319-name = `%MSG`.
+    temp319-type = lo_string.
+    INSERT temp319 INTO TABLE lt_comp.
     IF fail >= 0.
-      INSERT VALUE #( name = `%FAIL`
-                      type = cl_abap_structdescr=>create(
-                                 VALUE #( ( name = `CAUSE`
-                                            type = cl_abap_elemdescr=>get_i( ) ) ) ) ) INTO TABLE lt_comp.
+      CLEAR temp320.
+      temp320-name = `%FAIL`.
+      CLEAR temp51.
+      temp52-name = `CAUSE`.
+      temp52-type = cl_abap_elemdescr=>get_i( ).
+      INSERT temp52 INTO TABLE temp51.
+      temp320-type = cl_abap_structdescr=>create( temp51 ).
+      INSERT temp320 INTO TABLE lt_comp.
     ENDIF.
 
     " the handle in a variable: TYPE HANDLE takes no functional method call
@@ -4991,17 +7289,35 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     " the meta block is built lazily now - a row that DOES carry a message
     " must still get it. The row is built through RTTI: `%CID` is no legal
     " component name in a locally declared type
-    DATA(lr_row) = build_rap_row( cid  = `CID_1`
+    DATA lr_row TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE any.
+    DATA lt_msg TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    FIELD-SYMBOLS <temp321> LIKE LINE OF lt_msg.
+    DATA temp322 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp53> LIKE LINE OF <temp321>-t_meta.
+    DATA temp54 LIKE sy-tabix.
+    lr_row = build_rap_row( cid  = `CID_1`
                                   msg  = `the_message`
                                   fail = -1 ).
-    FIELD-SYMBOLS <row> TYPE any.
     ASSIGN lr_row->* TO <row>.
 
-    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_t( <row> ).
+    lt_msg = zabaputil_cl_util_util_context=>msg_get_t( <row> ).
 
     cl_abap_unit_assert=>assert_equals( act = lines( lt_msg )
                                         exp = 1 ).
-    cl_abap_unit_assert=>assert_equals( act = lt_msg[ 1 ]-t_meta[ n = `cid` ]-v
+    temp322 = sy-tabix.
+    READ TABLE lt_msg INDEX 1 ASSIGNING <temp321>.
+    sy-tabix = temp322.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp54 = sy-tabix.
+    READ TABLE <temp321>-t_meta WITH KEY n = `cid` ASSIGNING <temp53>.
+    sy-tabix = temp54.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp53>-v
                                         exp = `CID_1` ).
   ENDMETHOD.
 
@@ -5009,29 +7325,56 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     " the %FAIL branch is reached without the %MSG branch having built the
     " block - it has to build it itself, or the meta silently went missing
     " on exactly the rows that failed
-    DATA(lr_row) = build_rap_row( cid  = `CID_2`
+    DATA lr_row TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE any.
+    DATA lt_msg TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    FIELD-SYMBOLS <temp323> LIKE LINE OF lt_msg.
+    DATA temp324 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp325> LIKE LINE OF lt_msg.
+    DATA temp326 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp55> LIKE LINE OF <temp325>-t_meta.
+    DATA temp56 LIKE sy-tabix.
+    lr_row = build_rap_row( cid  = `CID_2`
                                   msg  = ``
                                   fail = 1 ).
-    FIELD-SYMBOLS <row> TYPE any.
     ASSIGN lr_row->* TO <row>.
 
-    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_t( <row> ).
+    lt_msg = zabaputil_cl_util_util_context=>msg_get_t( <row> ).
 
     cl_abap_unit_assert=>assert_equals( act = lines( lt_msg )
                                         exp = 1 ).
-    cl_abap_unit_assert=>assert_equals( act = lt_msg[ 1 ]-type
+    temp324 = sy-tabix.
+    READ TABLE lt_msg INDEX 1 ASSIGNING <temp323>.
+    sy-tabix = temp324.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp323>-type
                                         exp = `E` ).
-    cl_abap_unit_assert=>assert_equals( act = lt_msg[ 1 ]-t_meta[ n = `cid` ]-v
+    temp326 = sy-tabix.
+    READ TABLE lt_msg INDEX 1 ASSIGNING <temp325>.
+    sy-tabix = temp326.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp56 = sy-tabix.
+    READ TABLE <temp325>-t_meta WITH KEY n = `cid` ASSIGNING <temp55>.
+    sy-tabix = temp56.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( act = <temp55>-v
                                         exp = `CID_2` ).
   ENDMETHOD.
 
   METHOD rap_row_quiet_row_is_empty.
     " the common row: neither a filled %MSG nor a %FAIL. Nothing is
     " reported and - the point of the change - no meta block is built
-    DATA(lr_row) = build_rap_row( cid  = `CID_3`
+    DATA lr_row TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE any.
+    lr_row = build_rap_row( cid  = `CID_3`
                                   msg  = ``
                                   fail = -1 ).
-    FIELD-SYMBOLS <row> TYPE any.
     ASSIGN lr_row->* TO <row>.
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>msg_get_t( <row> ) ).
@@ -5039,14 +7382,16 @@ CLASS ltcl_sync_back IMPLEMENTATION.
 
   METHOD msg_box_empty_is_skipped.
     DATA lv_empty TYPE string.
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_msg_box_format( lv_empty ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    ls_box = zabaputil_cl_util_util_context=>ui5_msg_box_format( lv_empty ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-skip
                                         exp = abap_true ).
     cl_abap_unit_assert=>assert_initial( ls_box-text ).
   ENDMETHOD.
 
   METHOD msg_box_single_message.
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_msg_box_format( `the_message` ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    ls_box = zabaputil_cl_util_util_context=>ui5_msg_box_format( `the_message` ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-skip
                                         exp = abap_false ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
@@ -5059,9 +7404,19 @@ CLASS ltcl_sync_back IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD msg_box_several_messages.
-    DATA(lt_msg) = VALUE zabaputil_cl_util_util_context=>ty_t_msg( ( type = `E` text = `first` )
-                                                              ( type = `E` text = `second` ) ).
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_msg_box_format( lt_msg ).
+    DATA temp327 TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    DATA temp328 LIKE LINE OF temp327.
+    DATA lt_msg LIKE temp327.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    CLEAR temp327.
+    temp328-type = `E`.
+    temp328-text = `first`.
+    INSERT temp328 INTO TABLE temp327.
+    temp328-type = `E`.
+    temp328-text = `second`.
+    INSERT temp328 INTO TABLE temp327.
+    lt_msg = temp327.
+    ls_box = zabaputil_cl_util_util_context=>ui5_msg_box_format( lt_msg ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-skip
                                         exp = abap_false ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-text
@@ -5129,7 +7484,8 @@ ENDCLASS.
 CLASS ltcl_data_box IMPLEMENTATION.
 
   METHOD char_is_its_own_text.
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( `plain text` ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( `plain text` ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-skip
                                         exp = abap_false ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
@@ -5141,7 +7497,8 @@ CLASS ltcl_data_box IMPLEMENTATION.
     " an empty character value is the shape a plain text box has always
     " had, and is not this method's to turn into silence
     DATA lv_empty TYPE string.
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_empty ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_empty ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-skip
                                         exp = abap_false ).
     cl_abap_unit_assert=>assert_initial( ls_box-text ).
@@ -5151,19 +7508,27 @@ CLASS ltcl_data_box IMPLEMENTATION.
     " markup in the box text would be shown as the tags it is written with,
     " so it goes into the details and the plain text behind it stays the
     " headline
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( `<b>bold</b> and <i>italic</i>` ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    DATA temp18 TYPE xsdboolean.
+    DATA temp19 TYPE xsdboolean.
+    DATA temp20 TYPE xsdboolean.
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( `<b>bold</b> and <i>italic</i>` ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-details
                                         exp = `<b>bold</b> and <i>italic</i>` ).
-    cl_abap_unit_assert=>assert_false( xsdbool( ls_box-text CS `<b>` ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( ls_box-text CS `bold` ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( ls_box-text CS `italic` ) ).
+    temp18 = boolc( ls_box-text CS `<b>` ).
+    cl_abap_unit_assert=>assert_false( temp18 ).
+    temp19 = boolc( ls_box-text CS `bold` ).
+    cl_abap_unit_assert=>assert_true( temp19 ).
+    temp20 = boolc( ls_box-text CS `italic` ).
+    cl_abap_unit_assert=>assert_true( temp20 ).
   ENDMETHOD.
 
   METHOD number_is_trimmed.
     " a number reaches a character target right-aligned in the length its
     " type needs - ` 42` is not what the value says
     DATA lv_int TYPE i VALUE 42.
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_int ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_int ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
                                         exp = `42` ).
     cl_abap_unit_assert=>assert_initial( ls_box-details ).
@@ -5171,7 +7536,8 @@ CLASS ltcl_data_box IMPLEMENTATION.
 
   METHOD date_renders.
     DATA lv_date TYPE d VALUE '20260904'.
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_date ).
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_date ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
                                         exp = `20260904` ).
   ENDMETHOD.
@@ -5198,11 +7564,12 @@ CLASS ltcl_data_box IMPLEMENTATION.
 
   METHOD table_headline_and_list.
     DATA lt_tab TYPE string_table.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
 
     INSERT `first` INTO TABLE lt_tab.
     INSERT `second` INTO TABLE lt_tab.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lt_tab ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lt_tab ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-skip
                                         exp = abap_false ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
@@ -5227,20 +7594,25 @@ CLASS ltcl_data_box IMPLEMENTATION.
     " a truncated dump that does not say so is a wrong dump
     DATA lt_tab TYPE string_table.
     DATA lv_no  TYPE i.
+      DATA temp329 LIKE LINE OF lt_tab.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    DATA temp21 TYPE xsdboolean.
 
     DO 120 TIMES.
       lv_no = lv_no + 1.
-      INSERT |row{ lv_no }| INTO TABLE lt_tab.
+      temp329 = |row{ lv_no }|.
+      INSERT temp329 INTO TABLE lt_tab.
     ENDDO.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lt_tab ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lt_tab ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
                                         exp = `Table with 120 entries` ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
                                          exp = `*20 more entries*` ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
                                          exp = `*<li>row100</li>*` ).
-    cl_abap_unit_assert=>assert_false( xsdbool( ls_box-details CS `<li>row101</li>` ) ).
+    temp21 = boolc( ls_box-details CS `<li>row101</li>` ).
+    cl_abap_unit_assert=>assert_false( temp21 ).
   ENDMETHOD.
 
   METHOD struct_headline_and_fields.
@@ -5249,11 +7621,12 @@ CLASS ltcl_data_box IMPLEMENTATION.
              beta  TYPE i,
            END OF ty_s.
     DATA ls_val TYPE ty_s.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
 
     ls_val-alpha = `the_value`.
     ls_val-beta  = 7.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_val ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_val ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
                                         exp = `Structure with 2 fields` ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
@@ -5263,38 +7636,48 @@ CLASS ltcl_data_box IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD object_headline_and_attris.
-    DATA(lo_obj) = NEW ltcl_test_app( ).
+    DATA lo_obj TYPE REF TO ltcl_test_app.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    DATA temp22 TYPE xsdboolean.
+    DATA temp23 TYPE xsdboolean.
+    CREATE OBJECT lo_obj TYPE ltcl_test_app.
     lo_obj->mv_val = `instance_state`.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lo_obj ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lo_obj ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-text
                                         exp = `Object LTCL_TEST_APP` ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
                                          exp = `*<strong>MV_VAL</strong>: instance_state*` ).
     " a constant belongs to the type and a class attribute to nobody -
     " neither is this instance's state
-    cl_abap_unit_assert=>assert_false( xsdbool( ls_box-details CS `SV_STATUS` ) ).
-    cl_abap_unit_assert=>assert_false( xsdbool( ls_box-details CS `SV_VAR` ) ).
+    temp22 = boolc( ls_box-details CS `SV_STATUS` ).
+    cl_abap_unit_assert=>assert_false( temp22 ).
+    temp23 = boolc( ls_box-details CS `SV_VAR` ).
+    cl_abap_unit_assert=>assert_false( temp23 ).
   ENDMETHOD.
 
   METHOD exception_renders_its_text.
     " an exception carries its own text, and that text is the whole story -
     " its attributes are the placeholders already substituted into it
-    DATA(lx) = NEW zabaputil_cx_util_util_error( val = `the_failure` ).
+    DATA lx TYPE REF TO zabaputil_cx_util_util_error.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    DATA temp24 TYPE xsdboolean.
+    CREATE OBJECT lx TYPE zabaputil_cx_util_util_error EXPORTING val = `the_failure`.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lx ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lx ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-text
                                          exp = `Object ZABAPUTIL_CX_UTIL_UTIL_ERROR*` ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
                                          exp = `*the_failure*` ).
-    cl_abap_unit_assert=>assert_false( xsdbool( ls_box-details CS `<strong>MS_ERROR` ) ).
+    temp24 = boolc( ls_box-details CS `<strong>MS_ERROR` ).
+    cl_abap_unit_assert=>assert_false( temp24 ).
   ENDMETHOD.
 
   METHOD dref_renders_the_target.
     DATA lv_str  TYPE string VALUE `behind_the_reference`.
     DATA lr_data TYPE REF TO data.
 
-    lr_data = REF #( lv_str ).
+    GET REFERENCE OF lv_str INTO lr_data.
 
     cl_abap_unit_assert=>assert_char_cp(
         act = zabaputil_cl_util_util_context=>ui5_data_box_format( lr_data )-details
@@ -5305,11 +7688,12 @@ CLASS ltcl_data_box IMPLEMENTATION.
     " a structure that points at itself: the walk has to stop, and say in
     " the output where it did, instead of running the stack out
     DATA ls_node TYPE ty_s_node.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
 
     ls_node-name = `loop`.
-    ls_node-next = REF #( ls_node ).
+    GET REFERENCE OF ls_node INTO ls_node-next.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_node ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_node ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
                                          exp = `*<em>...</em>*` ).
   ENDMETHOD.
@@ -5321,11 +7705,14 @@ CLASS ltcl_data_box IMPLEMENTATION.
              payload TYPE string,
            END OF ty_s.
     DATA ls_val TYPE ty_s.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
+    DATA temp25 TYPE xsdboolean.
 
     ls_val-payload = `<script>alert("x")</script>`.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_val ).
-    cl_abap_unit_assert=>assert_false( xsdbool( ls_box-details CS `<script>` ) ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_val ).
+    temp25 = boolc( ls_box-details CS `<script>` ).
+    cl_abap_unit_assert=>assert_false( temp25 ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-details
                                          exp = `*&lt;script&gt;*` ).
   ENDMETHOD.
@@ -5335,6 +7722,7 @@ CLASS ltcl_data_box IMPLEMENTATION.
     " details anyway, and the cut says that it was cut
     DATA lv_markup TYPE string.
     DATA lv_no     TYPE i.
+    DATA ls_box TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
 
     lv_markup = `<p>`.
     DO 60 TIMES.
@@ -5343,7 +7731,7 @@ CLASS ltcl_data_box IMPLEMENTATION.
     ENDDO.
     lv_markup = lv_markup && `</p>`.
 
-    DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_markup ).
+    ls_box = zabaputil_cl_util_util_context=>ui5_data_box_format( lv_markup ).
     cl_abap_unit_assert=>assert_equals( act = ls_box-details
                                         exp = lv_markup ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-text
@@ -5361,6 +7749,7 @@ CLASS ltcl_data_box IMPLEMENTATION.
              beta  TYPE i,
            END OF ty_s.
     DATA ls_val TYPE ty_s.
+    DATA ls_data TYPE zabaputil_cl_util_util_context=>ty_s_msg_box.
 
     ls_val-alpha = `not_a_message`.
     ls_val-beta  = 3.
@@ -5370,7 +7759,7 @@ CLASS ltcl_data_box IMPLEMENTATION.
         exp = abap_true ).
 
     " and the fall-through has something to show
-    DATA(ls_data) = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_val ).
+    ls_data = zabaputil_cl_util_util_context=>ui5_data_box_format( ls_val ).
     cl_abap_unit_assert=>assert_equals( act = ls_data-skip
                                         exp = abap_false ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_data-details
@@ -5378,28 +7767,31 @@ CLASS ltcl_data_box IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD table_standard_true.
-    DATA lt_tab  TYPE STANDARD TABLE OF string WITH EMPTY KEY.
+    TYPES temp32 TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
+DATA lt_tab  TYPE temp32.
     DATA lr_data TYPE REF TO data.
 
-    lr_data = REF #( lt_tab ).
+    GET REFERENCE OF lt_tab INTO lr_data.
 
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_table_standard( lr_data ) ).
   ENDMETHOD.
 
   METHOD table_sorted_false.
-    DATA lt_tab  TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+    TYPES temp33 TYPE SORTED TABLE OF string WITH UNIQUE KEY table_line.
+DATA lt_tab  TYPE temp33.
     DATA lr_data TYPE REF TO data.
 
-    lr_data = REF #( lt_tab ).
+    GET REFERENCE OF lt_tab INTO lr_data.
 
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( lr_data ) ).
   ENDMETHOD.
 
   METHOD table_hashed_false.
-    DATA lt_tab  TYPE HASHED TABLE OF string WITH UNIQUE KEY table_line.
+    TYPES temp34 TYPE HASHED TABLE OF string WITH UNIQUE KEY table_line.
+DATA lt_tab  TYPE temp34.
     DATA lr_data TYPE REF TO data.
 
-    lr_data = REF #( lt_tab ).
+    GET REFERENCE OF lt_tab INTO lr_data.
 
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( lr_data ) ).
   ENDMETHOD.
@@ -5411,7 +7803,7 @@ CLASS ltcl_data_box IMPLEMENTATION.
     DATA lv_str  TYPE string.
     DATA lr_data TYPE REF TO data.
 
-    lr_data = REF #( lv_str ).
+    GET REFERENCE OF lv_str INTO lr_data.
 
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( lr_data ) ).
   ENDMETHOD.
@@ -5455,7 +7847,8 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
   METHOD test_ui5_handler_string.
 
-    DATA(lv_raw) = `it's a\b` && zabaputil_cl_util_util_context=>cv_char_util_cr_lf && `c`.
+    DATA lv_raw TYPE string.
+    lv_raw = `it's a\b` && zabaputil_cl_util_util_context=>cv_char_util_cr_lf && `c`.
     cl_abap_unit_assert=>assert_equals( exp = `it\'s a\\b\nc`
                                         act = zabaputil_cl_util_util_context=>ui5_escape_handler_string( lv_raw ) ).
     cl_abap_unit_assert=>assert_equals( exp = `EVENT_ID`
@@ -5502,7 +7895,8 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
   METHOD test_etag_match_rules.
 
-    DATA(lv_tag) = `"1.0-11-22-33"`.
+    DATA lv_tag TYPE string.
+    lv_tag = `"1.0-11-22-33"`.
 
     " exact, weak, listed, any, the Apache suffix - all a match
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>http_check_etag_match(
@@ -5539,7 +7933,8 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
   METHOD test_escape_json.
 
-    DATA(lv_raw) = `a"b\c` && zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab
+    DATA lv_raw TYPE string.
+    lv_raw = `a"b\c` && zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab
                    && zabaputil_cl_util_util_context=>cv_char_util_cr_lf && `d`.
     cl_abap_unit_assert=>assert_equals( exp = `a\"b\\c\t\r\nd`
                                         act = zabaputil_cl_util_util_context=>c_escape_json( lv_raw ) ).
@@ -5552,7 +7947,8 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
     " both quotes, the backslash, the line terminators and the end of an
     " inline script - the backslash first, or it would double the others
-    DATA(lv_raw) = `a"b'c\d</e` && zabaputil_cl_util_util_context=>cv_char_util_cr_lf && `f`.
+    DATA lv_raw TYPE string.
+    lv_raw = `a"b'c\d</e` && zabaputil_cl_util_util_context=>cv_char_util_cr_lf && `f`.
     cl_abap_unit_assert=>assert_equals( exp = `a\"b\'c\\d<\/e\r\nf`
                                         act = zabaputil_cl_util_util_context=>c_escape_js( lv_raw ) ).
     cl_abap_unit_assert=>assert_equals( exp = `/sap/bc/z2ui5`
@@ -5564,8 +7960,14 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
     " the entities, the whitespace as character references, and a form feed
     " (illegal in XML 1.0 even as a reference) dropped
-    DATA(lv_ff) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `0C` ) ).
-    DATA(lv_raw) = `a&b<c>d"e'f` && zabaputil_cl_util_util_context=>cv_char_util_newline
+    DATA temp330 TYPE xstring.
+    DATA lv_ff TYPE string.
+    DATA lv_raw TYPE string.
+    DATA temp331 TYPE xstring.
+    DATA lv_nonchar TYPE string.
+    temp330 = `0C`.
+    lv_ff = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp330 ).
+    lv_raw = `a&b<c>d"e'f` && zabaputil_cl_util_util_context=>cv_char_util_newline
                    && zabaputil_cl_util_util_context=>cv_char_util_horizontal_tab && lv_ff && `g`.
     cl_abap_unit_assert=>assert_equals( exp = `a&amp;b&lt;c&gt;d&quot;e'f&#xA;&#x9;g`
                                         act = zabaputil_cl_util_util_context=>c_escape_xml( lv_raw ) ).
@@ -5574,7 +7976,8 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
     " the non-characters U+FFFE and U+FFFF are dropped like a control
     " character - the XMLView parser refuses the document for one of them
-    DATA(lv_nonchar) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `EFBFBE` && `EFBFBF` ) ).
+    temp331 = `EFBFBE` && `EFBFBF`.
+    lv_nonchar = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp331 ).
     cl_abap_unit_assert=>assert_equals( exp = `ab`
                                         act = zabaputil_cl_util_util_context=>c_escape_xml( `a` && lv_nonchar && `b` ) ).
 
@@ -5584,8 +7987,10 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
     DATA lv_empty TYPE xstring.
 
-    DATA(lv_xstr) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `Hello` ).
-    DATA(lv_b64) = zabaputil_cl_util_util_context=>conv_encode_x_base64( lv_xstr ).
+    DATA lv_xstr TYPE xstring.
+    DATA lv_b64 TYPE string.
+    lv_xstr = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `Hello` ).
+    lv_b64 = zabaputil_cl_util_util_context=>conv_encode_x_base64( lv_xstr ).
 
     cl_abap_unit_assert=>assert_equals( exp = `SGVsbG8=`
                                         act = lv_b64 ).
@@ -5652,15 +8057,19 @@ CLASS ltcl_sync_core_helpers IMPLEMENTATION.
 
   METHOD test_hash_checksum.
 
-    DATA(lv_a) = zabaputil_cl_util_util_context=>hash_checksum( `<html>shell content A</html>` ).
-    DATA(lv_b) = zabaputil_cl_util_util_context=>hash_checksum( `<html>shell content B</html>` ).
+    DATA lv_a TYPE string.
+    DATA lv_b TYPE string.
+    DATA temp26 TYPE xsdboolean.
+    lv_a = zabaputil_cl_util_util_context=>hash_checksum( `<html>shell content A</html>` ).
+    lv_b = zabaputil_cl_util_util_context=>hash_checksum( `<html>shell content B</html>` ).
     cl_abap_unit_assert=>assert_not_initial( lv_a ).
     cl_abap_unit_assert=>assert_differs( exp = lv_a
                                          act = lv_b ).
     cl_abap_unit_assert=>assert_equals( exp = lv_a
                                         act = zabaputil_cl_util_util_context=>hash_checksum( `<html>shell content A</html>` ) ).
     " the byte count leads
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_a CP `28-*` ) ).
+    temp26 = boolc( lv_a CP `28-*` ).
+    cl_abap_unit_assert=>assert_true( temp26 ).
 
   ENDMETHOD.
 
@@ -5693,7 +8102,7 @@ CLASS ltcl_coverage DEFINITION FINAL
         flag TYPE abap_bool,
         num  TYPE i,
       END OF ty_s_flat.
-    TYPES ty_t_flat TYPE STANDARD TABLE OF ty_s_flat WITH EMPTY KEY.
+    TYPES ty_t_flat TYPE STANDARD TABLE OF ty_s_flat WITH DEFAULT KEY.
     TYPES ty_t_sorted TYPE SORTED TABLE OF ty_s_flat WITH UNIQUE KEY text.
     TYPES:
       BEGIN OF ty_s_nested,
@@ -5755,9 +8164,15 @@ CLASS ltcl_coverage IMPLEMENTATION.
     DATA lt_sorted TYPE ty_t_sorted.
     DATA ls_flat TYPE ty_s_flat.
 
-    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_table_standard( REF #( lt_std ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( REF #( lt_sorted ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( REF #( ls_flat ) ) ).
+    DATA temp332 LIKE REF TO lt_std.
+    DATA temp333 LIKE REF TO lt_sorted.
+    DATA temp334 LIKE REF TO ls_flat.
+    GET REFERENCE OF lt_std INTO temp332.
+cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_table_standard( temp332 ) ).
+    GET REFERENCE OF lt_sorted INTO temp333.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( temp333 ) ).
+    GET REFERENCE OF ls_flat INTO temp334.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( temp334 ) ).
 
   ENDMETHOD.
 
@@ -5778,22 +8193,73 @@ CLASS ltcl_coverage IMPLEMENTATION.
     DATA lt_flat TYPE ty_t_flat.
 
     " the line of a standard table, every component with its json_kind
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( lt_flat ) ).
+    DATA temp335 LIKE REF TO lt_flat.
+DATA lt_comp TYPE zabaputil_cl_util_util_context=>ty_t_flat_comp.
+    FIELD-SYMBOLS <temp336> LIKE LINE OF lt_comp.
+    DATA temp337 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp338> LIKE LINE OF lt_comp.
+    DATA temp339 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp340> LIKE LINE OF lt_comp.
+    DATA temp341 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp342> LIKE LINE OF lt_comp.
+    DATA temp343 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp344> LIKE LINE OF lt_comp.
+    DATA temp345 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp346> LIKE LINE OF lt_comp.
+    DATA temp347 LIKE sy-tabix.
+    GET REFERENCE OF lt_flat INTO temp335.
+lt_comp = zabaputil_cl_util_util_context=>rtti_get_flat_components( temp335 ).
 
     cl_abap_unit_assert=>assert_equals( exp = 5
                                         act = lines( lt_comp ) ).
+    temp337 = sy-tabix.
+    READ TABLE lt_comp INDEX 1 ASSIGNING <temp336>.
+    sy-tabix = temp337.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `TEXT`
-                                        act = lt_comp[ 1 ]-name ).
+                                        act = <temp336>-name ).
+    temp339 = sy-tabix.
+    READ TABLE lt_comp INDEX 1 ASSIGNING <temp338>.
+    sy-tabix = temp339.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `S`
-                                        act = lt_comp[ 1 ]-json_kind ).
+                                        act = <temp338>-json_kind ).
+    temp341 = sy-tabix.
+    READ TABLE lt_comp INDEX 2 ASSIGNING <temp340>.
+    sy-tabix = temp341.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `D`
-                                        act = lt_comp[ 2 ]-json_kind ).
+                                        act = <temp340>-json_kind ).
+    temp343 = sy-tabix.
+    READ TABLE lt_comp INDEX 3 ASSIGNING <temp342>.
+    sy-tabix = temp343.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `T`
-                                        act = lt_comp[ 3 ]-json_kind ).
+                                        act = <temp342>-json_kind ).
+    temp345 = sy-tabix.
+    READ TABLE lt_comp INDEX 4 ASSIGNING <temp344>.
+    sy-tabix = temp345.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `B`
-                                        act = lt_comp[ 4 ]-json_kind ).
+                                        act = <temp344>-json_kind ).
+    temp347 = sy-tabix.
+    READ TABLE lt_comp INDEX 5 ASSIGNING <temp346>.
+    sy-tabix = temp347.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `N`
-                                        act = lt_comp[ 5 ]-json_kind ).
+                                        act = <temp346>-json_kind ).
 
   ENDMETHOD.
 
@@ -5806,7 +8272,7 @@ CLASS ltcl_coverage IMPLEMENTATION.
         text   TYPE string,
         amount TYPE ty_p9,
       END OF ty_s_wide.
-    TYPES ty_t_wide TYPE STANDARD TABLE OF ty_s_wide WITH EMPTY KEY.
+    TYPES ty_t_wide TYPE STANDARD TABLE OF ty_s_wide WITH DEFAULT KEY.
     DATA lv_p9 TYPE ty_p9.
     DATA lv_p8 TYPE ty_p8.
     DATA lv_f TYPE f.
@@ -5817,23 +8283,48 @@ CLASS ltcl_coverage IMPLEMENTATION.
     DATA lr_null TYPE REF TO data.
 
     " more than 15 digits: wide - a double would round it
-    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lv_p9 ) ) ).
+    DATA temp348 LIKE REF TO lv_p9.
+    DATA temp349 LIKE REF TO lv_p8.
+    DATA temp350 LIKE REF TO lv_f.
+    DATA temp351 LIKE REF TO lv_i.
+    DATA temp352 LIKE REF TO lv_stampl.
+    DATA temp353 LIKE REF TO lt_wide.
+    DATA temp354 LIKE REF TO lt_flat.
+    DATA temp355 LIKE REF TO lt_wide.
+DATA lt_comp TYPE zabaputil_cl_util_util_context=>ty_t_flat_comp.
+    FIELD-SYMBOLS <temp356> LIKE LINE OF lt_comp.
+    DATA temp357 LIKE sy-tabix.
+    GET REFERENCE OF lv_p9 INTO temp348.
+cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp348 ) ).
     " 15 digits fit, a float IS a double, an integer is short
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lv_p8 ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lv_f ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lv_i ) ) ).
+    GET REFERENCE OF lv_p8 INTO temp349.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp349 ) ).
+    GET REFERENCE OF lv_f INTO temp350.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp350 ) ).
+    GET REFERENCE OF lv_i INTO temp351.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp351 ) ).
     " a timestamp travels as ISO text, not as a number
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lv_stampl ) ) ).
+    GET REFERENCE OF lv_stampl INTO temp352.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp352 ) ).
     " anywhere below a table: in the line's components
-    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lt_wide ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( REF #( lt_flat ) ) ).
+    GET REFERENCE OF lt_wide INTO temp353.
+cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp353 ) ).
+    GET REFERENCE OF lt_flat INTO temp354.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( temp354 ) ).
     " nothing to describe
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_wide_numbers( lr_null ) ).
 
     " the json_kind of a wide number is P, of a short one N
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( lt_wide ) ).
+    GET REFERENCE OF lt_wide INTO temp355.
+lt_comp = zabaputil_cl_util_util_context=>rtti_get_flat_components( temp355 ).
+    temp357 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `AMOUNT` ASSIGNING <temp356>.
+    sy-tabix = temp357.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `P`
-                                        act = lt_comp[ name = `AMOUNT` ]-json_kind ).
+                                        act = <temp356>-json_kind ).
 
   ENDMETHOD.
 
@@ -5844,9 +8335,15 @@ CLASS ltcl_coverage IMPLEMENTATION.
     DATA lv_text TYPE string.
 
     " a sorted table, a nested structure, a scalar: none is flat
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( lt_sorted ) ) ).
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( ls_nested ) ) ).
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( lv_text ) ) ).
+    DATA temp358 LIKE REF TO lt_sorted.
+    DATA temp359 LIKE REF TO ls_nested.
+    DATA temp360 LIKE REF TO lv_text.
+    GET REFERENCE OF lt_sorted INTO temp358.
+cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( temp358 ) ).
+    GET REFERENCE OF ls_nested INTO temp359.
+cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( temp359 ) ).
+    GET REFERENCE OF lv_text INTO temp360.
+cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( temp360 ) ).
 
   ENDMETHOD.
 
@@ -5855,19 +8352,40 @@ CLASS ltcl_coverage IMPLEMENTATION.
     DATA ls_with_incl TYPE ty_s_with_incl.
     DATA lv_text TYPE string.
 
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_include(
-        CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_data( ls_with_incl ) ) ).
+    DATA temp361 TYPE REF TO cl_abap_datadescr.
+    DATA lt_comp TYPE abap_component_tab.
+    FIELD-SYMBOLS <temp362> LIKE LINE OF lt_comp.
+    DATA temp363 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp364> LIKE LINE OF lt_comp.
+    DATA temp365 LIKE sy-tabix.
+        DATA temp366 TYPE REF TO cl_abap_datadescr.
+    temp361 ?= cl_abap_typedescr=>describe_by_data( ls_with_incl ).
+    lt_comp = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_include(
+        temp361 ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_comp ) ).
+    temp363 = sy-tabix.
+    READ TABLE lt_comp INDEX 1 ASSIGNING <temp362>.
+    sy-tabix = temp363.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `NAME`
-                                        act = lt_comp[ 1 ]-name ).
+                                        act = <temp362>-name ).
+    temp365 = sy-tabix.
+    READ TABLE lt_comp INDEX 2 ASSIGNING <temp364>.
+    sy-tabix = temp365.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `ZIP`
-                                        act = lt_comp[ 2 ]-name ).
+                                        act = <temp364>-name ).
 
     " no structure: the error names it, it is no dump
     TRY.
+        temp366 ?= cl_abap_typedescr=>describe_by_data( lv_text ).
         zabaputil_cl_util_util_context=>rtti_get_t_attri_by_include(
-            CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_data( lv_text ) ) ).
+            temp366 ).
         cl_abap_unit_assert=>fail( `a non-structure include must raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
@@ -5878,12 +8396,21 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
     DATA ls_with_incl TYPE ty_s_with_incl.
 
-    DATA(lt_raw) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_data( ls_with_incl ) )->get_components( ).
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>expand_components( lt_raw ).
+    DATA temp367 TYPE REF TO cl_abap_structdescr.
+    DATA lt_raw TYPE abap_component_tab.
+    DATA lt_comp TYPE abap_component_tab.
+    DATA temp27 TYPE xsdboolean.
+    DATA temp19 LIKE sy-subrc.
+    temp367 ?= cl_abap_typedescr=>describe_by_data( ls_with_incl ).
+    lt_raw = temp367->get_components( ).
+    lt_comp = zabaputil_cl_util_util_context=>expand_components( lt_raw ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_comp ) ).
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_comp[ as_include = abap_true ] ) ) ).
+    READ TABLE lt_comp WITH KEY as_include = abap_true TRANSPORTING NO FIELDS.
+    temp19 = sy-subrc.
+    temp27 = boolc( temp19 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp27 ).
 
     " the recursion guard: past 16 levels the expansion refuses
     TRY.
@@ -5900,24 +8427,31 @@ CLASS ltcl_coverage IMPLEMENTATION.
     DATA lv_empty TYPE string.
     DATA lv_full TYPE string VALUE `x`.
     DATA lr_none TYPE REF TO data.
+    DATA temp368 LIKE REF TO lv_empty.
+    DATA temp369 LIKE REF TO lv_full.
 
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_unassign_initial( lr_none ) ).
-    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_unassign_initial( REF #( lv_empty ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_unassign_initial( REF #( lv_full ) ) ).
+    GET REFERENCE OF lv_empty INTO temp368.
+cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_unassign_initial( temp368 ) ).
+    GET REFERENCE OF lv_full INTO temp369.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_unassign_initial( temp369 ) ).
 
   ENDMETHOD.
 
   METHOD test_unassign_object.
 
     DATA lo_probe TYPE REF TO ltcl_attri_probe.
-    lo_probe = NEW #( ).
     DATA lr_oref TYPE REF TO data.
-    lr_oref = REF #( lo_probe ).
+    DATA lo_back TYPE REF TO object.
+    DATA temp28 TYPE xsdboolean.
+    CREATE OBJECT lo_probe.
+    GET REFERENCE OF lo_probe INTO lr_oref.
 
-    DATA(lo_back) = zabaputil_cl_util_util_context=>unassign_object( lr_oref ).
+    lo_back = zabaputil_cl_util_util_context=>unassign_object( lr_oref ).
 
     cl_abap_unit_assert=>assert_bound( lo_back ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lo_back = lo_probe ) ).
+    temp28 = boolc( lo_back = lo_probe ).
+    cl_abap_unit_assert=>assert_true( temp28 ).
 
   ENDMETHOD.
 
@@ -5925,13 +8459,16 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
     DATA lv_text TYPE string VALUE `x`.
     DATA lr_text TYPE REF TO data.
-    lr_text = REF #( lv_text ).
     DATA lr_outer TYPE REF TO data.
-    lr_outer = REF #( lr_text ).
+    DATA lr_back TYPE REF TO data.
+    DATA temp29 TYPE xsdboolean.
+    GET REFERENCE OF lv_text INTO lr_text.
+    GET REFERENCE OF lr_text INTO lr_outer.
 
-    DATA(lr_back) = zabaputil_cl_util_util_context=>unassign_data( lr_outer ).
+    lr_back = zabaputil_cl_util_util_context=>unassign_data( lr_outer ).
 
-    cl_abap_unit_assert=>assert_true( xsdbool( lr_back = lr_text ) ).
+    temp29 = boolc( lr_back = lr_text ).
+    cl_abap_unit_assert=>assert_true( temp29 ).
 
   ENDMETHOD.
 
@@ -5939,10 +8476,12 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
     DATA lv_text TYPE string VALUE `x`.
 
-    DATA(lr_ref) = zabaputil_cl_util_util_context=>conv_get_as_data_ref( lv_text ).
+    DATA lr_ref TYPE REF TO data.
+    FIELD-SYMBOLS <val> TYPE data.
+    lr_ref = zabaputil_cl_util_util_context=>conv_get_as_data_ref( lv_text ).
 
     cl_abap_unit_assert=>assert_bound( lr_ref ).
-    ASSIGN lr_ref->* TO FIELD-SYMBOL(<val>).
+    ASSIGN lr_ref->* TO <val>.
     cl_abap_unit_assert=>assert_equals( exp = `x`
                                         act = <val> ).
 
@@ -5950,29 +8489,40 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
   METHOD test_timestampl.
 
-    DATA(lv_first) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
-    DATA(lv_second) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    DATA lv_first TYPE timestampl.
+    DATA lv_second TYPE timestampl.
+    DATA temp30 TYPE xsdboolean.
+    lv_first = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    lv_second = zabaputil_cl_util_util_context=>time_get_timestampl( ).
 
     cl_abap_unit_assert=>assert_not_initial( lv_first ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_second >= lv_first ) ).
+    temp30 = boolc( lv_second >= lv_first ).
+    cl_abap_unit_assert=>assert_true( temp30 ).
 
   ENDMETHOD.
 
   METHOD test_attri_by_oref.
 
     DATA lo_probe TYPE REF TO ltcl_attri_probe.
-    lo_probe = NEW #( ).
+    DATA lt_attri TYPE abap_attrdescr_tab.
+    DATA temp31 TYPE xsdboolean.
+    DATA temp20 LIKE sy-subrc.
+    CREATE OBJECT lo_probe.
 
-    DATA(lt_attri) = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_oref( lo_probe ).
+    lt_attri = zabaputil_cl_util_util_context=>rtti_get_t_attri_by_oref( lo_probe ).
 
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_attri[ name = `MV_TEXT` ] ) ) ).
+    READ TABLE lt_attri WITH KEY name = `MV_TEXT` TRANSPORTING NO FIELDS.
+    temp20 = sy-subrc.
+    temp31 = boolc( temp20 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp31 ).
 
   ENDMETHOD.
 
   METHOD test_check_abap_cloud.
 
     " the answer is latched - the second call gives the first one's answer
-    DATA(lv_first) = zabaputil_cl_util_util_context=>check_abap_cloud( ).
+    DATA lv_first TYPE abap_bool.
+    lv_first = zabaputil_cl_util_util_context=>check_abap_cloud( ).
 
     cl_abap_unit_assert=>assert_equals( exp = lv_first
                                         act = zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
@@ -5987,35 +8537,105 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
     " the fields of an include in its place, under the names the structure
     " addresses them by - the name of the include itself is none of them
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( ls_incl ) ).
+    DATA temp370 LIKE REF TO ls_incl.
+DATA lt_comp TYPE zabaputil_cl_util_util_context=>ty_t_flat_comp.
+    DATA temp32 TYPE xsdboolean.
+    DATA temp21 LIKE sy-subrc.
+    DATA temp22 LIKE sy-subrc.
+    DATA temp23 LIKE sy-tabix.
+    DATA temp33 TYPE xsdboolean.
+    DATA temp24 LIKE sy-subrc.
+    DATA temp25 LIKE sy-subrc.
+    DATA temp26 LIKE sy-tabix.
+    DATA temp371 LIKE REF TO ls_suffix.
+    FIELD-SYMBOLS <temp372> LIKE LINE OF lt_comp.
+    DATA temp373 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp374> LIKE LINE OF lt_comp.
+    DATA temp375 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp376> LIKE LINE OF lt_comp.
+    DATA temp377 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp378> LIKE LINE OF lt_comp.
+    DATA temp379 LIKE sy-tabix.
+    DATA temp34 TYPE xsdboolean.
+    DATA temp27 LIKE sy-subrc.
+    FIELD-SYMBOLS <cell> TYPE any.
+    DATA temp380 LIKE LINE OF lt_comp.
+    DATA lr_comp LIKE REF TO temp380.
+      DATA temp35 TYPE xsdboolean.
+    DATA temp381 LIKE REF TO ls_deep.
+    GET REFERENCE OF ls_incl INTO temp370.
+lt_comp = zabaputil_cl_util_util_context=>rtti_get_flat_components( temp370 ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_comp ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_comp[ name = `NAME` ] ) ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_comp[ name = `ZIP` ] ) ) ).
+    temp22 = sy-subrc.
+    temp23 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `NAME` TRANSPORTING NO FIELDS.
+    temp21 = sy-subrc.
+    sy-subrc = temp22.
+    sy-tabix = temp23.
+    temp32 = boolc( temp21 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp32 ).
+    temp25 = sy-subrc.
+    temp26 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `ZIP` TRANSPORTING NO FIELDS.
+    temp24 = sy-subrc.
+    sy-subrc = temp25.
+    sy-tabix = temp26.
+    temp33 = boolc( temp24 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp33 ).
 
-    lt_comp = zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( ls_suffix ) ).
+    GET REFERENCE OF ls_suffix INTO temp371.
+lt_comp = zabaputil_cl_util_util_context=>rtti_get_flat_components( temp371 ).
     cl_abap_unit_assert=>assert_equals( exp = 6
                                         act = lines( lt_comp ) ).
+    temp373 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `TEXT_X` ASSIGNING <temp372>.
+    sy-tabix = temp373.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `S`
-                                        act = lt_comp[ name = `TEXT_X` ]-json_kind ).
+                                        act = <temp372>-json_kind ).
+    temp375 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `DATE_X` ASSIGNING <temp374>.
+    sy-tabix = temp375.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `D`
-                                        act = lt_comp[ name = `DATE_X` ]-json_kind ).
+                                        act = <temp374>-json_kind ).
+    temp377 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `FLAG_X` ASSIGNING <temp376>.
+    sy-tabix = temp377.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `B`
-                                        act = lt_comp[ name = `FLAG_X` ]-json_kind ).
+                                        act = <temp376>-json_kind ).
+    temp379 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `NUM_X` ASSIGNING <temp378>.
+    sy-tabix = temp379.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `N`
-                                        act = lt_comp[ name = `NUM_X` ]-json_kind ).
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_comp[ name = `S_FLAT` ] ) ) ).
+                                        act = <temp378>-json_kind ).
+    READ TABLE lt_comp WITH KEY name = `S_FLAT` TRANSPORTING NO FIELDS.
+    temp27 = sy-subrc.
+    temp34 = boolc( temp27 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp34 ).
     " every name is one the row can be read by
-    FIELD-SYMBOLS <cell> TYPE any.
-    LOOP AT lt_comp REFERENCE INTO DATA(lr_comp).
+    LOOP AT lt_comp REFERENCE INTO lr_comp.
       UNASSIGN <cell>.
       ASSIGN COMPONENT lr_comp->name OF STRUCTURE ls_suffix TO <cell>.
-      cl_abap_unit_assert=>assert_true( act = xsdbool( <cell> IS ASSIGNED )
+      temp35 = boolc( <cell> IS ASSIGNED ).
+      cl_abap_unit_assert=>assert_true( act = temp35
                                         msg = lr_comp->name ).
     ENDLOOP.
 
     " an include that brings a nested structure: not flat
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( ls_deep ) ) ).
+    GET REFERENCE OF ls_deep INTO temp381.
+cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( temp381 ) ).
 
   ENDMETHOD.
 
@@ -6023,12 +8643,31 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
     DATA ls_stamps TYPE ty_s_stamps.
 
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_flat_components( REF #( ls_stamps ) ).
+    DATA temp382 LIKE REF TO ls_stamps.
+DATA lt_comp TYPE zabaputil_cl_util_util_context=>ty_t_flat_comp.
+    FIELD-SYMBOLS <temp383> LIKE LINE OF lt_comp.
+    DATA temp384 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp385> LIKE LINE OF lt_comp.
+    DATA temp386 LIKE sy-tabix.
+    GET REFERENCE OF ls_stamps INTO temp382.
+lt_comp = zabaputil_cl_util_util_context=>rtti_get_flat_components( temp382 ).
 
+    temp384 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `TS` ASSIGNING <temp383>.
+    sy-tabix = temp384.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `U`
-                                        act = lt_comp[ name = `TS` ]-json_kind ).
+                                        act = <temp383>-json_kind ).
+    temp386 = sy-tabix.
+    READ TABLE lt_comp WITH KEY name = `TSL` ASSIGNING <temp385>.
+    sy-tabix = temp386.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `L`
-                                        act = lt_comp[ name = `TSL` ]-json_kind ).
+                                        act = <temp385>-json_kind ).
 
   ENDMETHOD.
 
@@ -6064,7 +8703,8 @@ CLASS ltcl_coverage IMPLEMENTATION.
     " the one reader of the system fields hands out what SYST holds - the
     " user the draft service binds a draft to, and a date and a time the
     " error context can print
-    DATA(ls_sy) = zabaputil_cl_util_util_context=>sy_get( ).
+    DATA ls_sy TYPE zabaputil_cl_util_util_context=>ty_s_sy.
+    ls_sy = zabaputil_cl_util_util_context=>sy_get( ).
 
     cl_abap_unit_assert=>assert_equals( exp = sy-uname
                                         act = ls_sy-uname ).
@@ -6095,9 +8735,15 @@ CLASS ltcl_coverage IMPLEMENTATION.
 
     " no component name starts with a namespace - not even one of an
     " include, nor one in a table line; an initial reference is no type
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( REF #( ls_flat ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( REF #( lt_flat ) ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( REF #( ls_suffix ) ) ).
+    DATA temp387 LIKE REF TO ls_flat.
+    DATA temp388 LIKE REF TO lt_flat.
+    DATA temp389 LIKE REF TO ls_suffix.
+    GET REFERENCE OF ls_flat INTO temp387.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( temp387 ) ).
+    GET REFERENCE OF lt_flat INTO temp388.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( temp388 ) ).
+    GET REFERENCE OF ls_suffix INTO temp389.
+cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( temp389 ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_namespaced( lr_none ) ).
 
   ENDMETHOD.
@@ -6124,12 +8770,17 @@ CLASS ltcl_coverage IMPLEMENTATION.
     " answer must hold: no row without a class name, and nothing for an
     " interface that does not exist
     DATA lt_classes TYPE zabaputil_cl_util_util_context=>ty_t_classes.
+    DATA temp36 TYPE xsdboolean.
+    DATA temp28 LIKE sy-subrc.
     TRY.
         lt_classes = zabaputil_cl_util_util_context=>rtti_get_classes_impl_intf( `IF_SERIALIZABLE_OBJECT` ).
       CATCH cx_root.
         RETURN.
     ENDTRY.
-    cl_abap_unit_assert=>assert_false( xsdbool( line_exists( lt_classes[ classname = `` ] ) ) ).
+    READ TABLE lt_classes WITH KEY classname = `` TRANSPORTING NO FIELDS.
+    temp28 = sy-subrc.
+    temp36 = boolc( temp28 = 0 ).
+    cl_abap_unit_assert=>assert_false( temp36 ).
 
     TRY.
         lt_classes = zabaputil_cl_util_util_context=>rtti_get_classes_impl_intf( `ZABAPUTIL_IF_DOES_NOT_EXIST` ).
@@ -6189,10 +8840,14 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     " exists (a system, and open-abap-core under npm run unit) the answer
     " is the SHA-256 of the characters; where it does not, the text itself,
     " and the comparison holds as before
-    DATA(lv_abc)   = zabaputil_cl_util_util_context=>hash_string( `abc` ).
-    DATA(lv_again) = zabaputil_cl_util_util_context=>hash_string( `abc` ).
-    DATA(lv_other) = zabaputil_cl_util_util_context=>hash_string( `abd` ).
-    DATA(lv_empty) = zabaputil_cl_util_util_context=>hash_string( `` ).
+    DATA lv_abc TYPE string.
+    DATA lv_again TYPE string.
+    DATA lv_other TYPE string.
+    DATA lv_empty TYPE string.
+    lv_abc   = zabaputil_cl_util_util_context=>hash_string( `abc` ).
+    lv_again = zabaputil_cl_util_util_context=>hash_string( `abc` ).
+    lv_other = zabaputil_cl_util_util_context=>hash_string( `abd` ).
+    lv_empty = zabaputil_cl_util_util_context=>hash_string( `` ).
 
     cl_abap_unit_assert=>assert_equals( exp = lv_abc
                                         act = lv_again ).
@@ -6219,7 +8874,8 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     " the fallback branch on every runtime: a digest class that does not
     " exist answers nothing, and hash_string( ) then answers the text
     " itself (asserted above where the runtime has no digest class)
-    DATA(lv_long) = repeat( val = `{"ROW":"value"}`
+    DATA lv_long TYPE string.
+    lv_long = repeat( val = `{"ROW":"value"}`
                             occ = 1000 ).
     " (a class that exists without the method is the same CATCH on a system
     " - CX_SY_DYN_CALL_ILLEGAL_METHOD - and a JS TypeError no CATCH sees in
@@ -6315,12 +8971,15 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     " a value that is no reference is a programming error at the caller -
     " it raises, it never answers with a name
     DATA lv_text TYPE string.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
+        DATA temp37 TYPE xsdboolean.
 
     TRY.
         zabaputil_cl_util_util_context=>rtti_get_ref_type_name( lv_text ).
         cl_abap_unit_assert=>fail( `a string is no typed reference` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
-        cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `RTTI_NOT_AN_OBJECT_REFERENCE` ) ).
+      CATCH zabaputil_cx_util_util_error INTO lx.
+        temp37 = boolc( lx->get_text( ) CS `RTTI_NOT_AN_OBJECT_REFERENCE` ).
+        cl_abap_unit_assert=>assert_true( temp37 ).
     ENDTRY.
 
   ENDMETHOD.
@@ -6330,7 +8989,8 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     DATA lr_text TYPE REF TO string.
     FIELD-SYMBOLS <text> TYPE any.
 
-    DATA(lr_new) = zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_text ).
+    DATA lr_new TYPE REF TO data.
+    lr_new = zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_text ).
     cl_abap_unit_assert=>assert_bound( lr_new ).
     " the fresh object is of the declared type: a down-cast onto the typed
     " variable succeeds, and it starts initial
@@ -6352,7 +9012,8 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
       END OF ty_s_row.
     DATA lr_row TYPE REF TO ty_s_row.
 
-    DATA(lr_new) = zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_row ).
+    DATA lr_new TYPE REF TO data.
+    lr_new = zabaputil_cl_util_util_context=>rtti_create_data_by_ref_type( lr_row ).
     cl_abap_unit_assert=>assert_bound( lr_new ).
     lr_row ?= lr_new.
     lr_row->id = 7.
@@ -6382,6 +9043,10 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     " empty where every failure means "no", and raise where a result is owed
     DATA lr_data TYPE REF TO data.
     DATA lo_obj  TYPE REF TO object.
+        DATA lx_data TYPE REF TO zabaputil_cx_util_util_error.
+        DATA temp38 TYPE xsdboolean.
+        DATA lx_obj TYPE REF TO zabaputil_cx_util_util_error.
+        DATA temp39 TYPE xsdboolean.
 
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_table_standard( lr_data ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_flat_components( lr_data ) ).
@@ -6389,15 +9054,17 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     TRY.
         zabaputil_cl_util_util_context=>rtti_get_typedescr_by_data_ref( lr_data ).
         cl_abap_unit_assert=>fail( `an initial data reference has no type` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx_data).
-        cl_abap_unit_assert=>assert_true( xsdbool( lx_data->get_text( ) CS `RTTI_REFERENCE_IS_INITIAL` ) ).
+      CATCH zabaputil_cx_util_util_error INTO lx_data.
+        temp38 = boolc( lx_data->get_text( ) CS `RTTI_REFERENCE_IS_INITIAL` ).
+        cl_abap_unit_assert=>assert_true( temp38 ).
     ENDTRY.
 
     TRY.
         zabaputil_cl_util_util_context=>rtti_get_t_attri_by_oref( lo_obj ).
         cl_abap_unit_assert=>fail( `an initial object reference has no attributes` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx_obj).
-        cl_abap_unit_assert=>assert_true( xsdbool( lx_obj->get_text( ) CS `RTTI_REFERENCE_IS_INITIAL` ) ).
+      CATCH zabaputil_cx_util_util_error INTO lx_obj.
+        temp39 = boolc( lx_obj->get_text( ) CS `RTTI_REFERENCE_IS_INITIAL` ).
+        cl_abap_unit_assert=>assert_true( temp39 ).
     ENDTRY.
 
   ENDMETHOD.
@@ -6410,7 +9077,8 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     " roll area. The name comes from a typed reference (a namespace rename
     " rewrites it) and is asked here first - no other test asks for it
     DATA lo_class TYPE REF TO zabaputil_cl_util_util_http.
-    DATA(lv_name) = zabaputil_cl_util_util_context=>rtti_get_ref_type_name( lo_class ).
+    DATA lv_name TYPE string.
+    lv_name = zabaputil_cl_util_util_context=>rtti_get_ref_type_name( lo_class ).
 
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_class_exists( to_lower( lv_name ) ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_class_exists( lv_name ) ).
@@ -6422,7 +9090,8 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     " the answer is cached per upper-case name, so the spelling of the FIRST
     " question must not decide the answer to every later one
     DATA li_app TYPE REF TO zabaputil_if_util_ajs.
-    DATA(lv_name) = zabaputil_cl_util_util_context=>rtti_get_ref_type_name( li_app ).
+    DATA lv_name TYPE string.
+    lv_name = zabaputil_cl_util_util_context=>rtti_get_ref_type_name( li_app ).
 
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_class_exists( `zz_no_such_class_4711` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_class_exists( `ZZ_NO_SUCH_CLASS_4711` ) ).
@@ -6545,11 +9214,23 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     DATA lv_data  TYPE string.
 
     " a runtime-built line type, like a table an app creates dynamically
-    DATA(lt_comp) = VALUE cl_abap_structdescr=>component_table(
-        ( name = `COL1` type = CAST #( cl_abap_datadescr=>describe_by_data( lv_col ) ) ) ).
-    DATA(lo_tab) = cl_abap_tabledescr=>create( p_line_type  = cl_abap_structdescr=>create( lt_comp )
-                                               p_table_kind = cl_abap_tabledescr=>tablekind_std ).
+    DATA temp390 TYPE cl_abap_structdescr=>component_table.
+    DATA temp391 LIKE LINE OF temp390.
+    DATA temp57 TYPE REF TO cl_abap_datadescr.
+    DATA lt_comp LIKE temp390.
+    DATA lo_tab TYPE REF TO cl_abap_tabledescr.
     DATA lr_tab TYPE REF TO data.
+    DATA temp40 TYPE xsdboolean.
+    DATA temp41 TYPE xsdboolean.
+    DATA lr_back TYPE REF TO data.
+    CLEAR temp390.
+    temp391-name = `COL1`.
+    temp57 ?= cl_abap_datadescr=>describe_by_data( lv_col ).
+    temp391-type = temp57.
+    INSERT temp391 INTO TABLE temp390.
+    lt_comp = temp390.
+    lo_tab = cl_abap_tabledescr=>create( p_line_type  = cl_abap_structdescr=>create( lt_comp )
+                                               p_table_kind = cl_abap_tabledescr=>tablekind_std ).
     CREATE DATA lr_tab TYPE HANDLE lo_tab.
     ASSIGN lr_tab->* TO <tab>.
     INSERT INITIAL LINE INTO TABLE <tab> ASSIGNING <row>.
@@ -6562,15 +9243,17 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
                                                                    ev_data = lv_data ).
     cl_abap_unit_assert=>assert_not_initial( lv_type ).
     cl_abap_unit_assert=>assert_not_initial( lv_data ).
-    cl_abap_unit_assert=>assert_false( xsdbool( lv_type CS `payload-value` ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_data CS `payload-value` ) ).
+    temp40 = boolc( lv_type CS `payload-value` ).
+    cl_abap_unit_assert=>assert_false( temp40 ).
+    temp41 = boolc( lv_data CS `payload-value` ).
+    cl_abap_unit_assert=>assert_true( temp41 ).
 
-    DATA(lr_back) = zabaputil_cl_util_util_context=>xml_srtti_parse_pair( iv_type = lv_type
+    lr_back = zabaputil_cl_util_util_context=>xml_srtti_parse_pair( iv_type = lv_type
                                                                      iv_data = lv_data ).
     ASSIGN lr_back->* TO <back>.
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( <back> ) ).
-    ASSIGN <back>[ 1 ] TO <row>.
+    READ TABLE <back> INDEX 1 ASSIGNING <row>.
     cl_abap_unit_assert=>assert_subrc( ).
     ASSIGN COMPONENT `COL1` OF STRUCTURE <row> TO <col>.
     cl_abap_unit_assert=>assert_subrc( ).
@@ -6601,10 +9284,25 @@ CLASS ltcl_filter_where IMPLEMENTATION.
 
   METHOD includes_or.
 
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F`
-          t_range = VALUE #( ( sign = `I` option = `EQ` low = `A` )
-                             ( sign = `I` option = `EQ` low = `B` ) ) ) ) ).
+    DATA temp392 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp393 LIKE LINE OF temp392.
+    DATA temp58 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp59 LIKE LINE OF temp58.
+    DATA lv_where TYPE string.
+    CLEAR temp392.
+    temp393-name = `F`.
+    CLEAR temp58.
+    temp59-sign = `I`.
+    temp59-option = `EQ`.
+    temp59-low = `A`.
+    INSERT temp59 INTO TABLE temp58.
+    temp59-sign = `I`.
+    temp59-option = `EQ`.
+    temp59-low = `B`.
+    INSERT temp59 INTO TABLE temp58.
+    temp393-t_range = temp58.
+    INSERT temp393 INTO TABLE temp392.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp392 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( F = 'A' OR F = 'B' )`
                                         act = lv_where ).
@@ -6614,10 +9312,25 @@ CLASS ltcl_filter_where IMPLEMENTATION.
   METHOD excludes_and.
 
     " a row is kept only if it misses every excluded value
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F`
-          t_range = VALUE #( ( sign = `E` option = `EQ` low = `X` )
-                             ( sign = `E` option = `EQ` low = `Y` ) ) ) ) ).
+    DATA temp394 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp395 LIKE LINE OF temp394.
+    DATA temp60 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp61 LIKE LINE OF temp60.
+    DATA lv_where TYPE string.
+    CLEAR temp394.
+    temp395-name = `F`.
+    CLEAR temp60.
+    temp61-sign = `E`.
+    temp61-option = `EQ`.
+    temp61-low = `X`.
+    INSERT temp61 INTO TABLE temp60.
+    temp61-sign = `E`.
+    temp61-option = `EQ`.
+    temp61-low = `Y`.
+    INSERT temp61 INTO TABLE temp60.
+    temp395-t_range = temp60.
+    INSERT temp395 INTO TABLE temp394.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp394 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( F <> 'X' AND F <> 'Y' )`
                                         act = lv_where ).
@@ -6626,10 +9339,25 @@ CLASS ltcl_filter_where IMPLEMENTATION.
 
   METHOD include_and_exclude.
 
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F`
-          t_range = VALUE #( ( sign = `I` option = `CP` low = `A*` )
-                             ( sign = `E` option = `EQ` low = `AB` ) ) ) ) ).
+    DATA temp396 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp397 LIKE LINE OF temp396.
+    DATA temp62 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp63 LIKE LINE OF temp62.
+    DATA lv_where TYPE string.
+    CLEAR temp396.
+    temp397-name = `F`.
+    CLEAR temp62.
+    temp63-sign = `I`.
+    temp63-option = `CP`.
+    temp63-low = `A*`.
+    INSERT temp63 INTO TABLE temp62.
+    temp63-sign = `E`.
+    temp63-option = `EQ`.
+    temp63-low = `AB`.
+    INSERT temp63 INTO TABLE temp62.
+    temp397-t_range = temp62.
+    INSERT temp397 INTO TABLE temp396.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp396 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( ( F LIKE 'A%' ESCAPE '#' ) AND F <> 'AB' )`
                                         act = lv_where ).
@@ -6638,15 +9366,36 @@ CLASS ltcl_filter_where IMPLEMENTATION.
 
   METHOD fields_and.
 
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F`
-          t_range = VALUE #( ( sign = `I` option = `EQ` low = `A` ) ) )
-        ( name    = `G`
-          t_range = VALUE #( ( sign = `E` option = `EQ` low = `B` ) ) )
-        " the empty range spelled out: the transpiled runtime carries the
-        " previous row's t_range into a row that leaves it out
-        ( name    = `H`
-          t_range = VALUE #( ) ) ) ).
+    DATA temp398 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp399 LIKE LINE OF temp398.
+    DATA temp64 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp65 LIKE LINE OF temp64.
+    DATA temp66 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp67 LIKE LINE OF temp66.
+    DATA temp68 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA lv_where TYPE string.
+    CLEAR temp398.
+    temp399-name = `F`.
+    CLEAR temp64.
+    temp65-sign = `I`.
+    temp65-option = `EQ`.
+    temp65-low = `A`.
+    INSERT temp65 INTO TABLE temp64.
+    temp399-t_range = temp64.
+    INSERT temp399 INTO TABLE temp398.
+    temp399-name = `G`.
+    CLEAR temp66.
+    temp67-sign = `E`.
+    temp67-option = `EQ`.
+    temp67-low = `B`.
+    INSERT temp67 INTO TABLE temp66.
+    temp399-t_range = temp66.
+    INSERT temp399 INTO TABLE temp398.
+    temp399-name = `H`.
+    CLEAR temp68.
+    temp399-t_range = temp68.
+    INSERT temp399 INTO TABLE temp398.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp398 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( F = 'A' ) AND ( G <> 'B' )`
                                         act = lv_where ).
@@ -6655,9 +9404,21 @@ CLASS ltcl_filter_where IMPLEMENTATION.
 
   METHOD quote_doubled.
 
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F`
-          t_range = VALUE #( ( sign = `I` option = `EQ` low = `O'Neil` ) ) ) ) ).
+    DATA temp400 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp401 LIKE LINE OF temp400.
+    DATA temp69 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp70 LIKE LINE OF temp69.
+    DATA lv_where TYPE string.
+    CLEAR temp400.
+    temp401-name = `F`.
+    CLEAR temp69.
+    temp70-sign = `I`.
+    temp70-option = `EQ`.
+    temp70-low = `O'Neil`.
+    INSERT temp70 INTO TABLE temp69.
+    temp401-t_range = temp69.
+    INSERT temp401 INTO TABLE temp400.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp400 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( F = 'O''Neil' )`
                                         act = lv_where ).
@@ -6668,9 +9429,21 @@ CLASS ltcl_filter_where IMPLEMENTATION.
 
     " * and + are the wildcards - a typed _ or % only matches itself, and
     " the CP escape #* is a plain star (no wildcard, nothing to escape in LIKE)
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F`
-          t_range = VALUE #( ( sign = `I` option = `CP` low = `Z_T%#*+` ) ) ) ) ).
+    DATA temp402 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp403 LIKE LINE OF temp402.
+    DATA temp71 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp72 LIKE LINE OF temp71.
+    DATA lv_where TYPE string.
+    CLEAR temp402.
+    temp403-name = `F`.
+    CLEAR temp71.
+    temp72-sign = `I`.
+    temp72-option = `CP`.
+    temp72-low = `Z_T%#*+`.
+    INSERT temp72 INTO TABLE temp71.
+    temp403-t_range = temp71.
+    INSERT temp403 INTO TABLE temp402.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp402 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( F LIKE 'Z#_T#%*_' ESCAPE '#' )`
                                         act = lv_where ).
@@ -6680,11 +9453,31 @@ CLASS ltcl_filter_where IMPLEMENTATION.
   METHOD name_not_a_field.
 
     " a name that is no plain field name never reaches the WHERE clause
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-        ( name    = `F = 'A' OR EXISTS ( SELECT bname FROM usr02 ) OR F`
-          t_range = VALUE #( ( sign = `I` option = `EQ` low = `A` ) ) )
-        ( name    = `G`
-          t_range = VALUE #( ( sign = `I` option = `EQ` low = `B` ) ) ) ) ).
+    DATA temp404 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp405 LIKE LINE OF temp404.
+    DATA temp73 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp74 LIKE LINE OF temp73.
+    DATA temp75 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp76 LIKE LINE OF temp75.
+    DATA lv_where TYPE string.
+    CLEAR temp404.
+    temp405-name = `F = 'A' OR EXISTS ( SELECT bname FROM usr02 ) OR F`.
+    CLEAR temp73.
+    temp74-sign = `I`.
+    temp74-option = `EQ`.
+    temp74-low = `A`.
+    INSERT temp74 INTO TABLE temp73.
+    temp405-t_range = temp73.
+    INSERT temp405 INTO TABLE temp404.
+    temp405-name = `G`.
+    CLEAR temp75.
+    temp76-sign = `I`.
+    temp76-option = `EQ`.
+    temp76-low = `B`.
+    INSERT temp76 INTO TABLE temp75.
+    temp405-t_range = temp75.
+    INSERT temp405 INTO TABLE temp404.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( temp404 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `( G = 'B' )`
                                         act = lv_where ).
@@ -6698,14 +9491,22 @@ CLASS ltcl_filter_where IMPLEMENTATION.
         f TYPE string,
       END OF ty_s_row.
     DATA ls_row TYPE ty_s_row.
+    DATA temp406 LIKE REF TO ls_row.
+DATA temp77 TYPE zabaputil_cl_util_util_context=>ty_t_dfies.
+DATA temp78 LIKE LINE OF temp77.
+DATA lv_where TYPE string.
 
     " a typed quote cannot end the literal, a typed # % _ only matches itself
     ls_row-f = `O'N_1%#`.
 
-    DATA(lv_where) = zabaputil_cl_util_util_context=>tab_get_where_by_dfies(
+    GET REFERENCE OF ls_row INTO temp406.
+CLEAR temp77.
+temp78-fieldname = `F`.
+INSERT temp78 INTO TABLE temp77.
+lv_where = zabaputil_cl_util_util_context=>tab_get_where_by_dfies(
         mv_check_tab_field = `F`
-        ms_data_row        = REF #( ls_row )
-        it_dfies           = VALUE #( ( fieldname = `F` ) ) ).
+        ms_data_row        = temp406
+        it_dfies           = temp77 ).
 
     cl_abap_unit_assert=>assert_equals( exp = ` ( F LIKE '%O''N#_1#%##%' ESCAPE '#' )`
                                         act = lv_where ).
@@ -6868,115 +9669,331 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
   METHOD gs.
 
-    result = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `1D` ) ).
+    DATA temp407 TYPE xstring.
+    temp407 = `1D`.
+    result = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp407 ).
 
   ENDMETHOD.
 
   METHOD parse_raw_with_gs.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse(
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp408> LIKE LINE OF lt_gs1.
+    DATA temp409 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp410> LIKE LINE OF lt_gs1.
+    DATA temp411 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp412> LIKE LINE OF lt_gs1.
+    DATA temp413 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp414> LIKE LINE OF lt_gs1.
+    DATA temp415 LIKE sy-tabix.
+    DATA temp416 TYPE d.
+    FIELD-SYMBOLS <temp79> LIKE LINE OF lt_gs1.
+    DATA temp80 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp417> LIKE LINE OF lt_gs1.
+    DATA temp418 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp419> LIKE LINE OF lt_gs1.
+    DATA temp420 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp421> LIKE LINE OF lt_gs1.
+    DATA temp422 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp423> LIKE LINE OF lt_gs1.
+    DATA temp424 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse(
         val      = |]C10109506000134352172512311010ABC123{ gs( ) }21XYZ|
         ref_date = `20250601` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 4
                                         act = lines( lt_gs1 ) ).
+    temp409 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp408>.
+    sy-tabix = temp409.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `01`
-                                        act = lt_gs1[ 1 ]-ai ).
+                                        act = <temp408>-ai ).
+    temp411 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp410>.
+    sy-tabix = temp411.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `GTIN`
-                                        act = lt_gs1[ 1 ]-title ).
+                                        act = <temp410>-title ).
+    temp413 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp412>.
+    sy-tabix = temp413.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `09506000134352`
-                                        act = lt_gs1[ 1 ]-value ).
+                                        act = <temp412>-value ).
+    temp415 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp414>.
+    sy-tabix = temp415.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `17`
-                                        act = lt_gs1[ 2 ]-ai ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20251231` )
-                                        act = lt_gs1[ 2 ]-date ).
+                                        act = <temp414>-ai ).
+    temp416 = `20251231`.
+    temp80 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp79>.
+    sy-tabix = temp80.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp416
+                                        act = <temp79>-date ).
+    temp418 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 3 ASSIGNING <temp417>.
+    sy-tabix = temp418.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `10`
-                                        act = lt_gs1[ 3 ]-ai ).
+                                        act = <temp417>-ai ).
+    temp420 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 3 ASSIGNING <temp419>.
+    sy-tabix = temp420.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `10ABC123`
-                                        act = lt_gs1[ 3 ]-value ).
+                                        act = <temp419>-value ).
+    temp422 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 4 ASSIGNING <temp421>.
+    sy-tabix = temp422.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `21`
-                                        act = lt_gs1[ 4 ]-ai ).
+                                        act = <temp421>-ai ).
+    temp424 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 4 ASSIGNING <temp423>.
+    sy-tabix = temp424.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `XYZ`
-                                        act = lt_gs1[ 4 ]-value ).
+                                        act = <temp423>-value ).
 
   ENDMETHOD.
 
   METHOD parse_human_readable.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse(
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp425> LIKE LINE OF lt_gs1.
+    DATA temp426 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp427> LIKE LINE OF lt_gs1.
+    DATA temp428 LIKE sy-tabix.
+    DATA temp429 TYPE d.
+    FIELD-SYMBOLS <temp81> LIKE LINE OF lt_gs1.
+    DATA temp82 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse(
         val      = `(01)09506000134352(17)251231(10)ABC123(21)XYZ`
         ref_date = `20250601` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 4
                                         act = lines( lt_gs1 ) ).
+    temp426 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 3 ASSIGNING <temp425>.
+    sy-tabix = temp426.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `ABC123`
-                                        act = lt_gs1[ 3 ]-value ).
+                                        act = <temp425>-value ).
+    temp428 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 3 ASSIGNING <temp427>.
+    sy-tabix = temp428.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `BATCH/LOT`
-                                        act = lt_gs1[ 3 ]-title ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20251231` )
-                                        act = lt_gs1[ 2 ]-date ).
+                                        act = <temp427>-title ).
+    temp429 = `20251231`.
+    temp82 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp81>.
+    sy-tabix = temp82.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp429
+                                        act = <temp81>-date ).
 
   ENDMETHOD.
 
   METHOD parse_custom_separator.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( val       = `10LOT42|3712|0109506000134352`
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp430> LIKE LINE OF lt_gs1.
+    DATA temp431 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp432> LIKE LINE OF lt_gs1.
+    DATA temp433 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp434> LIKE LINE OF lt_gs1.
+    DATA temp435 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val       = `10LOT42|3712|0109506000134352`
                                                                  separator = `|` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lt_gs1 ) ).
+    temp431 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp430>.
+    sy-tabix = temp431.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `LOT42`
-                                        act = lt_gs1[ 1 ]-value ).
+                                        act = <temp430>-value ).
+    temp433 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp432>.
+    sy-tabix = temp433.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `12`
-                                        act = lt_gs1[ 2 ]-value ).
+                                        act = <temp432>-value ).
+    temp435 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp434>.
+    sy-tabix = temp435.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `COUNT`
-                                        act = lt_gs1[ 2 ]-title ).
+                                        act = <temp434>-title ).
 
   ENDMETHOD.
 
   METHOD parse_measure_decimals.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( `01095060001343523103001250` ).
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp436> LIKE LINE OF lt_gs1.
+    DATA temp437 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp438> LIKE LINE OF lt_gs1.
+    DATA temp439 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp440> LIKE LINE OF lt_gs1.
+    DATA temp441 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp442> LIKE LINE OF lt_gs1.
+    DATA temp443 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( `01095060001343523103001250` ).
 
+    temp437 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp436>.
+    sy-tabix = temp437.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `3103`
-                                        act = lt_gs1[ 2 ]-ai ).
+                                        act = <temp436>-ai ).
+    temp439 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp438>.
+    sy-tabix = temp439.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `001250`
-                                        act = lt_gs1[ 2 ]-value ).
+                                        act = <temp438>-value ).
+    temp441 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp440>.
+    sy-tabix = temp441.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 3
-                                        act = lt_gs1[ 2 ]-decimals ).
+                                        act = <temp440>-decimals ).
+    temp443 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp442>.
+    sy-tabix = temp443.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `NET WEIGHT (kg)`
-                                        act = lt_gs1[ 2 ]-title ).
+                                        act = <temp442>-title ).
 
   ENDMETHOD.
 
   METHOD parse_sscc_and_gln.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( `001061414112345678974109506000000008` ).
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp444> LIKE LINE OF lt_gs1.
+    DATA temp445 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp446> LIKE LINE OF lt_gs1.
+    DATA temp447 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp448> LIKE LINE OF lt_gs1.
+    DATA temp449 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp450> LIKE LINE OF lt_gs1.
+    DATA temp451 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( `001061414112345678974109506000000008` ).
 
+    temp445 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp444>.
+    sy-tabix = temp445.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `SSCC`
-                                        act = lt_gs1[ 1 ]-title ).
+                                        act = <temp444>-title ).
+    temp447 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp446>.
+    sy-tabix = temp447.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `106141411234567897`
-                                        act = lt_gs1[ 1 ]-value ).
+                                        act = <temp446>-value ).
+    temp449 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp448>.
+    sy-tabix = temp449.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `410`
-                                        act = lt_gs1[ 2 ]-ai ).
+                                        act = <temp448>-ai ).
+    temp451 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 2 ASSIGNING <temp450>.
+    sy-tabix = temp451.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `9506000000008`
-                                        act = lt_gs1[ 2 ]-value ).
+                                        act = <temp450>-value ).
 
   ENDMETHOD.
 
   METHOD parse_date_day_zero.
 
     " day 00 means the last day of the month - February of a leap year
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `15240200`
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    DATA temp452 TYPE d.
+    FIELD-SYMBOLS <temp83> LIKE LINE OF lt_gs1.
+    DATA temp84 LIKE sy-tabix.
+    DATA temp453 TYPE d.
+    FIELD-SYMBOLS <temp85> LIKE LINE OF lt_gs1.
+    DATA temp86 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `15240200`
                                                                  ref_date = `20250101` ).
 
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240229` )
-                                        act = lt_gs1[ 1 ]-date ).
+    temp452 = `20240229`.
+    temp84 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp83>.
+    sy-tabix = temp84.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp452
+                                        act = <temp83>-date ).
 
     lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `17251200`
                                                           ref_date = `20250101` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20251231` )
-                                        act = lt_gs1[ 1 ]-date ).
+    temp453 = `20251231`.
+    temp86 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp85>.
+    sy-tabix = temp86.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp453
+                                        act = <temp85>-date ).
 
   ENDMETHOD.
 
@@ -6984,42 +10001,91 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
     " sliding window: up to 50 years ahead stays in this century, further
     " ahead belongs to the past one
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `11750101`
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    DATA temp454 TYPE d.
+    FIELD-SYMBOLS <temp87> LIKE LINE OF lt_gs1.
+    DATA temp88 LIKE sy-tabix.
+    DATA temp455 TYPE d.
+    FIELD-SYMBOLS <temp89> LIKE LINE OF lt_gs1.
+    DATA temp90 LIKE sy-tabix.
+    DATA temp456 TYPE d.
+    FIELD-SYMBOLS <temp91> LIKE LINE OF lt_gs1.
+    DATA temp92 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `11750101`
                                                                  ref_date = `20250101` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20750101` )
-                                        act = lt_gs1[ 1 ]-date ).
+    temp454 = `20750101`.
+    temp88 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp87>.
+    sy-tabix = temp88.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp454
+                                        act = <temp87>-date ).
 
     lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `11760101`
                                                           ref_date = `20250101` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `19760101` )
-                                        act = lt_gs1[ 1 ]-date ).
+    temp455 = `19760101`.
+    temp90 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp89>.
+    sy-tabix = temp90.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp455
+                                        act = <temp89>-date ).
 
     lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = `11020101`
                                                           ref_date = `20980101` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( `21020101` )
-                                        act = lt_gs1[ 1 ]-date ).
+    temp456 = `21020101`.
+    temp92 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp91>.
+    sy-tabix = temp92.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp456
+                                        act = <temp91>-date ).
 
   ENDMETHOD.
 
   METHOD parse_trailing_cr_lf.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse(
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp457> LIKE LINE OF lt_gs1.
+    DATA temp458 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse(
         |10ABC{ zabaputil_cl_util_util_context=>cv_char_util_cr_lf }| ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_gs1 ) ).
+    temp458 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp457>.
+    sy-tabix = temp458.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `ABC`
-                                        act = lt_gs1[ 1 ]-value ).
+                                        act = <temp457>-value ).
 
   ENDMETHOD.
 
   METHOD parse_check_digit_off.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( val         = `0109506000134353`
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    FIELD-SYMBOLS <temp459> LIKE LINE OF lt_gs1.
+    DATA temp460 LIKE sy-tabix.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( val         = `0109506000134353`
                                                                  check_digit = abap_false ).
 
+    temp460 = sy-tabix.
+    READ TABLE lt_gs1 INDEX 1 ASSIGNING <temp459>.
+    sy-tabix = temp460.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `09506000134353`
-                                        act = lt_gs1[ 1 ]-value ).
+                                        act = <temp459>-value ).
 
   ENDMETHOD.
 
@@ -7027,17 +10093,21 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
     DATA lt_bad TYPE string_table.
 
-    lt_bad = VALUE #( ( `0409506000134352` )                " unknown AI
-                      ( `010950600013435` )                 " fixed field too short
-                      ( `0109506000134353` )                " wrong check digit
-                      ( `01095060001343AB` )                " letters in a numeric field
-                      ( `17251301` )                        " month 13
-                      ( `17250230` )                        " 30 February
-                      ( `10ABCDEFGHIJKLMNOPQRSTU` )         " batch longer than 20
-                      ( `(10)` )                            " no value
-                      ( `(99999)ABC` ) ).                   " unknown AI, readable form
+    DATA temp461 TYPE string_table.
+    DATA lv_bad LIKE LINE OF lt_bad.
+    CLEAR temp461.
+    INSERT `0409506000134352` INTO TABLE temp461.
+    INSERT `010950600013435` INTO TABLE temp461.
+    INSERT `0109506000134353` INTO TABLE temp461.
+    INSERT `01095060001343AB` INTO TABLE temp461.
+    INSERT `17251301` INTO TABLE temp461.
+    INSERT `17250230` INTO TABLE temp461.
+    INSERT `10ABCDEFGHIJKLMNOPQRSTU` INTO TABLE temp461.
+    INSERT `(10)` INTO TABLE temp461.
+    INSERT `(99999)ABC` INTO TABLE temp461.
+    lt_bad = temp461.                   " unknown AI, readable form
 
-    LOOP AT lt_bad INTO DATA(lv_bad).
+    LOOP AT lt_bad INTO lv_bad.
       TRY.
           zabaputil_cl_util_util_context=>barcode_gs1_parse( val      = lv_bad
                                                         ref_date = `20250601` ).
@@ -7050,9 +10120,11 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
   METHOD build_roundtrip.
 
-    DATA(lv_code) = |0109506000134352{ `10ABC` }{ gs( ) }3103001250{ `21XYZ` }|.
+    DATA lv_code TYPE string.
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    lv_code = |0109506000134352{ `10ABC` }{ gs( ) }3103001250{ `21XYZ` }|.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( lv_code ).
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( lv_code ).
 
     cl_abap_unit_assert=>assert_equals( exp = lv_code
                                         act = zabaputil_cl_util_util_context=>barcode_gs1_build( lt_gs1 ) ).
@@ -7065,8 +10137,17 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
   METHOD build_human_readable.
 
-    DATA(lt_gs1) = VALUE zabaputil_cl_util_util_context=>ty_t_gs1( ( ai = `01` value = `09506000134352` )
-                                                              ( ai = `10` value = `ABC` ) ).
+    DATA temp463 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    DATA temp464 LIKE LINE OF temp463.
+    DATA lt_gs1 LIKE temp463.
+    CLEAR temp463.
+    temp464-ai = `01`.
+    temp464-value = `09506000134352`.
+    INSERT temp464 INTO TABLE temp463.
+    temp464-ai = `10`.
+    temp464-value = `ABC`.
+    INSERT temp464 INTO TABLE temp463.
+    lt_gs1 = temp463.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `(01)09506000134352(10)ABC`
@@ -7079,11 +10160,29 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
     " a key one digit short gets its check digit, a full one stays as it is,
     " and a value that is no key, or no digits, is not touched
-    DATA(lt_gs1) = VALUE zabaputil_cl_util_util_context=>ty_t_gs1( ( ai = `00` value = `34012345000000001` )
-                                                              ( ai = `01` value = `09506000134352` )
-                                                              ( ai = `414` value = `401234500000` )
-                                                              ( ai = `02` value = `0401234500000` )
-                                                              ( ai = `10` value = `1234567890123` ) ).
+    DATA temp465 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    DATA temp466 LIKE LINE OF temp465.
+    DATA lt_gs1 LIKE temp465.
+    DATA temp467 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    DATA temp468 LIKE LINE OF temp467.
+    DATA lv_code TYPE string.
+    CLEAR temp465.
+    temp466-ai = `00`.
+    temp466-value = `34012345000000001`.
+    INSERT temp466 INTO TABLE temp465.
+    temp466-ai = `01`.
+    temp466-value = `09506000134352`.
+    INSERT temp466 INTO TABLE temp465.
+    temp466-ai = `414`.
+    temp466-value = `401234500000`.
+    INSERT temp466 INTO TABLE temp465.
+    temp466-ai = `02`.
+    temp466-value = `0401234500000`.
+    INSERT temp466 INTO TABLE temp465.
+    temp466-ai = `10`.
+    temp466-value = `1234567890123`.
+    INSERT temp466 INTO TABLE temp465.
+    lt_gs1 = temp465.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `(00)340123450000000017(01)09506000134352(414)4012345000009(02)04012345000009(10)1234567890123`
@@ -7092,14 +10191,18 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
                                                             check_digit    = abap_true ) ).
 
     " without the option nothing is added
+    CLEAR temp467.
+    temp468-ai = `00`.
+    temp468-value = `34012345000000001`.
+    INSERT temp468 INTO TABLE temp467.
     cl_abap_unit_assert=>assert_equals(
         exp = `(00)34012345000000001`
         act = zabaputil_cl_util_util_context=>barcode_gs1_build(
-                  t_gs1          = VALUE #( ( ai = `00` value = `34012345000000001` ) )
+                  t_gs1          = temp467
                   human_readable = abap_true ) ).
 
     " what is built with it is what the parser accepts with its check
-    DATA(lv_code) = zabaputil_cl_util_util_context=>barcode_gs1_build( t_gs1       = lt_gs1
+    lv_code = zabaputil_cl_util_util_context=>barcode_gs1_build( t_gs1       = lt_gs1
                                                                   check_digit = abap_true ).
     cl_abap_unit_assert=>assert_equals(
         exp = `340123450000000017`
@@ -7111,7 +10214,8 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
 
   METHOD get_value_prefix.
 
-    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( `01095060001343523103001250` ).
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+    lt_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( `01095060001343523103001250` ).
 
     cl_abap_unit_assert=>assert_equals( exp = `09506000134352`
                                         act = zabaputil_cl_util_util_context=>barcode_gs1_get_value( t_gs1 = lt_gs1
@@ -7176,13 +10280,16 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD gs.
 
-    result = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `1D` ) ).
+    DATA temp469 TYPE xstring.
+    temp469 = `1D`.
+    result = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp469 ).
 
   ENDMETHOD.
 
   METHOD to_text.
 
-    LOOP AT t_value INTO DATA(ls_value).
+    DATA ls_value LIKE LINE OF t_value.
+    LOOP AT t_value INTO ls_value.
       result = |{ result }{ ls_value-name }={ ls_value-value };|.
     ENDLOOP.
 
@@ -7190,12 +10297,20 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD separator_in_order.
 
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_separator(
+    DATA temp470 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp471 LIKE LINE OF temp470.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp470.
+    temp471-name = `MATERIAL`.
+    INSERT temp471 INTO TABLE temp470.
+    temp471-name = `BATCH`.
+    INSERT temp471 INTO TABLE temp470.
+    temp471-name = `QUANTITY`.
+    INSERT temp471 INTO TABLE temp470.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_separator(
                          val       = `4711|LOT42|12`
                          separator = `|`
-                         t_field   = VALUE #( ( name = `MATERIAL` )
-                                              ( name = `BATCH` )
-                                              ( name = `QUANTITY` ) ) ).
+                         t_field   = temp470 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=4711;BATCH=LOT42;QUANTITY=12;`
                                         act = to_text( lt_value ) ).
@@ -7205,10 +10320,22 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
   METHOD separator_optional_tail.
 
     " an optional field may be missing at the end or empty in the middle
-    DATA(lt_field) = VALUE zabaputil_cl_util_util_context=>ty_t_barcode_field(
-                         ( name = `MATERIAL` )
-                         ( name = `BATCH`    optional = abap_true )
-                         ( name = `QUANTITY` optional = abap_true ) ).
+    DATA temp472 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp473 LIKE LINE OF temp472.
+    DATA lt_field LIKE temp472.
+    CLEAR temp472.
+    CLEAR temp473.
+    temp473-name = `MATERIAL`.
+    INSERT temp473 INTO TABLE temp472.
+    CLEAR temp473.
+    temp473-name = `BATCH`.
+    temp473-optional = abap_true.
+    INSERT temp473 INTO TABLE temp472.
+    CLEAR temp473.
+    temp473-name = `QUANTITY`.
+    temp473-optional = abap_true.
+    INSERT temp473 INTO TABLE temp472.
+    lt_field = temp472.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `MATERIAL=4711;`
@@ -7225,11 +10352,18 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD separator_trailing_crlf.
 
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_separator(
+    DATA temp474 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp475 LIKE LINE OF temp474.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp474.
+    temp475-name = `MATERIAL`.
+    INSERT temp475 INTO TABLE temp474.
+    temp475-name = `BATCH`.
+    INSERT temp475 INTO TABLE temp474.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_separator(
                          val       = |4711-LOT42{ zabaputil_cl_util_util_context=>cv_char_util_cr_lf }|
                          separator = `-`
-                         t_field   = VALUE #( ( name = `MATERIAL` )
-                                              ( name = `BATCH` ) ) ).
+                         t_field   = temp474 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=4711;BATCH=LOT42;`
                                         act = to_text( lt_value ) ).
@@ -7238,17 +10372,30 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD separator_errors.
 
-    DATA(lt_field) = VALUE zabaputil_cl_util_util_context=>ty_t_barcode_field(
-                         ( name = `MATERIAL` len = 6 )
-                         ( name = `BATCH` ) ).
+    DATA temp476 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp477 LIKE LINE OF temp476.
+    DATA lt_field LIKE temp476.
     DATA lt_bad TYPE string_table.
+    DATA temp478 TYPE string_table.
+    DATA lv_bad LIKE LINE OF lt_bad.
+    CLEAR temp476.
+    CLEAR temp477.
+    temp477-name = `MATERIAL`.
+    temp477-len = 6.
+    INSERT temp477 INTO TABLE temp476.
+    CLEAR temp477.
+    temp477-name = `BATCH`.
+    INSERT temp477 INTO TABLE temp476.
+    lt_field = temp476.
 
-    lt_bad = VALUE #( ( `4711|LOT42|12` )                   " more parts than fields
-                      ( `4711` )                            " batch is missing
-                      ( `4711|` )                           " batch is empty
-                      ( `1234567|LOT42` ) ).                " material longer than 6
+    CLEAR temp478.
+    INSERT `4711|LOT42|12` INTO TABLE temp478.
+    INSERT `4711` INTO TABLE temp478.
+    INSERT `4711|` INTO TABLE temp478.
+    INSERT `1234567|LOT42` INTO TABLE temp478.
+    lt_bad = temp478.                " material longer than 6
 
-    LOOP AT lt_bad INTO DATA(lv_bad).
+    LOOP AT lt_bad INTO lv_bad.
       TRY.
           zabaputil_cl_util_util_context=>barcode_split_separator( val       = lv_bad
                                                               separator = `|`
@@ -7270,11 +10417,25 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD position_fields.
 
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_position(
+    DATA temp480 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp481 LIKE LINE OF temp480.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp480.
+    temp481-name = `MATERIAL`.
+    temp481-pos = 1.
+    temp481-len = 7.
+    INSERT temp481 INTO TABLE temp480.
+    temp481-name = `BATCH`.
+    temp481-pos = 8.
+    temp481-len = 6.
+    INSERT temp481 INTO TABLE temp480.
+    temp481-name = `QUANTITY`.
+    temp481-pos = 14.
+    temp481-len = 3.
+    INSERT temp481 INTO TABLE temp480.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_position(
                          val     = `0004711LOT42A012`
-                         t_field = VALUE #( ( name = `MATERIAL` pos = 1  len = 7 )
-                                            ( name = `BATCH`    pos = 8  len = 6 )
-                                            ( name = `QUANTITY` pos = 14 len = 3 ) ) ).
+                         t_field = temp480 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=0004711;BATCH=LOT42A;QUANTITY=012;`
                                         act = to_text( lt_value ) ).
@@ -7284,11 +10445,27 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
   METHOD position_to_the_end.
 
     " len 0 takes the rest, and a field may end before its len does
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_position(
+    DATA temp482 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp483 LIKE LINE OF temp482.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp482.
+    CLEAR temp483.
+    temp483-name = `TYPE`.
+    temp483-pos = 1.
+    temp483-len = 2.
+    INSERT temp483 INTO TABLE temp482.
+    CLEAR temp483.
+    temp483-name = `NUMBER`.
+    temp483-pos = 3.
+    INSERT temp483 INTO TABLE temp482.
+    CLEAR temp483.
+    temp483-name = `TAIL`.
+    temp483-pos = 6.
+    temp483-len = 10.
+    INSERT temp483 INTO TABLE temp482.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_position(
                          val     = `AB12345`
-                         t_field = VALUE #( ( name = `TYPE`   pos = 1 len = 2 )
-                                            ( name = `NUMBER` pos = 3 )
-                                            ( name = `TAIL`   pos = 6 len = 10 ) ) ).
+                         t_field = temp482 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `TYPE=AB;NUMBER=12345;TAIL=45;`
                                         act = to_text( lt_value ) ).
@@ -7297,11 +10474,29 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD position_padding.
 
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_position(
+    DATA temp484 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp485 LIKE LINE OF temp484.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp484.
+    CLEAR temp485.
+    temp485-name = `MATERIAL`.
+    temp485-pos = 1.
+    temp485-len = 10.
+    INSERT temp485 INTO TABLE temp484.
+    CLEAR temp485.
+    temp485-name = `BATCH`.
+    temp485-pos = 11.
+    temp485-len = 6.
+    INSERT temp485 INTO TABLE temp484.
+    CLEAR temp485.
+    temp485-name = `NOTE`.
+    temp485-pos = 17.
+    temp485-len = 4.
+    temp485-optional = abap_true.
+    INSERT temp485 INTO TABLE temp484.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_position(
                          val     = `4711      LOT42 `
-                         t_field = VALUE #( ( name = `MATERIAL` pos = 1  len = 10 )
-                                            ( name = `BATCH`    pos = 11 len = 6 )
-                                            ( name = `NOTE`     pos = 17 len = 4 optional = abap_true ) ) ).
+                         t_field = temp484 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=4711;BATCH=LOT42;`
                                         act = to_text( lt_value ) ).
@@ -7311,11 +10506,23 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
   METHOD position_errors.
 
     DATA lt_field TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+        DATA temp486 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+        DATA temp487 LIKE LINE OF temp486.
+        DATA temp488 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+        DATA temp489 LIKE LINE OF temp488.
 
     " a field beyond the end of the barcode
     TRY.
-        lt_field = VALUE #( ( name = `MATERIAL` pos = 1 len = 4 )
-                            ( name = `BATCH`    pos = 5 len = 4 ) ).
+        CLEAR temp486.
+        temp487-name = `MATERIAL`.
+        temp487-pos = 1.
+        temp487-len = 4.
+        INSERT temp487 INTO TABLE temp486.
+        temp487-name = `BATCH`.
+        temp487-pos = 5.
+        temp487-len = 4.
+        INSERT temp487 INTO TABLE temp486.
+        lt_field = temp486.
         zabaputil_cl_util_util_context=>barcode_split_position( val     = `4711`
                                                            t_field = lt_field ).
         cl_abap_unit_assert=>fail( `no exception for a field beyond the end` ).
@@ -7332,7 +10539,11 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
     " a field without a position
     TRY.
-        lt_field = VALUE #( ( name = `MATERIAL` len = 4 ) ).
+        CLEAR temp488.
+        temp489-name = `MATERIAL`.
+        temp489-len = 4.
+        INSERT temp489 INTO TABLE temp488.
+        lt_field = temp488.
         zabaputil_cl_util_util_context=>barcode_split_position( val     = `4711`
                                                            t_field = lt_field ).
         cl_abap_unit_assert=>fail( `no exception for a field without pos` ).
@@ -7344,9 +10555,19 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
   METHOD prefix_single_field.
 
     " one scan, one field - the prefix says which one
-    DATA(lt_field) = VALUE zabaputil_cl_util_util_context=>ty_t_barcode_field(
-                         ( name = `MATERIAL` prefix = `P` optional = abap_true )
-                         ( name = `QUANTITY` prefix = `Q` optional = abap_true ) ).
+    DATA temp490 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp491 LIKE LINE OF temp490.
+    DATA lt_field LIKE temp490.
+    CLEAR temp490.
+    temp491-name = `MATERIAL`.
+    temp491-prefix = `P`.
+    temp491-optional = abap_true.
+    INSERT temp491 INTO TABLE temp490.
+    temp491-name = `QUANTITY`.
+    temp491-prefix = `Q`.
+    temp491-optional = abap_true.
+    INSERT temp491 INTO TABLE temp490.
+    lt_field = temp490.
 
     cl_abap_unit_assert=>assert_equals(
         exp = `QUANTITY=12;`
@@ -7357,11 +10578,22 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD prefix_several_with_gs.
 
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_prefix(
+    DATA temp492 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp493 LIKE LINE OF temp492.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp492.
+    temp493-name = `MATERIAL`.
+    temp493-prefix = `P`.
+    INSERT temp493 INTO TABLE temp492.
+    temp493-name = `QUANTITY`.
+    temp493-prefix = `Q`.
+    INSERT temp493 INTO TABLE temp492.
+    temp493-name = `BATCH`.
+    temp493-prefix = `1T`.
+    INSERT temp493 INTO TABLE temp492.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_prefix(
                          val     = |P4711{ gs( ) }Q12{ gs( ) }1TLOT42|
-                         t_field = VALUE #( ( name = `MATERIAL` prefix = `P` )
-                                            ( name = `QUANTITY` prefix = `Q` )
-                                            ( name = `BATCH`    prefix = `1T` ) ) ).
+                         t_field = temp492 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=4711;QUANTITY=12;BATCH=LOT42;`
                                         act = to_text( lt_value ) ).
@@ -7370,11 +10602,20 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD prefix_own_separator.
 
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_prefix(
+    DATA temp494 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp495 LIKE LINE OF temp494.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp494.
+    temp495-name = `MATERIAL`.
+    temp495-prefix = `P`.
+    INSERT temp495 INTO TABLE temp494.
+    temp495-name = `QUANTITY`.
+    temp495-prefix = `Q`.
+    INSERT temp495 INTO TABLE temp494.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_prefix(
                          val       = `P4711~Q12`
                          separator = `~`
-                         t_field   = VALUE #( ( name = `MATERIAL` prefix = `P` )
-                                              ( name = `QUANTITY` prefix = `Q` ) ) ).
+                         t_field   = temp494 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=4711;QUANTITY=12;`
                                         act = to_text( lt_value ) ).
@@ -7384,10 +10625,21 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
   METHOD prefix_longest_wins.
 
     " `1T` and `1` both fit `1TLOT42` - the longer prefix is the field
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_prefix(
+    DATA temp496 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp497 LIKE LINE OF temp496.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp496.
+    temp497-name = `SUPPLIER`.
+    temp497-prefix = `1`.
+    temp497-optional = abap_true.
+    INSERT temp497 INTO TABLE temp496.
+    temp497-name = `BATCH`.
+    temp497-prefix = `1T`.
+    temp497-optional = abap_true.
+    INSERT temp497 INTO TABLE temp496.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_prefix(
                          val     = `1TLOT42`
-                         t_field = VALUE #( ( name = `SUPPLIER` prefix = `1`  optional = abap_true )
-                                            ( name = `BATCH`    prefix = `1T` optional = abap_true ) ) ).
+                         t_field = temp496 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `BATCH=LOT42;`
                                         act = to_text( lt_value ) ).
@@ -7397,11 +10649,20 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
   METHOD prefix_result_order.
 
     " the result follows t_field, whatever order the label has
-    DATA(lt_value) = zabaputil_cl_util_util_context=>barcode_split_prefix(
+    DATA temp498 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp499 LIKE LINE OF temp498.
+    DATA lt_value TYPE zabaputil_cl_util_util_context=>ty_t_barcode_value.
+    CLEAR temp498.
+    temp499-name = `MATERIAL`.
+    temp499-prefix = `P`.
+    INSERT temp499 INTO TABLE temp498.
+    temp499-name = `QUANTITY`.
+    temp499-prefix = `Q`.
+    INSERT temp499 INTO TABLE temp498.
+    lt_value = zabaputil_cl_util_util_context=>barcode_split_prefix(
                          val       = `Q12|P4711`
                          separator = `|`
-                         t_field   = VALUE #( ( name = `MATERIAL` prefix = `P` )
-                                              ( name = `QUANTITY` prefix = `Q` ) ) ).
+                         t_field   = temp498 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `MATERIAL=4711;QUANTITY=12;`
                                         act = to_text( lt_value ) ).
@@ -7410,18 +10671,34 @@ CLASS ltcl_barcode_split IMPLEMENTATION.
 
   METHOD prefix_errors.
 
-    DATA(lt_field) = VALUE zabaputil_cl_util_util_context=>ty_t_barcode_field(
-                         ( name = `MATERIAL` prefix = `P` len = 6 )
-                         ( name = `QUANTITY` prefix = `Q` optional = abap_true ) ).
+    DATA temp500 TYPE zabaputil_cl_util_util_context=>ty_t_barcode_field.
+    DATA temp501 LIKE LINE OF temp500.
+    DATA lt_field LIKE temp500.
     DATA lt_bad TYPE string_table.
+    DATA temp502 TYPE string_table.
+    DATA lv_bad LIKE LINE OF lt_bad.
+    CLEAR temp500.
+    CLEAR temp501.
+    temp501-name = `MATERIAL`.
+    temp501-prefix = `P`.
+    temp501-len = 6.
+    INSERT temp501 INTO TABLE temp500.
+    CLEAR temp501.
+    temp501-name = `QUANTITY`.
+    temp501-prefix = `Q`.
+    temp501-optional = abap_true.
+    INSERT temp501 INTO TABLE temp500.
+    lt_field = temp500.
 
-    lt_bad = VALUE #( ( `X4711` )                           " no field starts like this
-                      ( `Q12` )                             " material is missing
-                      ( `P` )                               " material is empty
-                      ( `P4711|P4712` )                     " material comes twice
-                      ( `P1234567` ) ).                     " material longer than 6
+    CLEAR temp502.
+    INSERT `X4711` INTO TABLE temp502.
+    INSERT `Q12` INTO TABLE temp502.
+    INSERT `P` INTO TABLE temp502.
+    INSERT `P4711|P4712` INTO TABLE temp502.
+    INSERT `P1234567` INTO TABLE temp502.
+    lt_bad = temp502.                     " material longer than 6
 
-    LOOP AT lt_bad INTO DATA(lv_bad).
+    LOOP AT lt_bad INTO lv_bad.
       TRY.
           zabaputil_cl_util_util_context=>barcode_split_prefix( val       = lv_bad
                                                            separator = `|`
@@ -7481,9 +10758,14 @@ CLASS ltcl_system_api IMPLEMENTATION.
   METHOD bintab_roundtrip.
 
     TYPES ty_x4 TYPE x LENGTH 4.
-    DATA lt_bin TYPE STANDARD TABLE OF ty_x4 WITH EMPTY KEY.
+    TYPES temp35 TYPE STANDARD TABLE OF ty_x4 WITH DEFAULT KEY.
+DATA lt_bin TYPE temp35.
 
-    DATA(lv_x) = CONV xstring( `00112233445566778899` ).
+    DATA temp504 TYPE xstring.
+    DATA lv_x LIKE temp504.
+    DATA temp505 TYPE xstring.
+    temp504 = `00112233445566778899`.
+    lv_x = temp504.
     zabaputil_cl_util_util_context=>conv_get_bintab_by_xstring( EXPORTING val    = lv_x
                                                            IMPORTING result = lt_bin ).
     cl_abap_unit_assert=>assert_equals( exp = 3
@@ -7493,49 +10775,137 @@ CLASS ltcl_system_api IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = lv_x
                                         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_bintab( val    = lt_bin
                                                                                                      length = 10 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `001122334455667788990000` )
+    temp505 = `001122334455667788990000`.
+    cl_abap_unit_assert=>assert_equals( exp = temp505
                                         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_bintab( lt_bin ) ).
 
   ENDMETHOD.
 
   METHOD longtext_lines_split.
 
-    DATA(lv_long) = repeat( val = `abcdefghij`
+    DATA lv_long TYPE string.
+    DATA lt_line TYPE zabaputil_cl_util_util_context=>ty_t_longtext_line.
+    FIELD-SYMBOLS <temp506> LIKE LINE OF lt_line.
+    DATA temp507 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp508> LIKE LINE OF lt_line.
+    DATA temp509 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp510> LIKE LINE OF lt_line.
+    DATA temp511 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp512> LIKE LINE OF lt_line.
+    DATA temp513 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp514> LIKE LINE OF lt_line.
+    DATA temp515 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp516> LIKE LINE OF lt_line.
+    DATA temp517 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp518> LIKE LINE OF lt_line.
+    DATA temp519 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp520> LIKE LINE OF lt_line.
+    DATA temp521 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp522> LIKE LINE OF lt_line.
+    DATA temp523 LIKE sy-tabix.
+    lv_long = repeat( val = `abcdefghij`
                             occ = 30 ).
 
-    DATA(lt_line) = zabaputil_cl_util_util_context=>longtext_to_lines(
+    lt_line = zabaputil_cl_util_util_context=>longtext_to_lines(
         |first{ zabaputil_cl_util_util_context=>cv_char_util_cr_lf }{ zabaputil_cl_util_util_context=>cv_char_util_newline }{ lv_long }| ).
 
     cl_abap_unit_assert=>assert_equals( exp = 5
                                         act = lines( lt_line ) ).
+    temp507 = sy-tabix.
+    READ TABLE lt_line INDEX 1 ASSIGNING <temp506>.
+    sy-tabix = temp507.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `*`
-                                        act = lt_line[ 1 ]-format ).
+                                        act = <temp506>-format ).
+    temp509 = sy-tabix.
+    READ TABLE lt_line INDEX 1 ASSIGNING <temp508>.
+    sy-tabix = temp509.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `first`
-                                        act = lt_line[ 1 ]-line ).
+                                        act = <temp508>-line ).
     " the empty line stays an empty paragraph
+    temp511 = sy-tabix.
+    READ TABLE lt_line INDEX 2 ASSIGNING <temp510>.
+    sy-tabix = temp511.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `*`
-                                        act = lt_line[ 2 ]-format ).
-    cl_abap_unit_assert=>assert_initial( lt_line[ 2 ]-line ).
+                                        act = <temp510>-format ).
+    temp513 = sy-tabix.
+    READ TABLE lt_line INDEX 2 ASSIGNING <temp512>.
+    sy-tabix = temp513.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial( <temp512>-line ).
     " 300 characters: 132 + 132 + 36, the continuation lines with `=`
+    temp515 = sy-tabix.
+    READ TABLE lt_line INDEX 3 ASSIGNING <temp514>.
+    sy-tabix = temp515.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `*`
-                                        act = lt_line[ 3 ]-format ).
+                                        act = <temp514>-format ).
+    temp517 = sy-tabix.
+    READ TABLE lt_line INDEX 3 ASSIGNING <temp516>.
+    sy-tabix = temp517.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 132
-                                        act = strlen( lt_line[ 3 ]-line ) ).
+                                        act = strlen( <temp516>-line ) ).
+    temp519 = sy-tabix.
+    READ TABLE lt_line INDEX 4 ASSIGNING <temp518>.
+    sy-tabix = temp519.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `=`
-                                        act = lt_line[ 4 ]-format ).
+                                        act = <temp518>-format ).
+    temp521 = sy-tabix.
+    READ TABLE lt_line INDEX 5 ASSIGNING <temp520>.
+    sy-tabix = temp521.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `=`
-                                        act = lt_line[ 5 ]-format ).
+                                        act = <temp520>-format ).
+    temp523 = sy-tabix.
+    READ TABLE lt_line INDEX 5 ASSIGNING <temp522>.
+    sy-tabix = temp523.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 36
-                                        act = strlen( lt_line[ 5 ]-line ) ).
+                                        act = strlen( <temp522>-line ) ).
 
   ENDMETHOD.
 
   METHOD longtext_lines_join.
 
-    DATA(lt_line) = VALUE zabaputil_cl_util_util_context=>ty_t_longtext_line( ( format = `*` line = `Dear` )
-                                                                         ( format = ``  line = `customer,` )
-                                                                         ( format = `/`  line = `thank` )
-                                                                         ( format = `=`  line = `s.` ) ).
+    DATA temp524 TYPE zabaputil_cl_util_util_context=>ty_t_longtext_line.
+    DATA temp525 LIKE LINE OF temp524.
+    DATA lt_line LIKE temp524.
+    CLEAR temp524.
+    temp525-format = `*`.
+    temp525-line = `Dear`.
+    INSERT temp525 INTO TABLE temp524.
+    temp525-format = ``.
+    temp525-line = `customer,`.
+    INSERT temp525 INTO TABLE temp524.
+    temp525-format = `/`.
+    temp525-line = `thank`.
+    INSERT temp525 INTO TABLE temp524.
+    temp525-format = `=`.
+    temp525-line = `s.`.
+    INSERT temp525 INTO TABLE temp524.
+    lt_line = temp524.
 
     cl_abap_unit_assert=>assert_equals(
         exp = |Dear customer,{ zabaputil_cl_util_util_context=>cv_char_util_newline }thanks.|
@@ -7546,21 +10916,41 @@ CLASS ltcl_system_api IMPLEMENTATION.
   METHOD longtext_lines_blank_cut.
 
     " a blank exactly at the 132-character boundary
-    DATA(lv_text) = repeat( val = `a`
+    DATA lv_text TYPE string.
+    DATA lt_line TYPE zabaputil_cl_util_util_context=>ty_t_longtext_line.
+    FIELD-SYMBOLS <temp526> LIKE LINE OF lt_line.
+    DATA temp527 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp528> LIKE LINE OF lt_line.
+    DATA temp529 LIKE sy-tabix.
+    DATA lv_tdline TYPE c LENGTH 132.
+    DATA temp530 LIKE LINE OF lt_line.
+    DATA lr_line LIKE REF TO temp530.
+    lv_text = repeat( val = `a`
                             occ = 131 ) && ` next word`.
-    DATA(lt_line) = zabaputil_cl_util_util_context=>longtext_to_lines( lv_text ).
+    lt_line = zabaputil_cl_util_util_context=>longtext_to_lines( lv_text ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_line ) ).
     " no chunk ends in a blank - TDLINE (CHAR132) would drop it
+    temp527 = sy-tabix.
+    READ TABLE lt_line INDEX 1 ASSIGNING <temp526>.
+    sy-tabix = temp527.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 131
-                                        act = strlen( lt_line[ 1 ]-line ) ).
+                                        act = strlen( <temp526>-line ) ).
+    temp529 = sy-tabix.
+    READ TABLE lt_line INDEX 2 ASSIGNING <temp528>.
+    sy-tabix = temp529.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = ` next word`
-                                        act = lt_line[ 2 ]-line ).
+                                        act = <temp528>-line ).
 
     " as stored: every line through CHAR132 and back
-    DATA lv_tdline TYPE c LENGTH 132.
-    LOOP AT lt_line REFERENCE INTO DATA(lr_line).
+    LOOP AT lt_line REFERENCE INTO lr_line.
       lv_tdline = lr_line->line.
       lr_line->line = lv_tdline.
     ENDLOOP.
@@ -7571,7 +10961,8 @@ CLASS ltcl_system_api IMPLEMENTATION.
 
   METHOD longtext_lines_roundtrip.
 
-    DATA(lv_text) = |line one{ zabaputil_cl_util_util_context=>cv_char_util_newline }{ zabaputil_cl_util_util_context=>cv_char_util_newline }|
+    DATA lv_text TYPE string.
+    lv_text = |line one{ zabaputil_cl_util_util_context=>cv_char_util_newline }{ zabaputil_cl_util_util_context=>cv_char_util_newline }|
                  && repeat( val = `0123456789`
                             occ = 20 ).
 
@@ -7583,12 +10974,25 @@ CLASS ltcl_system_api IMPLEMENTATION.
 
   METHOD parallel_sequential.
 
-    DATA(lo_ok) = NEW ltcl_system_task( ).
+    DATA lo_ok TYPE REF TO ltcl_system_task.
+    DATA lo_fail TYPE REF TO ltcl_system_task.
+    DATA temp531 TYPE zabaputil_cl_util_util_context=>ty_t_object.
+    DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_parallel.
+    FIELD-SYMBOLS <temp533> LIKE LINE OF lt_result.
+    DATA temp534 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp535> LIKE LINE OF lt_result.
+    DATA temp536 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp537> LIKE LINE OF lt_result.
+    DATA temp538 LIKE sy-tabix.
+    CREATE OBJECT lo_ok TYPE ltcl_system_task.
     lo_ok->input = 21.
-    DATA(lo_fail) = NEW ltcl_system_task( ).
+    CREATE OBJECT lo_fail TYPE ltcl_system_task.
     lo_fail->input = -1.
 
-    DATA(lt_result) = zabaputil_cl_util_util_context=>parallel_run( t_task     = VALUE #( ( lo_ok ) ( lo_fail ) )
+    CLEAR temp531.
+    INSERT lo_ok INTO TABLE temp531.
+    INSERT lo_fail INTO TABLE temp531.
+    lt_result = zabaputil_cl_util_util_context=>parallel_run( t_task     = temp531
                                                                sequential = abap_true
                                                                method     = `RUN` ).
 
@@ -7596,11 +11000,29 @@ CLASS ltcl_system_api IMPLEMENTATION.
                                         act = lines( lt_result ) ).
     cl_abap_unit_assert=>assert_equals( exp = 42
                                         act = lo_ok->output ).
-    cl_abap_unit_assert=>assert_initial( lt_result[ 1 ]-message ).
+    temp534 = sy-tabix.
+    READ TABLE lt_result INDEX 1 ASSIGNING <temp533>.
+    sy-tabix = temp534.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial( <temp533>-message ).
+    temp536 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp535>.
+    sy-tabix = temp536.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = 2
-                                        act = lt_result[ 2 ]-index ).
+                                        act = <temp535>-index ).
+    temp538 = sy-tabix.
+    READ TABLE lt_result INDEX 2 ASSIGNING <temp537>.
+    sy-tabix = temp538.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_char_cp( exp = `*negative input*`
-                                         act = lt_result[ 2 ]-message ).
+                                         act = <temp537>-message ).
 
   ENDMETHOD.
 
@@ -7623,7 +11045,7 @@ CLASS ltcl_bapi_ops DEFINITION FINAL
         message_v3 TYPE c LENGTH 50,
         message_v4 TYPE c LENGTH 50,
       END OF ty_s_ret,
-      ty_t_ret TYPE STANDARD TABLE OF ty_s_ret WITH EMPTY KEY.
+      ty_t_ret TYPE STANDARD TABLE OF ty_s_ret WITH DEFAULT KEY.
 
     METHODS check_is_error          FOR TESTING.
     METHODS check_is_error_msgty    FOR TESTING.
@@ -7651,16 +11073,40 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
 
     DATA lt_ret TYPE ty_t_ret.
 
-    lt_ret = VALUE #( ( type = `S` ) ( type = `W` ) ).
+    DATA temp539 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp540 LIKE LINE OF temp539.
+    DATA temp541 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp542 LIKE LINE OF temp541.
+    DATA temp543 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp544 LIKE LINE OF temp543.
+    DATA temp545 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp546 LIKE LINE OF temp545.
+    CLEAR temp539.
+    temp540-type = `S`.
+    INSERT temp540 INTO TABLE temp539.
+    temp540-type = `W`.
+    INSERT temp540 INTO TABLE temp539.
+    lt_ret = temp539.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_ret ) ).
 
-    lt_ret = VALUE #( ( type = `S` ) ( type = `E` ) ).
+    CLEAR temp541.
+    temp542-type = `S`.
+    INSERT temp542 INTO TABLE temp541.
+    temp542-type = `E`.
+    INSERT temp542 INTO TABLE temp541.
+    lt_ret = temp541.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_ret ) ).
 
-    lt_ret = VALUE #( ( type = `A` ) ).
+    CLEAR temp543.
+    temp544-type = `A`.
+    INSERT temp544 INTO TABLE temp543.
+    lt_ret = temp543.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_ret ) ).
 
-    lt_ret = VALUE #( ( type = `X` ) ).
+    CLEAR temp545.
+    temp546-type = `X`.
+    INSERT temp546 INTO TABLE temp545.
+    lt_ret = temp545.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_ret ) ).
 
     CLEAR lt_ret.
@@ -7674,9 +11120,17 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
       BEGIN OF ty_s_prot,
         msgty TYPE c LENGTH 1,
       END OF ty_s_prot.
-    DATA lt_prot TYPE STANDARD TABLE OF ty_s_prot WITH EMPTY KEY.
+    TYPES temp36 TYPE STANDARD TABLE OF ty_s_prot WITH DEFAULT KEY.
+DATA lt_prot TYPE temp36.
 
-    lt_prot = VALUE #( ( msgty = `I` ) ( msgty = `E` ) ).
+    DATA temp547 LIKE lt_prot.
+    DATA temp548 LIKE LINE OF temp547.
+    CLEAR temp547.
+    temp548-msgty = `I`.
+    INSERT temp548 INTO TABLE temp547.
+    temp548-msgty = `E`.
+    INSERT temp548 INTO TABLE temp547.
+    lt_prot = temp547.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_prot ) ).
 
   ENDMETHOD.
@@ -7686,14 +11140,26 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
     DATA lt_ret      TYPE ty_t_ret.
     DATA lv_is_error TYPE abap_bool.
 
-    lt_ret = VALUE #( ( type = `S` message = `ok` ) ).
+    DATA temp549 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp550 LIKE LINE OF temp549.
+    DATA temp551 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp552 LIKE LINE OF temp551.
+    CLEAR temp549.
+    temp550-type = `S`.
+    temp550-message = `ok`.
+    INSERT temp550 INTO TABLE temp549.
+    lt_ret = temp549.
     zabaputil_cl_util_util_context=>bapi_finish( CHANGING ct_bapiret  = lt_ret
                                                      cv_is_error = lv_is_error ).
     cl_abap_unit_assert=>assert_false( lv_is_error ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_ret ) ).
 
-    lt_ret = VALUE #( ( type = `E` message = `failed` ) ).
+    CLEAR temp551.
+    temp552-type = `E`.
+    temp552-message = `failed`.
+    INSERT temp552 INTO TABLE temp551.
+    lt_ret = temp551.
     zabaputil_cl_util_util_context=>bapi_finish( CHANGING ct_bapiret  = lt_ret
                                                      cv_is_error = lv_is_error ).
     cl_abap_unit_assert=>assert_true( lv_is_error ).
@@ -7704,10 +11170,15 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
 
     DATA lt_ret      TYPE ty_t_ret.
     DATA lv_is_error TYPE abap_bool.
+    DATA temp553 TYPE ltcl_bapi_ops=>ty_t_ret.
+    DATA temp554 LIKE LINE OF temp553.
 
     " an error flagged by the caller itself survives success messages
     lv_is_error = abap_true.
-    lt_ret = VALUE #( ( type = `S` ) ).
+    CLEAR temp553.
+    temp554-type = `S`.
+    INSERT temp554 INTO TABLE temp553.
+    lt_ret = temp553.
     zabaputil_cl_util_util_context=>bapi_finish( CHANGING ct_bapiret  = lt_ret
                                                      cv_is_error = lv_is_error ).
     cl_abap_unit_assert=>assert_true( lv_is_error ).
@@ -7717,6 +11188,12 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
   METHOD msg_add_text.
 
     DATA lt_ret TYPE ty_t_ret.
+    FIELD-SYMBOLS <temp555> LIKE LINE OF lt_ret.
+    DATA temp556 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp557> LIKE LINE OF lt_ret.
+    DATA temp558 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp559> LIKE LINE OF lt_ret.
+    DATA temp560 LIKE sy-tabix.
 
     zabaputil_cl_util_util_context=>bapi_msg_add_text( EXPORTING iv_text    = `not found`
                                                   CHANGING  ct_bapiret = lt_ret ).
@@ -7726,34 +11203,69 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_ret ) ).
+    temp556 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp555>.
+    sy-tabix = temp556.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `E`
-                                        act = lt_ret[ 1 ]-type ).
+                                        act = <temp555>-type ).
+    temp558 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp557>.
+    sy-tabix = temp558.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `not found`
-                                        act = lt_ret[ 1 ]-message ).
+                                        act = <temp557>-message ).
+    temp560 = sy-tabix.
+    READ TABLE lt_ret INDEX 2 ASSIGNING <temp559>.
+    sy-tabix = temp560.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `I`
-                                        act = lt_ret[ 2 ]-type ).
+                                        act = <temp559>-type ).
 
   ENDMETHOD.
 
   METHOD msg_add_exception.
 
     DATA lt_ret TYPE ty_t_ret.
+        DATA lx_error TYPE REF TO cx_root.
+    FIELD-SYMBOLS <temp561> LIKE LINE OF lt_ret.
+    DATA temp562 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp563> LIKE LINE OF lt_ret.
+    DATA temp564 LIKE sy-tabix.
 
     TRY.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
             val = `the error text`.
-      CATCH cx_root INTO DATA(lx_error).
+      CATCH cx_root INTO lx_error.
         zabaputil_cl_util_util_context=>bapi_msg_add_exception( EXPORTING ix_error   = lx_error
                                                            CHANGING  ct_bapiret = lt_ret ).
     ENDTRY.
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_ret ) ).
+    temp562 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp561>.
+    sy-tabix = temp562.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `E`
-                                        act = lt_ret[ 1 ]-type ).
+                                        act = <temp561>-type ).
+    temp564 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp563>.
+    sy-tabix = temp564.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `the error text`
-                                        act = lt_ret[ 1 ]-message ).
+                                        act = <temp563>-message ).
 
   ENDMETHOD.
 
@@ -7761,16 +11273,38 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
 
     DATA lt_ret TYPE ty_t_ret.
 
+    DATA temp565 TYPE ty_s_ret.
+    FIELD-SYMBOLS <temp566> LIKE LINE OF lt_ret.
+    DATA temp567 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp568> LIKE LINE OF lt_ret.
+    DATA temp569 LIKE sy-tabix.
+    CLEAR temp565.
+    temp565-type = `W`.
+    temp565-id = `V1`.
+    temp565-number = `123`.
+    temp565-message = `careful`.
     zabaputil_cl_util_util_context=>bapi_msg_add_bapiret2(
-      EXPORTING is_return  = VALUE ty_s_ret( type = `W` id = `V1` number = `123` message = `careful` )
+      EXPORTING is_return  = temp565
       CHANGING  ct_bapiret = lt_ret ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_ret ) ).
+    temp567 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp566>.
+    sy-tabix = temp567.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `V1`
-                                        act = lt_ret[ 1 ]-id ).
+                                        act = <temp566>-id ).
+    temp569 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp568>.
+    sy-tabix = temp569.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `123`
-                                        act = lt_ret[ 1 ]-number ).
+                                        act = <temp568>-number ).
 
   ENDMETHOD.
 
@@ -7779,20 +11313,39 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
     " the public message table takes a message and reports the error
     DATA lt_ret TYPE zabaputil_cl_util_util_context=>ty_t_bapiret.
 
+    DATA temp570 TYPE zabaputil_cl_util_util_context=>ty_s_bapiret.
+    FIELD-SYMBOLS <temp571> LIKE LINE OF lt_ret.
+    DATA temp572 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp573> LIKE LINE OF lt_ret.
+    DATA temp574 LIKE sy-tabix.
+    CLEAR temp570.
+    temp570-type = `E`.
+    temp570-id = `V1`.
+    temp570-number = `123`.
+    temp570-message = `stop`.
+    temp570-message_v1 = `A`.
     zabaputil_cl_util_util_context=>bapi_msg_add_bapiret2(
-      EXPORTING is_return  = VALUE zabaputil_cl_util_util_context=>ty_s_bapiret( type       = `E`
-                                                                                 id         = `V1`
-                                                                                 number     = `123`
-                                                                                 message    = `stop`
-                                                                                 message_v1 = `A` )
+      EXPORTING is_return  = temp570
       CHANGING  ct_bapiret = lt_ret ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_ret ) ).
+    temp572 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp571>.
+    sy-tabix = temp572.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `123`
-                                        act = lt_ret[ 1 ]-number ).
+                                        act = <temp571>-number ).
+    temp574 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp573>.
+    sy-tabix = temp574.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `A`
-                                        act = lt_ret[ 1 ]-message_v1 ).
+                                        act = <temp573>-message_v1 ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_ret ) ).
 
   ENDMETHOD.
@@ -7801,7 +11354,9 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
 
     DATA lt_ret TYPE ty_t_ret.
 
-    zabaputil_cl_util_util_context=>bapi_msg_add_bapiret2( EXPORTING is_return  = VALUE ty_s_ret( )
+    DATA temp575 TYPE ty_s_ret.
+    CLEAR temp575.
+    zabaputil_cl_util_util_context=>bapi_msg_add_bapiret2( EXPORTING is_return  = temp575
                                                       CHANGING  ct_bapiret = lt_ret ).
     cl_abap_unit_assert=>assert_initial( lt_ret ).
 
@@ -7816,23 +11371,64 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
         msgno TYPE n LENGTH 3,
         msgv1 TYPE c LENGTH 50,
       END OF ty_s_prot.
-    DATA lt_prot TYPE STANDARD TABLE OF ty_s_prot WITH EMPTY KEY.
+    TYPES temp37 TYPE STANDARD TABLE OF ty_s_prot WITH DEFAULT KEY.
+DATA lt_prot TYPE temp37.
     DATA lt_ret  TYPE ty_t_ret.
 
-    lt_prot = VALUE #( ( msgty = `E` msgid = `00` msgno = `001` msgv1 = `value` ) ).
+    DATA temp576 LIKE lt_prot.
+    DATA temp577 LIKE LINE OF temp576.
+    FIELD-SYMBOLS <temp578> LIKE LINE OF lt_ret.
+    DATA temp579 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp580> LIKE LINE OF lt_ret.
+    DATA temp581 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp582> LIKE LINE OF lt_ret.
+    DATA temp583 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp584> LIKE LINE OF lt_ret.
+    DATA temp585 LIKE sy-tabix.
+    CLEAR temp576.
+    temp577-msgty = `E`.
+    temp577-msgid = `00`.
+    temp577-msgno = `001`.
+    temp577-msgv1 = `value`.
+    INSERT temp577 INTO TABLE temp576.
+    lt_prot = temp576.
     zabaputil_cl_util_util_context=>bapi_msg_add_table( EXPORTING it_table   = lt_prot
                                                    CHANGING  ct_bapiret = lt_ret ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_ret ) ).
+    temp579 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp578>.
+    sy-tabix = temp579.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `E`
-                                        act = lt_ret[ 1 ]-type ).
+                                        act = <temp578>-type ).
+    temp581 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp580>.
+    sy-tabix = temp581.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `00`
-                                        act = lt_ret[ 1 ]-id ).
+                                        act = <temp580>-id ).
+    temp583 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp582>.
+    sy-tabix = temp583.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `001`
-                                        act = lt_ret[ 1 ]-number ).
+                                        act = <temp582>-number ).
+    temp585 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp584>.
+    sy-tabix = temp585.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `value`
-                                        act = lt_ret[ 1 ]-message_v1 ).
+                                        act = <temp584>-message_v1 ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>bapi_check_is_error( lt_ret ) ).
 
   ENDMETHOD.
@@ -7847,23 +11443,64 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
         txtnr TYPE c LENGTH 3,
         text  TYPE c LENGTH 73,
       END OF ty_s_mesg.
-    DATA lt_mesg TYPE STANDARD TABLE OF ty_s_mesg WITH EMPTY KEY.
+    TYPES temp38 TYPE STANDARD TABLE OF ty_s_mesg WITH DEFAULT KEY.
+DATA lt_mesg TYPE temp38.
     DATA lt_ret  TYPE ty_t_ret.
 
-    lt_mesg = VALUE #( ( msgty = `W` arbgb = `VL` txtnr = `042` text = `a warning` ) ).
+    DATA temp586 LIKE lt_mesg.
+    DATA temp587 LIKE LINE OF temp586.
+    FIELD-SYMBOLS <temp588> LIKE LINE OF lt_ret.
+    DATA temp589 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp590> LIKE LINE OF lt_ret.
+    DATA temp591 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp592> LIKE LINE OF lt_ret.
+    DATA temp593 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp594> LIKE LINE OF lt_ret.
+    DATA temp595 LIKE sy-tabix.
+    CLEAR temp586.
+    temp587-msgty = `W`.
+    temp587-arbgb = `VL`.
+    temp587-txtnr = `042`.
+    temp587-text = `a warning`.
+    INSERT temp587 INTO TABLE temp586.
+    lt_mesg = temp586.
     zabaputil_cl_util_util_context=>bapi_msg_add_table( EXPORTING it_table   = lt_mesg
                                                    CHANGING  ct_bapiret = lt_ret ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_ret ) ).
+    temp589 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp588>.
+    sy-tabix = temp589.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `W`
-                                        act = lt_ret[ 1 ]-type ).
+                                        act = <temp588>-type ).
+    temp591 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp590>.
+    sy-tabix = temp591.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `VL`
-                                        act = lt_ret[ 1 ]-id ).
+                                        act = <temp590>-id ).
+    temp593 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp592>.
+    sy-tabix = temp593.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `042`
-                                        act = lt_ret[ 1 ]-number ).
+                                        act = <temp592>-number ).
+    temp595 = sy-tabix.
+    READ TABLE lt_ret INDEX 1 ASSIGNING <temp594>.
+    sy-tabix = temp595.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `a warning`
-                                        act = lt_ret[ 1 ]-message ).
+                                        act = <temp594>-message ).
 
   ENDMETHOD.
 
@@ -7920,8 +11557,19 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
 
   METHOD msg_texts_and_ui5.
 
-    DATA lt_bapiret TYPE STANDARD TABLE OF bapiret2 WITH DEFAULT KEY.
+    TYPES temp39 TYPE STANDARD TABLE OF bapiret2 WITH DEFAULT KEY.
+DATA lt_bapiret TYPE temp39.
     DATA ls_bapiret TYPE bapiret2.
+    DATA lt_text TYPE string_table.
+    FIELD-SYMBOLS <temp596> LIKE LINE OF lt_text.
+    DATA temp597 LIKE sy-tabix.
+    DATA lt_ui5 TYPE zabaputil_cl_util_util_context=>ty_t_ui5_msg.
+    FIELD-SYMBOLS <temp598> LIKE LINE OF lt_ui5.
+    DATA temp599 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp600> LIKE LINE OF lt_ui5.
+    DATA temp601 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp602> LIKE LINE OF lt_ui5.
+    DATA temp603 LIKE sy-tabix.
 
     ls_bapiret-type    = `E`.
     ls_bapiret-message = `first`.
@@ -7930,19 +11578,43 @@ CLASS ltcl_bapi_ops IMPLEMENTATION.
     ls_bapiret-message = `second`.
     INSERT ls_bapiret INTO TABLE lt_bapiret.
 
-    DATA(lt_text) = zabaputil_cl_util_util_context=>msg_get_texts( lt_bapiret ).
+    lt_text = zabaputil_cl_util_util_context=>msg_get_texts( lt_bapiret ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_text ) ).
+    temp597 = sy-tabix.
+    READ TABLE lt_text INDEX 2 ASSIGNING <temp596>.
+    sy-tabix = temp597.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `second`
-                                        act = lt_text[ 2 ] ).
+                                        act = <temp596> ).
 
-    DATA(lt_ui5) = zabaputil_cl_util_util_context=>ui5_get_msg_t( lt_bapiret ).
+    lt_ui5 = zabaputil_cl_util_util_context=>ui5_get_msg_t( lt_bapiret ).
+    temp599 = sy-tabix.
+    READ TABLE lt_ui5 INDEX 1 ASSIGNING <temp598>.
+    sy-tabix = temp599.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Error`
-                                        act = lt_ui5[ 1 ]-type ).
+                                        act = <temp598>-type ).
+    temp601 = sy-tabix.
+    READ TABLE lt_ui5 INDEX 2 ASSIGNING <temp600>.
+    sy-tabix = temp601.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Warning`
-                                        act = lt_ui5[ 2 ]-type ).
+                                        act = <temp600>-type ).
+    temp603 = sy-tabix.
+    READ TABLE lt_ui5 INDEX 1 ASSIGNING <temp602>.
+    sy-tabix = temp603.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `first`
-                                        act = lt_ui5[ 1 ]-text ).
+                                        act = <temp602>-text ).
 
   ENDMETHOD.
 
@@ -7984,7 +11656,7 @@ CLASS ltcl_fixes DEFINITION FINAL
         col1 TYPE string,
         col2 TYPE string,
       END OF ty_s_row,
-      ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+      ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
 
     METHODS date_impossible          FOR TESTING.
     METHODS date_leap_year           FOR TESTING.
@@ -8051,8 +11723,25 @@ CLASS ltcl_fixes IMPLEMENTATION.
 
   METHOD paginate_exact_pages.
     DATA lv_pages TYPE i.
-    DATA(lt_tab) = VALUE ty_t_row( ( col1 = `1` ) ( col1 = `2` ) ( col1 = `3` ) ( col1 = `4` )
-                                   ( col1 = `5` ) ( col1 = `6` ) ( col1 = `7` ) ).
+    DATA temp604 TYPE ty_t_row.
+    DATA temp605 LIKE LINE OF temp604.
+    DATA lt_tab LIKE temp604.
+    CLEAR temp604.
+    temp605-col1 = `1`.
+    INSERT temp605 INTO TABLE temp604.
+    temp605-col1 = `2`.
+    INSERT temp605 INTO TABLE temp604.
+    temp605-col1 = `3`.
+    INSERT temp605 INTO TABLE temp604.
+    temp605-col1 = `4`.
+    INSERT temp605 INTO TABLE temp604.
+    temp605-col1 = `5`.
+    INSERT temp605 INTO TABLE temp604.
+    temp605-col1 = `6`.
+    INSERT temp605 INTO TABLE temp604.
+    temp605-col1 = `7`.
+    INSERT temp605 INTO TABLE temp604.
+    lt_tab = temp604.
     zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab         = lt_tab
                                                         page_size   = 4
                                               IMPORTING total_pages = lv_pages ).
@@ -8071,7 +11760,8 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD token_operator_alone.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `<` ).
     cl_abap_unit_assert=>assert_equals( exp = `LT` act = ls_range-option ).
     cl_abap_unit_assert=>assert_initial( ls_range-low ).
     ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `>` ).
@@ -8082,7 +11772,14 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD token_patterns.
-    DATA(ls_range) = zabaputil_cl_util_util_context=>filter_get_range_by_token( `*abc` ).
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
+    TYPES temp40 TYPE RANGE OF string.
+DATA lt_range TYPE temp40.
+    DATA temp606 LIKE lt_range.
+    DATA temp607 LIKE LINE OF temp606.
+    DATA temp42 TYPE xsdboolean.
+    DATA temp43 TYPE xsdboolean.
+    ls_range = zabaputil_cl_util_util_context=>filter_get_range_by_token( `*abc` ).
     cl_abap_unit_assert=>assert_equals( exp = `I` act = ls_range-sign ).
     cl_abap_unit_assert=>assert_equals( exp = `CP` act = ls_range-option ).
     cl_abap_unit_assert=>assert_equals( exp = `*abc` act = ls_range-low ).
@@ -8092,19 +11789,53 @@ CLASS ltcl_fixes IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `abc*` act = ls_range-low ).
 
     " the pattern works as one: the range selects by it
-    DATA lt_range TYPE RANGE OF string.
-    lt_range = VALUE #( ( sign = `I` option = `CP` low = ls_range-low ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( `abcdef` IN lt_range ) ).
-    cl_abap_unit_assert=>assert_false( xsdbool( `xabc` IN lt_range ) ).
+    CLEAR temp606.
+    temp607-sign = `I`.
+    temp607-option = `CP`.
+    temp607-low = ls_range-low.
+    INSERT temp607 INTO TABLE temp606.
+    lt_range = temp606.
+    temp42 = boolc( `abcdef` IN lt_range ).
+    cl_abap_unit_assert=>assert_true( temp42 ).
+    temp43 = boolc( `xabc` IN lt_range ).
+    cl_abap_unit_assert=>assert_false( temp43 ).
   ENDMETHOD.
 
   METHOD token_pattern_roundtrip.
-    DATA(lt_range) = VALUE zabaputil_cl_util_util_context=>ty_t_range( ( sign = `I` option = `CP` low = `abc*` )
-                                                                  ( sign = `I` option = `CP` low = `xyz` ) ).
-    DATA(lt_token) = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
-    cl_abap_unit_assert=>assert_equals( exp = `abc*` act = lt_token[ 1 ]-key ).
+    DATA temp608 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp609 LIKE LINE OF temp608.
+    DATA lt_range LIKE temp608.
+    DATA lt_token TYPE zabaputil_cl_util_util_context=>ty_t_token.
+    FIELD-SYMBOLS <temp610> LIKE LINE OF lt_token.
+    DATA temp611 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp612> LIKE LINE OF lt_token.
+    DATA temp613 LIKE sy-tabix.
+    CLEAR temp608.
+    temp609-sign = `I`.
+    temp609-option = `CP`.
+    temp609-low = `abc*`.
+    INSERT temp609 INTO TABLE temp608.
+    temp609-sign = `I`.
+    temp609-option = `CP`.
+    temp609-low = `xyz`.
+    INSERT temp609 INTO TABLE temp608.
+    lt_range = temp608.
+    lt_token = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
+    temp611 = sy-tabix.
+    READ TABLE lt_token INDEX 1 ASSIGNING <temp610>.
+    sy-tabix = temp611.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `abc*` act = <temp610>-key ).
     " a CP row without an asterisk keeps the rendering it always had
-    cl_abap_unit_assert=>assert_equals( exp = `*xyz*` act = lt_token[ 2 ]-key ).
+    temp613 = sy-tabix.
+    READ TABLE lt_token INDEX 2 ASSIGNING <temp612>.
+    sy-tabix = temp613.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `*xyz*` act = <temp612>-key ).
   ENDMETHOD.
 
   METHOD numeric_needs_digit.
@@ -8118,11 +11849,17 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD number_trailing_minus.
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '-123' )
+    DATA temp614 TYPE decfloat34.
+    DATA temp615 TYPE decfloat34.
+    DATA temp616 TYPE decfloat34.
+    temp614 = '-123'.
+    cl_abap_unit_assert=>assert_equals( exp = temp614
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `123-` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '-1.5' )
+    temp615 = '-1.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp615
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `1,5-` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '-7' )
+    temp616 = '-7'.
+    cl_abap_unit_assert=>assert_equals( exp = temp616
                                         act = zabaputil_cl_util_util_context=>conv_string_to_number( `-7` ) ).
   ENDMETHOD.
 
@@ -8143,33 +11880,73 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD round_modes.
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '2' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '2.5' ) mode = `HALF_EVEN` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '4' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '3.5' ) mode = `HALF_EVEN` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '2' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '2.5' ) mode = `HALF_DOWN` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '3' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '2.1' ) mode = `CEILING` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '-2' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '-2.9' ) mode = `CEILING` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '-3' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '-2.1' ) mode = `FLOOR` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '2' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '2.9' ) mode = `FLOOR` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '2.35' )
-      act = zabaputil_cl_util_util_context=>num_round( val = CONV decfloat34( '2.345' ) decimals = 2 ) ).
+    DATA temp617 TYPE decfloat34.
+    DATA temp93 TYPE decfloat34.
+    DATA temp618 TYPE decfloat34.
+    DATA temp94 TYPE decfloat34.
+    DATA temp619 TYPE decfloat34.
+    DATA temp95 TYPE decfloat34.
+    DATA temp620 TYPE decfloat34.
+    DATA temp96 TYPE decfloat34.
+    DATA temp621 TYPE decfloat34.
+    DATA temp97 TYPE decfloat34.
+    DATA temp622 TYPE decfloat34.
+    DATA temp98 TYPE decfloat34.
+    DATA temp623 TYPE decfloat34.
+    DATA temp99 TYPE decfloat34.
+    DATA temp624 TYPE decfloat34.
+    DATA temp100 TYPE decfloat34.
+    temp617 = '2'.
+    temp93 = '2.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp617
+      act = zabaputil_cl_util_util_context=>num_round( val = temp93 mode = `HALF_EVEN` ) ).
+    temp618 = '4'.
+    temp94 = '3.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp618
+      act = zabaputil_cl_util_util_context=>num_round( val = temp94 mode = `HALF_EVEN` ) ).
+    temp619 = '2'.
+    temp95 = '2.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp619
+      act = zabaputil_cl_util_util_context=>num_round( val = temp95 mode = `HALF_DOWN` ) ).
+    temp620 = '3'.
+    temp96 = '2.1'.
+    cl_abap_unit_assert=>assert_equals( exp = temp620
+      act = zabaputil_cl_util_util_context=>num_round( val = temp96 mode = `CEILING` ) ).
+    temp621 = '-2'.
+    temp97 = '-2.9'.
+    cl_abap_unit_assert=>assert_equals( exp = temp621
+      act = zabaputil_cl_util_util_context=>num_round( val = temp97 mode = `CEILING` ) ).
+    temp622 = '-3'.
+    temp98 = '-2.1'.
+    cl_abap_unit_assert=>assert_equals( exp = temp622
+      act = zabaputil_cl_util_util_context=>num_round( val = temp98 mode = `FLOOR` ) ).
+    temp623 = '2'.
+    temp99 = '2.9'.
+    cl_abap_unit_assert=>assert_equals( exp = temp623
+      act = zabaputil_cl_util_util_context=>num_round( val = temp99 mode = `FLOOR` ) ).
+    temp624 = '2.35'.
+    temp100 = '2.345'.
+    cl_abap_unit_assert=>assert_equals( exp = temp624
+      act = zabaputil_cl_util_util_context=>num_round( val = temp100 decimals = 2 ) ).
   ENDMETHOD.
 
   METHOD number_string_rounds.
+    DATA temp625 TYPE decfloat34.
+    DATA temp626 TYPE decfloat34.
+    DATA temp627 TYPE decfloat34.
+    DATA temp628 TYPE decfloat34.
+    temp625 = '1.999'.
     cl_abap_unit_assert=>assert_equals( exp = `2.00`
-      act = zabaputil_cl_util_util_context=>conv_number_to_string( val = CONV decfloat34( '1.999' ) decimals = 2 ) ).
+      act = zabaputil_cl_util_util_context=>conv_number_to_string( val = temp625 decimals = 2 ) ).
+    temp626 = '0.5'.
     cl_abap_unit_assert=>assert_equals( exp = `1`
-      act = zabaputil_cl_util_util_context=>conv_number_to_string( val = CONV decfloat34( '0.5' ) decimals = 0 ) ).
+      act = zabaputil_cl_util_util_context=>conv_number_to_string( val = temp626 decimals = 0 ) ).
+    temp627 = '-0.4'.
     cl_abap_unit_assert=>assert_equals( exp = `0`
-      act = zabaputil_cl_util_util_context=>conv_number_to_string( val = CONV decfloat34( '-0.4' ) decimals = 0 ) ).
+      act = zabaputil_cl_util_util_context=>conv_number_to_string( val = temp627 decimals = 0 ) ).
+    temp628 = '1234.567'.
     cl_abap_unit_assert=>assert_equals( exp = `1,234.57`
-      act = zabaputil_cl_util_util_context=>conv_number_to_string( val           = CONV decfloat34( '1234.567' )
+      act = zabaputil_cl_util_util_context=>conv_number_to_string( val           = temp628
                                                               decimals      = 2
                                                               sep_thousands = ',' ) ).
   ENDMETHOD.
@@ -8193,13 +11970,20 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD json_control_chars.
-    DATA(lv_text) = |a{ cl_abap_char_utilities=>form_feed }b{ cl_abap_char_utilities=>backspace }c|.
+    DATA lv_text TYPE string.
+    DATA temp629 TYPE xstring.
+    DATA lv_ctrl TYPE string.
+    DATA temp630 TYPE xstring.
+    DATA lv_nul TYPE string.
+    lv_text = |a{ cl_abap_char_utilities=>form_feed }b{ cl_abap_char_utilities=>backspace }c|.
     cl_abap_unit_assert=>assert_equals( exp = `a\fb\bc`
                                         act = zabaputil_cl_util_util_context=>c_escape_json( lv_text ) ).
-    DATA(lv_ctrl) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `411F42` ) ).
+    temp629 = `411F42`.
+    lv_ctrl = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp629 ).
     cl_abap_unit_assert=>assert_equals( exp = `A\u001FB`
                                         act = zabaputil_cl_util_util_context=>c_escape_json( lv_ctrl ) ).
-    DATA(lv_nul) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `410042` ) ).
+    temp630 = `410042`.
+    lv_nul = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp630 ).
     cl_abap_unit_assert=>assert_equals( exp = `A\u0000B`
                                         act = zabaputil_cl_util_util_context=>c_escape_json( lv_nul ) ).
     cl_abap_unit_assert=>assert_equals( exp = `say \"hi\"\n`
@@ -8210,13 +11994,18 @@ CLASS ltcl_fixes IMPLEMENTATION.
 
   METHOD data_uri_base64.
     " `;base64` in the header, or no header at all: base64
+    DATA temp631 TYPE xstring.
+    DATA temp632 TYPE xstring.
+    DATA ls_file TYPE zabaputil_cl_util_util_context=>ty_s_data_uri.
+    temp631 = `414243`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `414243` )
+        exp = temp631
         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_data_uri( `data:text/plain;charset=utf-8;base64,QUJD` ) ).
+    temp632 = `414243`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `414243` )
+        exp = temp632
         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_data_uri( `QUJD` ) ).
-    DATA(ls_file) = zabaputil_cl_util_util_context=>conv_get_file_by_data_uri( `data:Image/PNG;base64,QUJD` ).
+    ls_file = zabaputil_cl_util_util_context=>conv_get_file_by_data_uri( `data:Image/PNG;base64,QUJD` ).
     cl_abap_unit_assert=>assert_equals( exp = `image/png`
                                         act = ls_file-mime_type ).
   ENDMETHOD.
@@ -8224,18 +12013,24 @@ CLASS ltcl_fixes IMPLEMENTATION.
   METHOD data_uri_percent.
     " no `;base64`: the payload is percent-encoded - it was base64-decoded
     " all the same and came out as garbage. `+` stays a plus
+    DATA temp633 TYPE xstring.
+    DATA ls_file TYPE zabaputil_cl_util_util_context=>ty_s_data_uri.
+    DATA temp634 TYPE xstring.
+    temp633 = `4120422B43FF`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `4120422B43FF` )
+        exp = temp633
         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_data_uri( `data:text/plain,A%20B+C%ff` ) ).
-    DATA(ls_file) = zabaputil_cl_util_util_context=>conv_get_file_by_data_uri( `data:,x` ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `78` )
+    ls_file = zabaputil_cl_util_util_context=>conv_get_file_by_data_uri( `data:,x` ).
+    temp634 = `78`.
+    cl_abap_unit_assert=>assert_equals( exp = temp634
                                         act = ls_file-content ).
     cl_abap_unit_assert=>assert_initial( ls_file-mime_type ).
   ENDMETHOD.
 
   METHOD data_uri_mime_by_name.
     " no MIME type, or only octet-stream, in the URI: the file name decides
-    DATA(ls_file) = zabaputil_cl_util_util_context=>conv_get_file_by_data_uri(
+    DATA ls_file TYPE zabaputil_cl_util_util_context=>ty_s_data_uri.
+    ls_file = zabaputil_cl_util_util_context=>conv_get_file_by_data_uri(
                         val       = `data:application/octet-stream;base64,QUJD`
                         file_name = `notes.txt` ).
     cl_abap_unit_assert=>assert_equals( exp = `text/plain`
@@ -8247,6 +12042,7 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD xml_unescape.
+    DATA temp635 TYPE xstring.
     cl_abap_unit_assert=>assert_equals(
         exp = `<a href="x">'&'</a>`
         act = zabaputil_cl_util_util_context=>c_unescape_xml( `&lt;a href=&quot;x&quot;&gt;&apos;&amp;&apos;&lt;/a&gt;` ) ).
@@ -8256,8 +12052,9 @@ CLASS ltcl_fixes IMPLEMENTATION.
     " character references, decimal and hex, as c_escape_xml writes them
     cl_abap_unit_assert=>assert_equals( exp = |a\nb\tc\rd A|
                                         act = zabaputil_cl_util_util_context=>c_unescape_xml( `a&#xA;b&#9;c&#xD;d&#32;&#x41;` ) ).
+    temp635 = `C3A9E282AC`.
     cl_abap_unit_assert=>assert_equals(
-        exp = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `C3A9E282AC` ) )
+        exp = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp635 )
         act = zabaputil_cl_util_util_context=>c_unescape_xml( `&#xE9;&#8364;` ) ).
     " what is no reference, or names no character XML allows, stays
     cl_abap_unit_assert=>assert_equals( exp = `a & b &unknown; &lt &#0; &#xZZ; &#;`
@@ -8298,30 +12095,60 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD csv_quotes_special_cells.
-    DATA(lt_tab) = VALUE ty_t_row( ( col1 = `a;b` col2 = `say "hi"` )
-                                   ( col1 = |line1\nline2| col2 = `plain` ) ).
-    DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
-    DATA(lv_exp) = |COL1;COL2\r\n"a;b";"say ""hi"""\r\n"line1\nline2";plain|.
+    DATA temp636 TYPE ty_t_row.
+    DATA temp637 LIKE LINE OF temp636.
+    DATA lt_tab LIKE temp636.
+    DATA lv_csv TYPE string.
+    DATA lv_exp TYPE string.
+    CLEAR temp636.
+    temp637-col1 = `a;b`.
+    temp637-col2 = `say "hi"`.
+    INSERT temp637 INTO TABLE temp636.
+    temp637-col1 = |line1\nline2|.
+    temp637-col2 = `plain`.
+    INSERT temp637 INTO TABLE temp636.
+    lt_tab = temp636.
+    lv_csv = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ).
+    lv_exp = |COL1;COL2\r\n"a;b";"say ""hi"""\r\n"line1\nline2";plain|.
     cl_abap_unit_assert=>assert_equals( exp = lv_exp act = lv_csv ).
   ENDMETHOD.
 
   METHOD csv_reads_own_output.
     FIELD-SYMBOLS <lt_back> TYPE STANDARD TABLE.
-    DATA(lt_tab) = VALUE ty_t_row( ( col1 = `a;b` col2 = `say "hi"` )
-                                   ( col1 = |line1\nline2| col2 = `` )
-                                   ( col1 = `a value that is longer than forty characters in total` col2 = `x` ) ).
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv(
+    DATA temp638 TYPE ty_t_row.
+    DATA temp639 LIKE LINE OF temp638.
+    DATA lt_tab LIKE temp638.
+    DATA lr_back TYPE REF TO data.
+    DATA lt_back TYPE ty_t_row.
+    FIELD-SYMBOLS <temp1> TYPE any.
+    FIELD-SYMBOLS <temp2> LIKE LINE OF lt_back.
+    CLEAR temp638.
+    temp639-col1 = `a;b`.
+    temp639-col2 = `say "hi"`.
+    INSERT temp639 INTO TABLE temp638.
+    temp639-col1 = |line1\nline2|.
+    temp639-col2 = ``.
+    INSERT temp639 INTO TABLE temp638.
+    temp639-col1 = `a value that is longer than forty characters in total`.
+    temp639-col2 = `x`.
+    INSERT temp639 INTO TABLE temp638.
+    lt_tab = temp638.
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv(
                       zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_tab ) ).
     ASSIGN lr_back->* TO <lt_back>.
-    DATA lt_back TYPE ty_t_row.
-    lt_back = CORRESPONDING #( <lt_back> ).
+    CLEAR lt_back.
+    LOOP AT <lt_back> ASSIGNING <temp1>.
+      APPEND INITIAL LINE TO lt_back ASSIGNING <temp2>.
+      MOVE-CORRESPONDING <temp1> TO <temp2>.
+    ENDLOOP.
     cl_abap_unit_assert=>assert_equals( exp = lt_tab act = lt_back ).
   ENDMETHOD.
 
   METHOD csv_reads_quoted_cells.
     FIELD-SYMBOLS <lt_back> TYPE STANDARD TABLE.
     " LF only, a separator behind the last column, a blank and a digit in the header
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |First Name;2nd;\nx;"p;q";\n\ny;z;\n| ).
+    DATA lr_back TYPE REF TO data.
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |First Name;2nd;\nx;"p;q";\n\ny;z;\n| ).
     ASSIGN lr_back->* TO <lt_back>.
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( <lt_back> ) ).
     cl_abap_unit_assert=>assert_equals(
@@ -8334,7 +12161,8 @@ CLASS ltcl_fixes IMPLEMENTATION.
     " CR alone ends a row; text behind a closing quote belongs to the cell;
     " a quote inside a cell is text; an empty quoted cell; a quote that is
     " never closed runs to the end of the text
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |H1;H2\r"a""b"x;c"d\r"";\n"open;end| ).
+    DATA lr_back TYPE REF TO data.
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |H1;H2\r"a""b"x;c"d\r"";\n"open;end| ).
     ASSIGN lr_back->* TO <lt_back>.
     cl_abap_unit_assert=>assert_equals(
       exp = `[{"h1":"a\"bx","h2":"c\"d"},{"h1":"","h2":""},{"h1":"open;end","h2":""}]`
@@ -8344,10 +12172,13 @@ CLASS ltcl_fixes IMPLEMENTATION.
   METHOD csv_fallback_name_taken.
     " the name a repeated column falls back to is in the header already
     FIELD-SYMBOLS <back> TYPE STANDARD TABLE.
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |A;COL3;A\nx;y;z| ).
+    DATA lr_back TYPE REF TO data.
+    FIELD-SYMBOLS <row> TYPE data.
+    FIELD-SYMBOLS <field> TYPE any.
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |A;COL3;A\nx;y;z| ).
     ASSIGN lr_back->* TO <back>.
-    ASSIGN <back>[ 1 ] TO FIELD-SYMBOL(<row>).
-    ASSIGN COMPONENT `COL3_2` OF STRUCTURE <row> TO FIELD-SYMBOL(<field>).
+    READ TABLE <back> INDEX 1 ASSIGNING <row>.
+    ASSIGN COMPONENT `COL3_2` OF STRUCTURE <row> TO <field>.
     cl_abap_unit_assert=>assert_subrc( exp = 0 ).
     cl_abap_unit_assert=>assert_equals( exp = `z`
                                         act = <field> ).
@@ -8356,40 +12187,141 @@ CLASS ltcl_fixes IMPLEMENTATION.
   METHOD csv_cells_header_text.
     " the header as the file writes it - blanks, case, a leading digit, a
     " name twice - and a byte order mark in front of it dropped
-    DATA(lv_bom) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `EFBBBF` ) ).
-    DATA(lt_cells) = zabaputil_cl_util_util_context=>csv_get_cells( |{ lv_bom }Order date;2nd value;Order date\r\nx;y;z\r\n| ).
+    DATA temp640 TYPE xstring.
+    DATA lv_bom TYPE string.
+    DATA lt_cells TYPE zabaputil_cl_util_util_context=>ty_t_csv_cells.
+    DATA temp641 TYPE string_table.
+    FIELD-SYMBOLS <temp101> LIKE LINE OF lt_cells.
+    DATA temp102 LIKE sy-tabix.
+    DATA temp643 TYPE string_table.
+    FIELD-SYMBOLS <temp103> LIKE LINE OF lt_cells.
+    DATA temp104 LIKE sy-tabix.
+    temp640 = `EFBBBF`.
+    lv_bom = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp640 ).
+    lt_cells = zabaputil_cl_util_util_context=>csv_get_cells( |{ lv_bom }Order date;2nd value;Order date\r\nx;y;z\r\n| ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_cells ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `Order date` ) ( `2nd value` ) ( `Order date` ) )
-                                        act = lt_cells[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `x` ) ( `y` ) ( `z` ) )
-                                        act = lt_cells[ 2 ] ).
+    CLEAR temp641.
+    INSERT `Order date` INTO TABLE temp641.
+    INSERT `2nd value` INTO TABLE temp641.
+    INSERT `Order date` INTO TABLE temp641.
+    temp102 = sy-tabix.
+    READ TABLE lt_cells INDEX 1 ASSIGNING <temp101>.
+    sy-tabix = temp102.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp641
+                                        act = <temp101> ).
+    CLEAR temp643.
+    INSERT `x` INTO TABLE temp643.
+    INSERT `y` INTO TABLE temp643.
+    INSERT `z` INTO TABLE temp643.
+    temp104 = sy-tabix.
+    READ TABLE lt_cells INDEX 2 ASSIGNING <temp103>.
+    sy-tabix = temp104.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp643
+                                        act = <temp103> ).
   ENDMETHOD.
 
   METHOD csv_cells_quotes.
     " a separator and a line break inside quotes, a doubled quote, an empty
     " quoted cell, a quoted header, a quote inside a cell that is not quoted
-    DATA(lt_cells) = zabaputil_cl_util_util_context=>csv_get_cells(
+    DATA lt_cells TYPE zabaputil_cl_util_util_context=>ty_t_csv_cells.
+    DATA temp645 TYPE string_table.
+    FIELD-SYMBOLS <temp105> LIKE LINE OF lt_cells.
+    DATA temp106 LIKE sy-tabix.
+    DATA temp647 TYPE string_table.
+    DATA temp107 LIKE LINE OF temp647.
+    FIELD-SYMBOLS <temp108> LIKE LINE OF lt_cells.
+    DATA temp109 LIKE sy-tabix.
+    DATA temp649 TYPE string_table.
+    FIELD-SYMBOLS <temp110> LIKE LINE OF lt_cells.
+    DATA temp111 LIKE sy-tabix.
+    DATA temp651 TYPE string_table.
+    FIELD-SYMBOLS <temp112> LIKE LINE OF lt_cells.
+    DATA temp113 LIKE sy-tabix.
+    lt_cells = zabaputil_cl_util_util_context=>csv_get_cells(
                        |"Name; first";"Say ""hi"""\n"a;b";"line1\r\nline2"\n"";c"d\n"""";""""""| ).
     cl_abap_unit_assert=>assert_equals( exp = 4
                                         act = lines( lt_cells ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `Name; first` ) ( `Say "hi"` ) )
-                                        act = lt_cells[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `a;b` ) ( |line1\r\nline2| ) )
-                                        act = lt_cells[ 2 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `` ) ( `c"d` ) )
-                                        act = lt_cells[ 3 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `"` ) ( `""` ) )
-                                        act = lt_cells[ 4 ] ).
+    CLEAR temp645.
+    INSERT `Name; first` INTO TABLE temp645.
+    INSERT `Say "hi"` INTO TABLE temp645.
+    temp106 = sy-tabix.
+    READ TABLE lt_cells INDEX 1 ASSIGNING <temp105>.
+    sy-tabix = temp106.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp645
+                                        act = <temp105> ).
+    CLEAR temp647.
+    INSERT `a;b` INTO TABLE temp647.
+    temp107 = |line1\r\nline2|.
+    INSERT temp107 INTO TABLE temp647.
+    temp109 = sy-tabix.
+    READ TABLE lt_cells INDEX 2 ASSIGNING <temp108>.
+    sy-tabix = temp109.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp647
+                                        act = <temp108> ).
+    CLEAR temp649.
+    INSERT `` INTO TABLE temp649.
+    INSERT `c"d` INTO TABLE temp649.
+    temp111 = sy-tabix.
+    READ TABLE lt_cells INDEX 3 ASSIGNING <temp110>.
+    sy-tabix = temp111.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp649
+                                        act = <temp110> ).
+    CLEAR temp651.
+    INSERT `"` INTO TABLE temp651.
+    INSERT `""` INTO TABLE temp651.
+    temp113 = sy-tabix.
+    READ TABLE lt_cells INDEX 4 ASSIGNING <temp112>.
+    sy-tabix = temp113.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp651
+                                        act = <temp112> ).
   ENDMETHOD.
 
   METHOD csv_cells_line_ends.
     " CRLF, LF and CR end a row; an empty row and the empty last line are
     " left out; a row keeps the cells it was written with
-    DATA(lt_exp) = VALUE zabaputil_cl_util_util_context=>ty_t_csv_cells( ( VALUE #( ( `A` ) ( `B` ) ) )
-                                                                         ( VALUE #( ( `1` ) ( `2` ) ) )
-                                                                         ( VALUE #( ( `3` ) ) )
-                                                                         ( VALUE #( ( `4` ) ( `5` ) ( `` ) ) ) ).
+    DATA temp653 TYPE zabaputil_cl_util_util_context=>ty_t_csv_cells.
+    DATA temp114 TYPE string_table.
+    DATA temp116 TYPE string_table.
+    DATA temp118 TYPE string_table.
+    DATA temp120 TYPE string_table.
+    DATA lt_exp LIKE temp653.
+    CLEAR temp653.
+    CLEAR temp114.
+    INSERT `A` INTO TABLE temp114.
+    INSERT `B` INTO TABLE temp114.
+    INSERT temp114 INTO TABLE temp653.
+    CLEAR temp116.
+    INSERT `1` INTO TABLE temp116.
+    INSERT `2` INTO TABLE temp116.
+    INSERT temp116 INTO TABLE temp653.
+    CLEAR temp118.
+    INSERT `3` INTO TABLE temp118.
+    INSERT temp118 INTO TABLE temp653.
+    CLEAR temp120.
+    INSERT `4` INTO TABLE temp120.
+    INSERT `5` INTO TABLE temp120.
+    INSERT `` INTO TABLE temp120.
+    INSERT temp120 INTO TABLE temp653.
+    lt_exp = temp653.
     cl_abap_unit_assert=>assert_equals(
         exp = lt_exp
         act = zabaputil_cl_util_util_context=>csv_get_cells( |A;B\r\n1;2\n\n3\r4;5;\r\n| ) ).
@@ -8405,17 +12337,54 @@ CLASS ltcl_fixes IMPLEMENTATION.
 
   METHOD csv_cells_separator.
     " another separator: the default one is text then
-    DATA(lt_cells) = zabaputil_cl_util_util_context=>csv_get_cells( val       = |Name,Note\n"Doe, Jane",a;b\n|
+    DATA lt_cells TYPE zabaputil_cl_util_util_context=>ty_t_csv_cells.
+    DATA temp655 TYPE string_table.
+    FIELD-SYMBOLS <temp122> LIKE LINE OF lt_cells.
+    DATA temp123 LIKE sy-tabix.
+    DATA temp657 TYPE string_table.
+    FIELD-SYMBOLS <temp124> LIKE LINE OF lt_cells.
+    DATA temp125 LIKE sy-tabix.
+    DATA temp659 TYPE string_table.
+    FIELD-SYMBOLS <temp126> LIKE LINE OF lt_cells.
+    DATA temp127 LIKE sy-tabix.
+    lt_cells = zabaputil_cl_util_util_context=>csv_get_cells( val       = |Name,Note\n"Doe, Jane",a;b\n|
                                                                     separator = `,` ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `Name` ) ( `Note` ) )
-                                        act = lt_cells[ 1 ] ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `Doe, Jane` ) ( `a;b` ) )
-                                        act = lt_cells[ 2 ] ).
+    CLEAR temp655.
+    INSERT `Name` INTO TABLE temp655.
+    INSERT `Note` INTO TABLE temp655.
+    temp123 = sy-tabix.
+    READ TABLE lt_cells INDEX 1 ASSIGNING <temp122>.
+    sy-tabix = temp123.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp655
+                                        act = <temp122> ).
+    CLEAR temp657.
+    INSERT `Doe, Jane` INTO TABLE temp657.
+    INSERT `a;b` INTO TABLE temp657.
+    temp125 = sy-tabix.
+    READ TABLE lt_cells INDEX 2 ASSIGNING <temp124>.
+    sy-tabix = temp125.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp657
+                                        act = <temp124> ).
     " a tab
     lt_cells = zabaputil_cl_util_util_context=>csv_get_cells( val       = |a\tb c\n|
                                                               separator = |\t| ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `a` ) ( `b c` ) )
-                                        act = lt_cells[ 1 ] ).
+    CLEAR temp659.
+    INSERT `a` INTO TABLE temp659.
+    INSERT `b c` INTO TABLE temp659.
+    temp127 = sy-tabix.
+    READ TABLE lt_cells INDEX 1 ASSIGNING <temp126>.
+    sy-tabix = temp127.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = temp659
+                                        act = <temp126> ).
   ENDMETHOD.
 
   METHOD csv_cells_empty.
@@ -8428,88 +12397,425 @@ CLASS ltcl_fixes IMPLEMENTATION.
 
   METHOD csv_byte_order_mark.
     FIELD-SYMBOLS <lt_back> TYPE STANDARD TABLE.
-    DATA(lv_bom) = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `EFBBBF` ) ).
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |{ lv_bom }NAME;CITY\r\nx;y\r\n| ).
+    DATA temp661 TYPE xstring.
+    DATA lv_bom TYPE string.
+    DATA lr_back TYPE REF TO data.
+    temp661 = `EFBBBF`.
+    lv_bom = zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp661 ).
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( |{ lv_bom }NAME;CITY\r\nx;y\r\n| ).
     ASSIGN lr_back->* TO <lt_back>.
     cl_abap_unit_assert=>assert_equals( exp = `[{"city":"y","name":"x"}]`
                                         act = zabaputil_cl_util_util_context=>json_stringify( <lt_back> ) ).
   ENDMETHOD.
 
   METHOD csv_empty_input.
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( `` ).
+    DATA lr_back TYPE REF TO data.
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( `` ).
     cl_abap_unit_assert=>assert_not_bound( lr_back ).
   ENDMETHOD.
 
   METHOD sql_like_escape.
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-      ( name = `F` t_range = VALUE #( ( sign = `I` option = `CP` low = `A_50%*` ) ) ) ).
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
-    DATA(lt_back) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( lv_where ).
+    DATA temp662 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp663 LIKE LINE OF temp662.
+    DATA temp128 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp129 LIKE LINE OF temp128.
+    DATA lt_filter LIKE temp662.
+    DATA lv_where TYPE string.
+    DATA lt_back TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp664> LIKE LINE OF lt_back.
+    DATA temp665 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp666> LIKE LINE OF lt_filter.
+    DATA temp667 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp130> LIKE LINE OF lt_back.
+    DATA temp131 LIKE sy-tabix.
+    CLEAR temp662.
+    temp663-name = `F`.
+    CLEAR temp128.
+    temp129-sign = `I`.
+    temp129-option = `CP`.
+    temp129-low = `A_50%*`.
+    INSERT temp129 INTO TABLE temp128.
+    temp663-t_range = temp128.
+    INSERT temp663 INTO TABLE temp662.
+    lt_filter = temp662.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    lt_back = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( lv_where ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_back ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `F` act = lt_back[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = lt_filter[ 1 ]-t_range act = lt_back[ 1 ]-t_range ).
+    temp665 = sy-tabix.
+    READ TABLE lt_back INDEX 1 ASSIGNING <temp664>.
+    sy-tabix = temp665.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `F` act = <temp664>-name ).
+    temp667 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp666>.
+    sy-tabix = temp667.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp131 = sy-tabix.
+    READ TABLE lt_back INDEX 1 ASSIGNING <temp130>.
+    sy-tabix = temp131.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = <temp666>-t_range act = <temp130>-t_range ).
   ENDMETHOD.
 
   METHOD sql_like_cp_escape.
     " # makes the next CP character plain: #* is a star, ## a hash
-    DATA(lv_cond) = zabaputil_cl_util_util_context=>filter_get_sql_where( VALUE #(
-      ( name = `F` t_range = VALUE #( ( sign = `I` option = `CP` low = `A#*B##C*` ) ) ) ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_cond CS `LIKE 'A*B##C%' ESCAPE '#'` ) ).
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-      ( name = `F` t_range = VALUE #( ( sign = `I` option = `CP` low = `A#*B##C+D*` ) ) ) ).
-    DATA(lt_back) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where(
+    DATA temp668 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp669 LIKE LINE OF temp668.
+    DATA temp132 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp133 LIKE LINE OF temp132.
+    DATA lv_cond TYPE string.
+    DATA temp44 TYPE xsdboolean.
+    DATA temp670 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp671 LIKE LINE OF temp670.
+    DATA temp134 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp135 LIKE LINE OF temp134.
+    DATA lt_filter LIKE temp670.
+    DATA lt_back TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp672> LIKE LINE OF lt_filter.
+    DATA temp673 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp136> LIKE LINE OF lt_back.
+    DATA temp137 LIKE sy-tabix.
+    CLEAR temp668.
+    temp669-name = `F`.
+    CLEAR temp132.
+    temp133-sign = `I`.
+    temp133-option = `CP`.
+    temp133-low = `A#*B##C*`.
+    INSERT temp133 INTO TABLE temp132.
+    temp669-t_range = temp132.
+    INSERT temp669 INTO TABLE temp668.
+    lv_cond = zabaputil_cl_util_util_context=>filter_get_sql_where( temp668 ).
+    temp44 = boolc( lv_cond CS `LIKE 'A*B##C%' ESCAPE '#'` ).
+    cl_abap_unit_assert=>assert_true( temp44 ).
+    CLEAR temp670.
+    temp671-name = `F`.
+    CLEAR temp134.
+    temp135-sign = `I`.
+    temp135-option = `CP`.
+    temp135-low = `A#*B##C+D*`.
+    INSERT temp135 INTO TABLE temp134.
+    temp671-t_range = temp134.
+    INSERT temp671 INTO TABLE temp670.
+    lt_filter = temp670.
+    lt_back = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where(
                       zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ) ).
-    cl_abap_unit_assert=>assert_equals( exp = lt_filter[ 1 ]-t_range act = lt_back[ 1 ]-t_range ).
+    temp673 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp672>.
+    sy-tabix = temp673.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp137 = sy-tabix.
+    READ TABLE lt_back INDEX 1 ASSIGNING <temp136>.
+    sy-tabix = temp137.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = <temp672>-t_range act = <temp136>-t_range ).
   ENDMETHOD.
 
   METHOD sql_lowercase_keywords.
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where(
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp674> LIKE LINE OF lt_filter.
+    DATA temp675 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp676> LIKE LINE OF lt_filter.
+    DATA temp677 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp138> LIKE LINE OF <temp676>-t_range.
+    DATA temp139 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp678> LIKE LINE OF lt_filter.
+    DATA temp679 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp680> LIKE LINE OF lt_filter.
+    DATA temp681 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp140> LIKE LINE OF <temp680>-t_range.
+    DATA temp141 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp682> LIKE LINE OF lt_filter.
+    DATA temp683 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp142> LIKE LINE OF <temp682>-t_range.
+    DATA temp143 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp684> LIKE LINE OF lt_filter.
+    DATA temp685 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp144> LIKE LINE OF <temp684>-t_range.
+    DATA temp145 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp686> LIKE LINE OF lt_filter.
+    DATA temp687 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp146> LIKE LINE OF <temp686>-t_range.
+    DATA temp147 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where(
                         `a = '1' and b like 'X%' and c between '1' and '5'` ).
     cl_abap_unit_assert=>assert_equals( exp = 3 act = lines( lt_filter ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `a` act = lt_filter[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `1` act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
-    cl_abap_unit_assert=>assert_equals( exp = `b` act = lt_filter[ 2 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `CP` act = lt_filter[ 2 ]-t_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `X*` act = lt_filter[ 2 ]-t_range[ 1 ]-low ).
-    cl_abap_unit_assert=>assert_equals( exp = `BT` act = lt_filter[ 3 ]-t_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `5` act = lt_filter[ 3 ]-t_range[ 1 ]-high ).
+    temp675 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp674>.
+    sy-tabix = temp675.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `a` act = <temp674>-name ).
+    temp677 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp676>.
+    sy-tabix = temp677.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp139 = sy-tabix.
+    READ TABLE <temp676>-t_range INDEX 1 ASSIGNING <temp138>.
+    sy-tabix = temp139.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `1` act = <temp138>-low ).
+    temp679 = sy-tabix.
+    READ TABLE lt_filter INDEX 2 ASSIGNING <temp678>.
+    sy-tabix = temp679.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `b` act = <temp678>-name ).
+    temp681 = sy-tabix.
+    READ TABLE lt_filter INDEX 2 ASSIGNING <temp680>.
+    sy-tabix = temp681.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp141 = sy-tabix.
+    READ TABLE <temp680>-t_range INDEX 1 ASSIGNING <temp140>.
+    sy-tabix = temp141.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `CP` act = <temp140>-option ).
+    temp683 = sy-tabix.
+    READ TABLE lt_filter INDEX 2 ASSIGNING <temp682>.
+    sy-tabix = temp683.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp143 = sy-tabix.
+    READ TABLE <temp682>-t_range INDEX 1 ASSIGNING <temp142>.
+    sy-tabix = temp143.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `X*` act = <temp142>-low ).
+    temp685 = sy-tabix.
+    READ TABLE lt_filter INDEX 3 ASSIGNING <temp684>.
+    sy-tabix = temp685.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp145 = sy-tabix.
+    READ TABLE <temp684>-t_range INDEX 1 ASSIGNING <temp144>.
+    sy-tabix = temp145.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `BT` act = <temp144>-option ).
+    temp687 = sy-tabix.
+    READ TABLE lt_filter INDEX 3 ASSIGNING <temp686>.
+    sy-tabix = temp687.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp147 = sy-tabix.
+    READ TABLE <temp686>-t_range INDEX 1 ASSIGNING <temp146>.
+    sy-tabix = temp147.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `5` act = <temp146>-high ).
   ENDMETHOD.
 
   METHOD sql_keyword_in_literal.
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `TEXT = 'A LIKE B <> C'` ).
-    cl_abap_unit_assert=>assert_equals( exp = `TEXT` act = lt_filter[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = lt_filter[ 1 ]-t_range[ 1 ]-option ).
-    cl_abap_unit_assert=>assert_equals( exp = `A LIKE B <> C` act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp688> LIKE LINE OF lt_filter.
+    DATA temp689 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp690> LIKE LINE OF lt_filter.
+    DATA temp691 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp148> LIKE LINE OF <temp690>-t_range.
+    DATA temp149 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp692> LIKE LINE OF lt_filter.
+    DATA temp693 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp150> LIKE LINE OF <temp692>-t_range.
+    DATA temp151 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `TEXT = 'A LIKE B <> C'` ).
+    temp689 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp688>.
+    sy-tabix = temp689.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `TEXT` act = <temp688>-name ).
+    temp691 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp690>.
+    sy-tabix = temp691.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp149 = sy-tabix.
+    READ TABLE <temp690>-t_range INDEX 1 ASSIGNING <temp148>.
+    sy-tabix = temp149.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `EQ` act = <temp148>-option ).
+    temp693 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp692>.
+    sy-tabix = temp693.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp151 = sy-tabix.
+    READ TABLE <temp692>-t_range INDEX 1 ASSIGNING <temp150>.
+    sy-tabix = temp151.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A LIKE B <> C` act = <temp150>-low ).
   ENDMETHOD.
 
   METHOD sql_exclude_roundtrip.
-    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
-      ( name    = `F`
-        t_range = VALUE #( ( sign = `I` option = `CP` low = `A*` )
-                           ( sign = `I` option = `EQ` low = `B` )
-                           ( sign = `E` option = `EQ` low = `AB` )
-                           ( sign = `E` option = `BT` low = `AC` high = `AD` ) ) )
-      ( name    = `G`
-        t_range = VALUE #( ( sign = `E` option = `EQ` low = `1` )
-                           ( sign = `E` option = `EQ` low = `2` ) ) ) ).
-    DATA(lv_where) = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
-    DATA(lt_back) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( lv_where ).
+    DATA temp694 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp695 LIKE LINE OF temp694.
+    DATA temp152 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp153 LIKE LINE OF temp152.
+    DATA temp154 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp155 LIKE LINE OF temp154.
+    DATA lt_filter LIKE temp694.
+    DATA lv_where TYPE string.
+    DATA lt_back TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp696> LIKE LINE OF lt_filter.
+    DATA temp697 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp156> LIKE LINE OF lt_back.
+    DATA temp157 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp698> LIKE LINE OF lt_filter.
+    DATA temp699 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp158> LIKE LINE OF lt_back.
+    DATA temp159 LIKE sy-tabix.
+    CLEAR temp694.
+    temp695-name = `F`.
+    CLEAR temp152.
+    CLEAR temp153.
+    temp153-sign = `I`.
+    temp153-option = `CP`.
+    temp153-low = `A*`.
+    INSERT temp153 INTO TABLE temp152.
+    CLEAR temp153.
+    temp153-sign = `I`.
+    temp153-option = `EQ`.
+    temp153-low = `B`.
+    INSERT temp153 INTO TABLE temp152.
+    CLEAR temp153.
+    temp153-sign = `E`.
+    temp153-option = `EQ`.
+    temp153-low = `AB`.
+    INSERT temp153 INTO TABLE temp152.
+    CLEAR temp153.
+    temp153-sign = `E`.
+    temp153-option = `BT`.
+    temp153-low = `AC`.
+    temp153-high = `AD`.
+    INSERT temp153 INTO TABLE temp152.
+    temp695-t_range = temp152.
+    INSERT temp695 INTO TABLE temp694.
+    temp695-name = `G`.
+    CLEAR temp154.
+    temp155-sign = `E`.
+    temp155-option = `EQ`.
+    temp155-low = `1`.
+    INSERT temp155 INTO TABLE temp154.
+    temp155-sign = `E`.
+    temp155-option = `EQ`.
+    temp155-low = `2`.
+    INSERT temp155 INTO TABLE temp154.
+    temp695-t_range = temp154.
+    INSERT temp695 INTO TABLE temp694.
+    lt_filter = temp694.
+    lv_where = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ).
+    lt_back = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( lv_where ).
     cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_back ) ).
-    cl_abap_unit_assert=>assert_equals( exp = lt_filter[ 1 ]-t_range act = lt_back[ 1 ]-t_range ).
-    cl_abap_unit_assert=>assert_equals( exp = lt_filter[ 2 ]-t_range act = lt_back[ 2 ]-t_range ).
+    temp697 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp696>.
+    sy-tabix = temp697.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp157 = sy-tabix.
+    READ TABLE lt_back INDEX 1 ASSIGNING <temp156>.
+    sy-tabix = temp157.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = <temp696>-t_range act = <temp156>-t_range ).
+    temp699 = sy-tabix.
+    READ TABLE lt_filter INDEX 2 ASSIGNING <temp698>.
+    sy-tabix = temp699.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp159 = sy-tabix.
+    READ TABLE lt_back INDEX 2 ASSIGNING <temp158>.
+    sy-tabix = temp159.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = <temp698>-t_range act = <temp158>-t_range ).
   ENDMETHOD.
 
   METHOD sql_groups_keep_parens.
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `( A = '1' ) OR ( A = '2' )` ).
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    FIELD-SYMBOLS <temp700> LIKE LINE OF lt_filter.
+    DATA temp701 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp702> LIKE LINE OF lt_filter.
+    DATA temp703 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp704> LIKE LINE OF lt_filter.
+    DATA temp705 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp160> LIKE LINE OF <temp704>-t_range.
+    DATA temp161 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `( A = '1' ) OR ( A = '2' )` ).
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lines( lt_filter ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `A` act = lt_filter[ 1 ]-name ).
-    cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( lt_filter[ 1 ]-t_range ) ).
-    cl_abap_unit_assert=>assert_equals( exp = `2` act = lt_filter[ 1 ]-t_range[ 2 ]-low ).
+    temp701 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp700>.
+    sy-tabix = temp701.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `A` act = <temp700>-name ).
+    temp703 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp702>.
+    sy-tabix = temp703.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = 2 act = lines( <temp702>-t_range ) ).
+    temp705 = sy-tabix.
+    READ TABLE lt_filter INDEX 1 ASSIGNING <temp704>.
+    sy-tabix = temp705.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp161 = sy-tabix.
+    READ TABLE <temp704>-t_range INDEX 2 ASSIGNING <temp160>.
+    sy-tabix = temp161.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `2` act = <temp160>-low ).
   ENDMETHOD.
 
   METHOD sql_roundtrip_kept.
     " each WHERE comes back from its filters as a WHERE of the same rows
-    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `A IN ('1','2') AND B = '3'` ).
+    DATA lt_filter TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA ls_sql TYPE zabaputil_cl_util_util_context=>ty_s_sql.
+    FIELD-SYMBOLS <temp706> LIKE LINE OF ls_sql-t_filter.
+    DATA temp707 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp162> LIKE LINE OF <temp706>-t_range.
+    DATA temp163 LIKE sy-tabix.
+    lt_filter = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `A IN ('1','2') AND B = '3'` ).
     cl_abap_unit_assert=>assert_equals( exp = `( A = '1' OR A = '2' ) AND ( B = '3' )`
                                         act = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ) ).
 
@@ -8533,23 +12839,40 @@ CLASS ltcl_fixes IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `( A = '1' AND A <> '2' )`
                                         act = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ) ).
 
-    DATA(ls_sql) = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `SELECT * FROM ztab WHERE a = '1' ORDER BY b` ).
+    ls_sql = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `SELECT * FROM ztab WHERE a = '1' ORDER BY b` ).
     cl_abap_unit_assert=>assert_equals( exp = `a = '1'` act = ls_sql-where ).
-    cl_abap_unit_assert=>assert_equals( exp = `1` act = ls_sql-t_filter[ 1 ]-t_range[ 1 ]-low ).
+    temp707 = sy-tabix.
+    READ TABLE ls_sql-t_filter INDEX 1 ASSIGNING <temp706>.
+    sy-tabix = temp707.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp163 = sy-tabix.
+    READ TABLE <temp706>-t_range INDEX 1 ASSIGNING <temp162>.
+    sy-tabix = temp163.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals( exp = `1` act = <temp162>-low ).
   ENDMETHOD.
 
   METHOD sql_not_a_filter.
     " a condition a filter cannot say raises - it was dropped or rewritten
-    DATA(lt_where) = VALUE string_table( ( `A = '1' OR B = '2'` )
-                                         ( `NOT A = '1' AND B = '2'` )
-                                         ( `( A = '1' OR A IS NULL ) AND B = '1'` )
-                                         ( `( A = '1' AND B = '2' ) OR C = '3'` )
-                                         ( `A = '1' OR A = '2' AND A = '3'` )
-                                         ( `A = '1' ORDER BY b` )
-                                         ( `A IN ( SELECT b FROM c )` )
-                                         ( `A NOT IN ('1') OR A = '2'` )
-                                         ( `A = 'open` ) ).
-    LOOP AT lt_where INTO DATA(lv_where).
+    DATA temp708 TYPE string_table.
+    DATA lt_where LIKE temp708.
+    DATA lv_where LIKE LINE OF lt_where.
+    CLEAR temp708.
+    INSERT `A = '1' OR B = '2'` INTO TABLE temp708.
+    INSERT `NOT A = '1' AND B = '2'` INTO TABLE temp708.
+    INSERT `( A = '1' OR A IS NULL ) AND B = '1'` INTO TABLE temp708.
+    INSERT `( A = '1' AND B = '2' ) OR C = '3'` INTO TABLE temp708.
+    INSERT `A = '1' OR A = '2' AND A = '3'` INTO TABLE temp708.
+    INSERT `A = '1' ORDER BY b` INTO TABLE temp708.
+    INSERT `A IN ( SELECT b FROM c )` INTO TABLE temp708.
+    INSERT `A NOT IN ('1') OR A = '2'` INTO TABLE temp708.
+    INSERT `A = 'open` INTO TABLE temp708.
+    lt_where = temp708.
+    LOOP AT lt_where INTO lv_where.
       TRY.
           zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( lv_where ).
           cl_abap_unit_assert=>fail( |no exception for { lv_where }| ).
@@ -8559,7 +12882,8 @@ CLASS ltcl_fixes IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD sql_tabname_with_keyword.
-    DATA(ls_sql) = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `SELECT FROM zmy_fields WHERE a = '1'` ).
+    DATA ls_sql TYPE zabaputil_cl_util_util_context=>ty_s_sql.
+    ls_sql = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `SELECT FROM zmy_fields WHERE a = '1'` ).
     cl_abap_unit_assert=>assert_equals( exp = `ZMY_FIELDS` act = ls_sql-tabname ).
     ls_sql = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string( `select from zwhereused` ).
     cl_abap_unit_assert=>assert_equals( exp = `ZWHEREUSED` act = ls_sql-tabname ).
@@ -8583,17 +12907,27 @@ CLASS ltcl_file_encoding IMPLEMENTATION.
 
   METHOD file_utf8.
     " H + a-umlaut in UTF-8 - hex, as a literal umlaut breaks the 7-bit rule
-    DATA(lv_text) = zabaputil_cl_util_util_context=>conv_get_string_by_file( CONV xstring( `48C3A4` ) ).
+    DATA temp710 TYPE xstring.
+    DATA lv_text TYPE string.
+    DATA temp711 TYPE xstring.
+    temp710 = `48C3A4`.
+    lv_text = zabaputil_cl_util_util_context=>conv_get_string_by_file( temp710 ).
+    temp711 = `48C3A4`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `48C3A4` )
+        exp = temp711
         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_text ) ).
   ENDMETHOD.
 
   METHOD file_windows_1252.
     " H + a-umlaut as Excel's plain "CSV" writes it on Windows: E4 alone is not UTF-8
-    DATA(lv_text) = zabaputil_cl_util_util_context=>conv_get_string_by_file( CONV xstring( `48E4` ) ).
+    DATA temp712 TYPE xstring.
+    DATA lv_text TYPE string.
+    DATA temp713 TYPE xstring.
+    temp712 = `48E4`.
+    lv_text = zabaputil_cl_util_util_context=>conv_get_string_by_file( temp712 ).
+    temp713 = `48C3A4`.
     cl_abap_unit_assert=>assert_equals(
-        exp = CONV xstring( `48C3A4` )
+        exp = temp713
         act = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_text ) ).
   ENDMETHOD.
 
@@ -8653,15 +12987,23 @@ CLASS ltcl_text_by_user IMPLEMENTATION.
   METHOD number_decimals.
     DATA lv_value TYPE p LENGTH 8 DECIMALS 3 VALUE '1234.500'.
     " as many decimals as the value has, without the zeros at its end
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p1( '1234.5' ) NUMBER = USER }|
+    DATA temp714 TYPE ty_p1.
+    DATA temp715 TYPE ty_p0.
+    DATA temp716 TYPE ty_p2.
+    DATA temp717 TYPE ty_p0.
+    temp714 = '1234.5'.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp714 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( lv_value ) ).
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p0( 42 ) NUMBER = USER }|
+    temp715 = 42.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp715 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( 42 ) ).
     " the decimals asked for, rounded
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p2( '1234.50' ) NUMBER = USER }|
+    temp716 = '1234.50'.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp716 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val      = lv_value
                                                                                                 decimals = 2 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p0( 1235 ) NUMBER = USER }|
+    temp717 = 1235.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp717 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val      = lv_value
                                                                                                 decimals = 0 ) ).
   ENDMETHOD.
@@ -8669,7 +13011,9 @@ CLASS ltcl_text_by_user IMPLEMENTATION.
   METHOD amount_currency.
     " EUR has two decimals everywhere: the amount keeps both, even zeros
     DATA lv_amount TYPE p LENGTH 8 DECIMALS 2 VALUE '-1234.50'.
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p2( '-1234.50' ) NUMBER = USER }|
+    DATA temp718 TYPE ty_p2.
+    temp718 = '-1234.50'.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp718 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val      = lv_amount
                                                                                                 currency = `EUR` ) ).
   ENDMETHOD.
@@ -8677,12 +13021,16 @@ CLASS ltcl_text_by_user IMPLEMENTATION.
   METHOD quantity_unknown.
     " a unit no system knows: the quantity without the zeros at its end
     DATA lv_quantity TYPE p LENGTH 8 DECIMALS 3 VALUE '12.500'.
+    DATA temp719 TYPE ty_p1.
+    DATA temp720 TYPE ty_p3.
     cl_abap_unit_assert=>assert_equals( exp = -1
                                         act = zabaputil_cl_util_util_context=>unit_get_decimals( `Q#9` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p1( '12.5' ) NUMBER = USER }|
+    temp719 = '12.5'.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp719 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val  = lv_quantity
                                                                                                 unit = `Q#9` ) ).
-    cl_abap_unit_assert=>assert_equals( exp = |{ CONV ty_p3( '12.5' ) NUMBER = USER }|
+    temp720 = '12.5'.
+    cl_abap_unit_assert=>assert_equals( exp = |{ temp720 NUMBER = USER }|
                                         act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val      = lv_quantity
                                                                                                 unit     = `Q#9`
                                                                                                 decimals = 3 ) ).
@@ -8728,22 +13076,24 @@ CLASS ltcl_sys_auth_docu IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD select_check_auth_name.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>db_select_by_name( tabname    = `T100 AS A`
                                                       check_auth = abap_true ).
         cl_abap_unit_assert=>fail( `no exception for a name that is not plain` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*DB_NO_AUTHORIZATION*` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD count_check_auth_name.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>db_count_by_name( tabname    = `T100 JOIN USR02`
                                                      check_auth = abap_true ).
         cl_abap_unit_assert=>fail( `no exception for a name that is not plain` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*DB_NO_AUTHORIZATION*` ).
     ENDTRY.
@@ -8859,32 +13209,52 @@ CLASS ltcl_calendar_ext IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD month_and_week_bounds.
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240201' )
+    DATA temp721 TYPE d.
+    DATA temp722 TYPE d.
+    DATA temp723 TYPE d.
+    DATA temp724 TYPE d.
+    DATA temp725 TYPE d.
+    DATA temp726 TYPE d.
+    temp721 = '20240201'.
+    cl_abap_unit_assert=>assert_equals( exp = temp721
                                         act = zabaputil_cl_util_util_context=>cal_get_first_day_of_month( '20240215' ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240229' )
+    temp722 = '20240229'.
+    cl_abap_unit_assert=>assert_equals( exp = temp722
                                         act = zabaputil_cl_util_util_context=>cal_get_last_day_of_month( '20240215' ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20231231' )
+    temp723 = '20231231'.
+    cl_abap_unit_assert=>assert_equals( exp = temp723
                                         act = zabaputil_cl_util_util_context=>cal_get_last_day_of_month( '20231201' ) ).
     " Friday 15.03.2024: Monday 11th, Sunday 17th
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240311' )
+    temp724 = '20240311'.
+    cl_abap_unit_assert=>assert_equals( exp = temp724
                                         act = zabaputil_cl_util_util_context=>cal_get_first_day_of_week( '20240315' ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240317' )
+    temp725 = '20240317'.
+    cl_abap_unit_assert=>assert_equals( exp = temp725
                                         act = zabaputil_cl_util_util_context=>cal_get_last_day_of_week( '20240315' ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240311' )
+    temp726 = '20240311'.
+    cl_abap_unit_assert=>assert_equals( exp = temp726
                                         act = zabaputil_cl_util_util_context=>cal_get_first_day_of_week( '20240311' ) ).
   ENDMETHOD.
 
   METHOD add_months.
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240229' )
+    DATA temp727 TYPE d.
+    DATA temp728 TYPE d.
+    DATA temp729 TYPE d.
+    DATA temp730 TYPE d.
+    temp727 = '20240229'.
+    cl_abap_unit_assert=>assert_equals( exp = temp727
                                         act = zabaputil_cl_util_util_context=>cal_add_months( date   = '20240131'
                                                                                          months = 1 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20250115' )
+    temp728 = '20250115'.
+    cl_abap_unit_assert=>assert_equals( exp = temp728
                                         act = zabaputil_cl_util_util_context=>cal_add_months( date   = '20241115'
                                                                                          months = 2 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20231130' )
+    temp729 = '20231130'.
+    cl_abap_unit_assert=>assert_equals( exp = temp729
                                         act = zabaputil_cl_util_util_context=>cal_add_months( date   = '20240331'
                                                                                          months = -4 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20240315' )
+    temp730 = '20240315'.
+    cl_abap_unit_assert=>assert_equals( exp = temp730
                                         act = zabaputil_cl_util_util_context=>cal_add_months( date   = '20240315'
                                                                                          months = 0 ) ).
   ENDMETHOD.
@@ -8905,19 +13275,24 @@ CLASS ltcl_calendar_ext IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD user_and_utc_now.
-    DATA(ls_utc) = zabaputil_cl_util_util_context=>time_get_utc_now( ).
+    DATA ls_utc TYPE zabaputil_cl_util_util_context=>ty_s_now.
+    DATA lv_stamp TYPE timestampl.
+    DATA lv_diff TYPE timestampl.
+    DATA temp45 TYPE xsdboolean.
+    DATA ls_user TYPE zabaputil_cl_util_util_context=>ty_s_now.
+    ls_utc = zabaputil_cl_util_util_context=>time_get_utc_now( ).
     cl_abap_unit_assert=>assert_equals( exp = `UTC`
                                         act = ls_utc-time_zone ).
     cl_abap_unit_assert=>assert_not_initial( ls_utc-date ).
     " the date and time of the UTC result are its time stamp
-    DATA(lv_stamp) = zabaputil_cl_util_util_context=>time_stampl_from_tz( date = ls_utc-date
+    lv_stamp = zabaputil_cl_util_util_context=>time_stampl_from_tz( date = ls_utc-date
                                                                      time = ls_utc-time
                                                                      tz   = `UTC` ).
     " whole seconds - cut on a system, rounded by the transpiled runtime
-    DATA lv_diff TYPE timestampl.
     lv_diff = abs( ls_utc-timestampl - lv_stamp ).
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_diff < 1 ) ).
-    DATA(ls_user) = zabaputil_cl_util_util_context=>time_get_user_now( ).
+    temp45 = boolc( lv_diff < 1 ).
+    cl_abap_unit_assert=>assert_true( temp45 ).
+    ls_user = zabaputil_cl_util_util_context=>time_get_user_now( ).
     cl_abap_unit_assert=>assert_not_initial( ls_user-date ).
   ENDMETHOD.
 
@@ -8927,19 +13302,30 @@ CLASS ltcl_calendar_ext IMPLEMENTATION.
         name  TYPE string,
         value TYPE string,
       END OF ty_s_row.
-    DATA lt_tab TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+    TYPES temp41 TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
+DATA lt_tab TYPE temp41.
     FIELD-SYMBOLS <back> TYPE STANDARD TABLE.
     FIELD-SYMBOLS <row>  TYPE any.
     FIELD-SYMBOLS <cell> TYPE any.
 
-    lt_tab = VALUE #( ( name = `a` value = `1,5` )
-                      ( name = `b;c` value = `2` ) ).
-    DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( val       = lt_tab
+    DATA temp731 LIKE lt_tab.
+    DATA temp732 LIKE LINE OF temp731.
+    DATA lv_csv TYPE string.
+    DATA lr_back TYPE REF TO data.
+    CLEAR temp731.
+    temp732-name = `a`.
+    temp732-value = `1,5`.
+    INSERT temp732 INTO TABLE temp731.
+    temp732-name = `b;c`.
+    temp732-value = `2`.
+    INSERT temp732 INTO TABLE temp731.
+    lt_tab = temp731.
+    lv_csv = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( val       = lt_tab
                                                                     separator = `,` ).
     cl_abap_unit_assert=>assert_equals(
         exp = |NAME,VALUE{ cl_abap_char_utilities=>cr_lf }a,"1,5"{ cl_abap_char_utilities=>cr_lf }b;c,2|
         act = lv_csv ).
-    DATA(lr_back) = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( val       = lv_csv
+    lr_back = zabaputil_cl_util_util_context=>itab_get_itab_by_csv( val       = lv_csv
                                                                      separator = `,` ).
     ASSIGN lr_back->* TO <back>.
     cl_abap_unit_assert=>assert_equals( exp = 2
@@ -8955,7 +13341,12 @@ CLASS ltcl_calendar_ext IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD csv_elementary_lines.
-    DATA(lt_lines) = VALUE string_table( ( `x` ) ( `y;z` ) ).
+    DATA temp733 TYPE string_table.
+    DATA lt_lines LIKE temp733.
+    CLEAR temp733.
+    INSERT `x` INTO TABLE temp733.
+    INSERT `y;z` INTO TABLE temp733.
+    lt_lines = temp733.
     cl_abap_unit_assert=>assert_equals(
         exp = |TABLE_LINE{ cl_abap_char_utilities=>cr_lf }x{ cl_abap_char_utilities=>cr_lf }"y;z"|
         act = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_lines ) ).
@@ -8969,18 +13360,20 @@ CLASS ltcl_calendar_ext IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD numrange_quantity.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " no number range is asked for no number
     TRY.
         zabaputil_cl_util_util_context=>numrange_get( object   = `ZNONE`
                                                  quantity = 0 ).
         cl_abap_unit_assert=>fail( `quantity 0 must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( exp = `*quantity*`
                                              act = lx->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD mail_without_recipient.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " a list of only separators is no recipient - refused before anything
     " is built or sent
     TRY.
@@ -8988,7 +13381,7 @@ CLASS ltcl_calendar_ext IMPLEMENTATION.
                                               subject = `x`
                                               body    = `y` ).
         cl_abap_unit_assert=>fail( `no recipient must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( exp = `*no recipient*`
                                              act = lx->get_text( ) ).
     ENDTRY.
@@ -9036,6 +13429,7 @@ ENDCLASS.
 CLASS ltcl_sys_admin IMPLEMENTATION.
 
   METHOD gos_delete_not_attached.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " a document id from a user that is not attached to the object is
     " refused before anything is deleted - on ABAP Cloud GOS is not there
     TRY.
@@ -9043,7 +13437,7 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
                                                object_key  = `ZABAPUTIL_NONE`
                                                doc_id      = `FOL00000000000000000000000000000000000000000001` ).
         cl_abap_unit_assert=>fail( `no exception for a document that is not attached` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx->get_text( ) ).
     ENDTRY.
     TRY.
@@ -9057,14 +13451,31 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
 
   METHOD target_single_system.
     " no transport group: the target is the one system, as it was given
-    DATA(lt_systems) = zabaputil_cl_util_util_context=>tr_get_target_systems( `qas.100` ).
+    DATA lt_systems TYPE string_table.
+    FIELD-SYMBOLS <temp735> LIKE LINE OF lt_systems.
+    DATA temp736 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp737> LIKE LINE OF lt_systems.
+    DATA temp738 LIKE sy-tabix.
+    lt_systems = zabaputil_cl_util_util_context=>tr_get_target_systems( `qas.100` ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_systems ) ).
+    temp736 = sy-tabix.
+    READ TABLE lt_systems INDEX 1 ASSIGNING <temp735>.
+    sy-tabix = temp736.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `QAS.100`
-                                        act = lt_systems[ 1 ] ).
+                                        act = <temp735> ).
     lt_systems = zabaputil_cl_util_util_context=>tr_get_target_systems( ` PRD ` ).
+    temp738 = sy-tabix.
+    READ TABLE lt_systems INDEX 1 ASSIGNING <temp737>.
+    sy-tabix = temp738.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `PRD`
-                                        act = lt_systems[ 1 ] ).
+                                        act = <temp737> ).
   ENDMETHOD.
 
   METHOD target_empty.
@@ -9082,10 +13493,18 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD requests_answer.
+        DATA temp739 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp740 LIKE LINE OF temp739.
+        DATA lt_result TYPE zabaputil_cl_util_util_context=>ty_t_tr_header.
     " a request number nobody has: no row
     TRY.
-        DATA(lt_result) = zabaputil_cl_util_util_context=>tr_get_requests(
-                              t_trkorr      = VALUE #( ( sign = `I` option = `EQ` low = `ZZZK999999` ) )
+        CLEAR temp739.
+        temp740-sign = `I`.
+        temp740-option = `EQ`.
+        temp740-low = `ZZZK999999`.
+        INSERT temp740 INTO TABLE temp739.
+        lt_result = zabaputil_cl_util_util_context=>tr_get_requests(
+                              t_trkorr      = temp739
                               with_released = abap_true
                               with_tasks    = abap_true
                               with_copies   = abap_true ).
@@ -9125,9 +13544,16 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD lock_objects_answer.
+        DATA temp741 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp742 LIKE LINE OF temp741.
     TRY.
+        CLEAR temp741.
+        temp742-sign = `I`.
+        temp742-option = `EQ`.
+        temp742-low = `EZABAPUTIL0`.
+        INSERT temp742 INTO TABLE temp741.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>lock_get_objects(
-                                                 t_name = VALUE #( ( sign = `I` option = `EQ` low = `EZABAPUTIL0` ) ) ) ).
+                                                 t_name = temp741 ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
         " ABAP Cloud, or a runtime without the table
     ENDTRY.
@@ -9135,10 +13561,13 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
 
   METHOD lock_call_message.
     " a module that does not exist: no lock, and a text that names it
+    DATA lv_subrc TYPE i.
+    DATA lv_result TYPE abap_bool.
+    DATA lv_message TYPE string.
     zabaputil_cl_util_util_context=>lock_call_function( EXPORTING val     = `ENQUEUE_EZABAPUTIL0`
-                                                   IMPORTING subrc   = DATA(lv_subrc)
-                                                             result  = DATA(lv_result)
-                                                             message = DATA(lv_message) ).
+                                                   IMPORTING subrc   = lv_subrc
+                                                             result  = lv_result
+                                                             message = lv_message ).
     cl_abap_unit_assert=>assert_false( lv_result ).
     cl_abap_unit_assert=>assert_differs( exp = 0
                                          act = lv_subrc ).
@@ -9147,15 +13576,26 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD clients_answer.
+        DATA lt_clients TYPE zabaputil_cl_util_util_context=>ty_t_client.
+          DATA temp743 TYPE string.
+          FIELD-SYMBOLS <temp164> LIKE LINE OF lt_clients.
+          DATA temp165 LIKE sy-tabix.
     " ABAP Cloud: the one client of the tenant; elsewhere T000, which the
     " runtime of the tests may not have
     TRY.
-        DATA(lt_clients) = zabaputil_cl_util_util_context=>sys_get_clients( ).
+        lt_clients = zabaputil_cl_util_util_context=>sys_get_clients( ).
         IF zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_true.
           cl_abap_unit_assert=>assert_equals( exp = 1
                                               act = lines( lt_clients ) ).
-          cl_abap_unit_assert=>assert_equals( exp = CONV string( sy-mandt )
-                                              act = lt_clients[ 1 ]-client ).
+          temp743 = sy-mandt.
+          temp165 = sy-tabix.
+          READ TABLE lt_clients INDEX 1 ASSIGNING <temp164>.
+          sy-tabix = temp165.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          cl_abap_unit_assert=>assert_equals( exp = temp743
+                                              act = <temp164>-client ).
         ENDIF.
       CATCH zabaputil_cx_util_util_error.
         cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
@@ -9163,9 +13603,16 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD users_answer.
+        DATA temp744 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp745 LIKE LINE OF temp744.
     TRY.
+        CLEAR temp744.
+        temp745-sign = `I`.
+        temp745-option = `EQ`.
+        temp745-low = `ZABAPUTIL_NONE`.
+        INSERT temp745 INTO TABLE temp744.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>user_get_list(
-                                                 t_name = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NONE` ) ) ) ).
+                                                 t_name = temp744 ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
         " ABAP Cloud, or a runtime without the table
     ENDTRY.
@@ -9183,10 +13630,12 @@ CLASS ltcl_sys_admin IMPLEMENTATION.
     " both forms run - with ACTVT and, for an object without it, the field
     " alone. What they answer is the system's: the transpiled runtime of
     " these tests grants every check, a system refuses an unknown object
-    DATA(lv_with) = zabaputil_cl_util_util_context=>auth_check( object = `ZABAPUTIL0`
+    DATA lv_with TYPE abap_bool.
+    DATA lv_without TYPE abap_bool.
+    lv_with = zabaputil_cl_util_util_context=>auth_check( object = `ZABAPUTIL0`
                                                            field  = `ZFIELD`
                                                            value  = `X` ).
-    DATA(lv_without) = zabaputil_cl_util_util_context=>auth_check( object   = `ZABAPUTIL0`
+    lv_without = zabaputil_cl_util_util_context=>auth_check( object   = `ZABAPUTIL0`
                                                               field    = `ZFIELD`
                                                               value    = `X`
                                                               activity = `` ).
@@ -9218,10 +13667,17 @@ ENDCLASS.
 CLASS ltcl_sys_lists IMPLEMENTATION.
 
   METHOD jobs_answer.
+        DATA temp746 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp747 LIKE LINE OF temp746.
     " a job name nobody has: no row
     TRY.
+        CLEAR temp746.
+        temp747-sign = `I`.
+        temp747-option = `EQ`.
+        temp747-low = `ZABAPUTIL_NONE`.
+        INSERT temp747 INTO TABLE temp746.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>job_search(
-                                                 t_name    = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NONE` ) )
+                                                 t_name    = temp746
                                                  date_from = '20260101'
                                                  date_to   = '20261231' ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
@@ -9230,18 +13686,32 @@ CLASS ltcl_sys_lists IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD intervals_answer.
+        DATA temp748 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp749 LIKE LINE OF temp748.
     TRY.
+        CLEAR temp748.
+        temp749-sign = `I`.
+        temp749-option = `EQ`.
+        temp749-low = `ZABAPUTIL0`.
+        INSERT temp749 INTO TABLE temp748.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>numrange_get_intervals(
-                                                 t_object = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL0` ) ) ) ).
+                                                 t_object = temp748 ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
         " ABAP Cloud, or a runtime without the table
     ENDTRY.
   ENDMETHOD.
 
   METHOD printers_answer.
+        DATA temp750 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp751 LIKE LINE OF temp750.
     TRY.
+        CLEAR temp750.
+        temp751-sign = `I`.
+        temp751-option = `EQ`.
+        temp751-low = `ZABAPUTIL_NONE`.
+        INSERT temp751 INTO TABLE temp750.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>print_get_printers(
-                                                 t_name = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NONE` ) ) ) ).
+                                                 t_name = temp750 ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
         " ABAP Cloud, or a runtime without the table
     ENDTRY.
@@ -9267,9 +13737,11 @@ CLASS ltcl_sys_lists IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD spool_no_content.
+        DATA temp752 TYPE xstring.
     TRY.
+        CLEAR temp752.
         zabaputil_cl_util_util_context=>spool_create( printer = `LP01`
-                                                      content = VALUE #( ) ).
+                                                      content = temp752 ).
         cl_abap_unit_assert=>fail( `a spool request without content` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
@@ -9303,9 +13775,11 @@ CLASS ltcl_lock_namespace IMPLEMENTATION.
 
   METHOD unknown_module_named.
     " a namespaced module no system has: no lock, no dump, a text with its name
+    DATA lv_result TYPE abap_bool.
+    DATA lv_message TYPE string.
     zabaputil_cl_util_util_context=>lock_call_function( EXPORTING val     = `/ZABAPUT/ENQUEUE_EZNONE`
-                                                   IMPORTING result  = DATA(lv_result)
-                                                             message = DATA(lv_message) ).
+                                                   IMPORTING result  = lv_result
+                                                             message = lv_message ).
     cl_abap_unit_assert=>assert_false( lv_result ).
     cl_abap_unit_assert=>assert_char_cp( act = lv_message
                                          exp = `*/ZABAPUT/ENQUEUE_EZNONE*` ).
@@ -9354,10 +13828,15 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
 
   METHOD interface.
     " one importing parameter of four characters
-    result = VALUE #( ( paramclass = `I`
-                        parameter  = `QNAME`
-                        exid       = `C`
-                        intlength  = 4 * zabaputil_cl_util_util_context=>cv_char_util_charsize ) ).
+    DATA temp753 TYPE zabaputil_cl_util_util_context=>ty_t_fm_param.
+    DATA temp754 LIKE LINE OF temp753.
+    CLEAR temp753.
+    temp754-paramclass = `I`.
+    temp754-parameter = `QNAME`.
+    temp754-exid = `C`.
+    temp754-intlength = 4 * zabaputil_cl_util_util_context=>cv_char_util_charsize.
+    INSERT temp754 INTO TABLE temp753.
+    result = temp753.
   ENDMETHOD.
 
   METHOD terminal_info_answers.
@@ -9370,15 +13849,27 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD ipv4_format.
+    DATA temp755 TYPE xstring.
+    DATA temp756 TYPE xstring.
+    DATA temp757 TYPE xstring.
+    DATA temp758 TYPE xstring.
+    DATA temp759 TYPE xstring.
+    DATA temp760 TYPE xstring.
+    temp755 = `0A00FF01`.
     cl_abap_unit_assert=>assert_equals( exp = `10.0.255.1`
-                                        act = zabaputil_cl_util_util_context=>context_format_ipv4( CONV xstring( `0A00FF01` ) ) ).
+                                        act = zabaputil_cl_util_util_context=>context_format_ipv4( temp755 ) ).
+    temp756 = `C0A80011`.
     cl_abap_unit_assert=>assert_equals( exp = `192.168.0.17`
-                                        act = zabaputil_cl_util_util_context=>context_format_ipv4( CONV xstring( `C0A80011` ) ) ).
+                                        act = zabaputil_cl_util_util_context=>context_format_ipv4( temp756 ) ).
     " no address: nothing, all zero, not four bytes
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( CONV xstring( `` ) ) ).
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( CONV xstring( `00000000` ) ) ).
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( CONV xstring( `0A00FF` ) ) ).
-    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( CONV xstring( `0A00FF0102` ) ) ).
+    temp757 = ``.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( temp757 ) ).
+    temp758 = `00000000`.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( temp758 ) ).
+    temp759 = `0A00FF`.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( temp759 ) ).
+    temp760 = `0A00FF0102`.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>context_format_ipv4( temp760 ) ).
   ENDMETHOD.
 
   METHOD queue_overview_answers.
@@ -9393,42 +13884,46 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD queue_restart_empty.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>qrfc_in_restart( `` ).
         cl_abap_unit_assert=>fail( `no exception for an empty queue name` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `qrfc_in_restart:*` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD queue_name_empty.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>qrfc_in_set_name( `  ` ).
         cl_abap_unit_assert=>fail( `no exception for an empty queue name` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `qrfc_in_set_name:*` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD queue_name_pattern.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>qrfc_in_set_name( `ZABAPUTIL*` ).
         cl_abap_unit_assert=>fail( `no exception for a pattern` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `qrfc_in_set_name:*` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD user_param_empty.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " refused before any module is called - with and without a commit
     TRY.
         zabaputil_cl_util_util_context=>param_set_user_default( val   = ``
                                                            value = `X` ).
         cl_abap_unit_assert=>fail( `no exception for an empty parameter id` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `param_set_user_default:*` ).
     ENDTRY.
@@ -9452,6 +13947,8 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
   METHOD param_set_binds.
     DATA lt_param TYPE abap_func_parmbind_tab.
     FIELD-SYMBOLS <value> TYPE any.
+    DATA ls_param LIKE LINE OF lt_param.
+      DATA temp761 TYPE string.
 
     zabaputil_cl_util_util_context=>sys_fm_param_set( EXPORTING function    = `ZABAPUTIL_FM`
                                                            t_interface = interface( )
@@ -9460,19 +13957,21 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
                                                  CHANGING  t_param     = lt_param ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_param ) ).
-    LOOP AT lt_param INTO DATA(ls_param).
+    LOOP AT lt_param INTO ls_param.
       cl_abap_unit_assert=>assert_equals( exp = `QNAME`
                                           act = ls_param-name ).
       cl_abap_unit_assert=>assert_equals( exp = abap_func_exporting
                                           act = ls_param-kind ).
       ASSIGN ls_param-value->* TO <value>.
+      temp761 = <value>.
       cl_abap_unit_assert=>assert_equals( exp = `AB*`
-                                          act = CONV string( <value> ) ).
+                                          act = temp761 ).
     ENDLOOP.
   ENDMETHOD.
 
   METHOD param_set_unknown.
     DATA lt_param TYPE abap_func_parmbind_tab.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
 
     TRY.
         zabaputil_cl_util_util_context=>sys_fm_param_set( EXPORTING function    = `ZABAPUTIL_FM`
@@ -9481,7 +13980,7 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
                                                                value       = `000`
                                                      CHANGING  t_param     = lt_param ).
         cl_abap_unit_assert=>fail( `no exception for a parameter the module does not have` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `ZABAPUTIL_FM*CLIENT*` ).
     ENDTRY.
@@ -9490,6 +13989,7 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
 
   METHOD param_set_too_long.
     DATA lt_param TYPE abap_func_parmbind_tab.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
 
     " a value that does not fit is refused, not cut
     TRY.
@@ -9499,7 +13999,7 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
                                                                value       = `ABCDE`
                                                      CHANGING  t_param     = lt_param ).
         cl_abap_unit_assert=>fail( `no exception for a value longer than the parameter` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `ZABAPUTIL_FM*ABCDE*QNAME*` ).
     ENDTRY.
@@ -9507,21 +14007,37 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD subrc_zero.
+    DATA temp762 TYPE abap_func_excpbind_tab.
+    DATA temp763 LIKE LINE OF temp762.
+    CLEAR temp762.
+    temp763-name = `OTHERS`.
+    temp763-value = 1.
+    INSERT temp763 INTO TABLE temp762.
     zabaputil_cl_util_util_context=>sys_fm_raise_subrc(
         function    = `ZABAPUTIL_FM`
         subrc       = 0
-        t_exception = VALUE #( ( name = `OTHERS` value = 1 ) ) ).
+        t_exception = temp762 ).
   ENDMETHOD.
 
   METHOD subrc_named.
-    DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `INVALID_PARAMETER` value = 1 )
-                                                        ( name = `SYSTEM_FAILED`     value = 2 ) ).
+    DATA temp764 TYPE abap_func_excpbind_tab.
+    DATA temp765 LIKE LINE OF temp764.
+    DATA lt_exception LIKE temp764.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
+    CLEAR temp764.
+    temp765-name = `INVALID_PARAMETER`.
+    temp765-value = 1.
+    INSERT temp765 INTO TABLE temp764.
+    temp765-name = `SYSTEM_FAILED`.
+    temp765-value = 2.
+    INSERT temp765 INTO TABLE temp764.
+    lt_exception = temp764.
     TRY.
         zabaputil_cl_util_util_context=>sys_fm_raise_subrc( function    = `ZABAPUTIL_FM`
                                                        subrc       = 2
                                                        t_exception = lt_exception ).
         cl_abap_unit_assert=>fail( `no exception for sy-subrc 2` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `ZABAPUTIL_FM raised SYSTEM_FAILED*` ).
     ENDTRY.
@@ -9538,25 +14054,46 @@ CLASS ltcl_fm_wrappers IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD return_error_raises.
-    DATA(lt_return) = VALUE zabaputil_cl_util_util_context=>ty_t_msg( ( type = `S` text = `saved` )
-                                                                 ( type = `E` text = `user is locked` ) ).
+    DATA temp766 TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    DATA temp767 LIKE LINE OF temp766.
+    DATA lt_return LIKE temp766.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
+    CLEAR temp766.
+    temp767-type = `S`.
+    temp767-text = `saved`.
+    INSERT temp767 INTO TABLE temp766.
+    temp767-type = `E`.
+    temp767-text = `user is locked`.
+    INSERT temp767 INTO TABLE temp766.
+    lt_return = temp766.
     TRY.
         zabaputil_cl_util_util_context=>sys_fm_raise_return( function = `ZABAPUTIL_FM`
                                                         t_return = lt_return ).
         cl_abap_unit_assert=>fail( `no exception for a message of type E` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `ZABAPUTIL_FM:*user is locked*` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD return_success_passes.
-    DATA(lt_return) = VALUE zabaputil_cl_util_util_context=>ty_t_msg( ( type = `S` text = `saved` )
-                                                                 ( type = `W` text = `check the value` ) ).
+    DATA temp768 TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    DATA temp769 LIKE LINE OF temp768.
+    DATA lt_return LIKE temp768.
+    DATA temp770 TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    CLEAR temp768.
+    temp769-type = `S`.
+    temp769-text = `saved`.
+    INSERT temp769 INTO TABLE temp768.
+    temp769-type = `W`.
+    temp769-text = `check the value`.
+    INSERT temp769 INTO TABLE temp768.
+    lt_return = temp768.
     zabaputil_cl_util_util_context=>sys_fm_raise_return( function = `ZABAPUTIL_FM`
                                                     t_return = lt_return ).
+    CLEAR temp770.
     zabaputil_cl_util_util_context=>sys_fm_raise_return( function = `ZABAPUTIL_FM`
-                                                    t_return = VALUE zabaputil_cl_util_util_context=>ty_t_msg( ) ).
+                                                    t_return = temp770 ).
   ENDMETHOD.
 
 ENDCLASS.
@@ -9583,7 +14120,7 @@ CLASS ltcl_bds DEFINITION FINAL
         prop_name  TYPE c LENGTH 32,
         prop_value TYPE c LENGTH 255,
       END OF ty_s_signature.
-    TYPES ty_t_signature TYPE STANDARD TABLE OF ty_s_signature WITH EMPTY KEY.
+    TYPES ty_t_signature TYPE STANDARD TABLE OF ty_s_signature WITH DEFAULT KEY.
     TYPES:
       BEGIN OF ty_s_component,
         doc_count  TYPE i,
@@ -9592,7 +14129,7 @@ CLASS ltcl_bds DEFINITION FINAL
         mimetype   TYPE c LENGTH 128,
         comp_size  TYPE i,
       END OF ty_s_component.
-    TYPES ty_t_component TYPE STANDARD TABLE OF ty_s_component WITH EMPTY KEY.
+    TYPES ty_t_component TYPE STANDARD TABLE OF ty_s_component WITH DEFAULT KEY.
 
     METHODS sample
       EXPORTING
@@ -9617,30 +14154,102 @@ CLASS ltcl_bds IMPLEMENTATION.
 
   METHOD sample.
     " two documents: a signature image and a PDF without a MIME type
-    signature = VALUE #(
-        ( doc_count = 1 doc_id = `DOC_A` comp_count = 1 prop_name = `DESCRIPTION`       prop_value = `Signature` )
-        ( doc_count = 1 doc_id = `DOC_A` comp_count = 1 prop_name = `BDS_DOCUMENTCLASS` prop_value = `PNG` )
-        ( doc_count = 1 doc_id = `DOC_A` comp_count = 1 prop_name = `BDS_DOCUMENTTYPE`  prop_value = `BDS_IMAGE` )
-        ( doc_count = 1 doc_id = `DOC_A` comp_count = 1 prop_name = `CREATED_BY`        prop_value = `DEVELOPER` )
-        ( doc_count = 1 doc_id = `DOC_A` comp_count = 1 prop_name = `CREATED_AT`        prop_value = `20261130101500` )
-        ( doc_count = 2 doc_id = `DOC_B` comp_count = 1 prop_name = `DESCRIPTION`       prop_value = `Offer` )
-        ( doc_count = 2 doc_id = `DOC_B` comp_count = 1 prop_name = `LAST_CHANGED_BY`   prop_value = `OTHER` ) ).
-    components = VALUE #(
-        ( doc_count = 1 comp_count = 1 comp_id = `SIGNATURE_4711.png` mimetype = `image/png` comp_size = 1234 )
-        ( doc_count = 2 comp_count = 1 comp_id = `offer.pdf`          comp_size = 50 )
-        ( doc_count = 2 comp_count = 2 comp_id = `offer_part2.pdf`    comp_size = 25 ) ).
+    DATA temp771 TYPE ltcl_bds=>ty_t_signature.
+    DATA temp772 LIKE LINE OF temp771.
+    DATA temp773 TYPE ltcl_bds=>ty_t_component.
+    DATA temp774 LIKE LINE OF temp773.
+    CLEAR temp771.
+    temp772-doc_count = 1.
+    temp772-doc_id = `DOC_A`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `DESCRIPTION`.
+    temp772-prop_value = `Signature`.
+    INSERT temp772 INTO TABLE temp771.
+    temp772-doc_count = 1.
+    temp772-doc_id = `DOC_A`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `BDS_DOCUMENTCLASS`.
+    temp772-prop_value = `PNG`.
+    INSERT temp772 INTO TABLE temp771.
+    temp772-doc_count = 1.
+    temp772-doc_id = `DOC_A`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `BDS_DOCUMENTTYPE`.
+    temp772-prop_value = `BDS_IMAGE`.
+    INSERT temp772 INTO TABLE temp771.
+    temp772-doc_count = 1.
+    temp772-doc_id = `DOC_A`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `CREATED_BY`.
+    temp772-prop_value = `DEVELOPER`.
+    INSERT temp772 INTO TABLE temp771.
+    temp772-doc_count = 1.
+    temp772-doc_id = `DOC_A`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `CREATED_AT`.
+    temp772-prop_value = `20261130101500`.
+    INSERT temp772 INTO TABLE temp771.
+    temp772-doc_count = 2.
+    temp772-doc_id = `DOC_B`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `DESCRIPTION`.
+    temp772-prop_value = `Offer`.
+    INSERT temp772 INTO TABLE temp771.
+    temp772-doc_count = 2.
+    temp772-doc_id = `DOC_B`.
+    temp772-comp_count = 1.
+    temp772-prop_name = `LAST_CHANGED_BY`.
+    temp772-prop_value = `OTHER`.
+    INSERT temp772 INTO TABLE temp771.
+    signature = temp771.
+    CLEAR temp773.
+    CLEAR temp774.
+    temp774-doc_count = 1.
+    temp774-comp_count = 1.
+    temp774-comp_id = `SIGNATURE_4711.png`.
+    temp774-mimetype = `image/png`.
+    temp774-comp_size = 1234.
+    INSERT temp774 INTO TABLE temp773.
+    CLEAR temp774.
+    temp774-doc_count = 2.
+    temp774-comp_count = 1.
+    temp774-comp_id = `offer.pdf`.
+    temp774-comp_size = 50.
+    INSERT temp774 INTO TABLE temp773.
+    CLEAR temp774.
+    temp774-doc_count = 2.
+    temp774-comp_count = 2.
+    temp774-comp_id = `offer_part2.pdf`.
+    temp774-comp_size = 25.
+    INSERT temp774 INTO TABLE temp773.
+    components = temp773.
   ENDMETHOD.
 
   METHOD docs_from_signature.
-    sample( IMPORTING signature  = DATA(lt_signature)
-                      components = DATA(lt_components) ).
+    DATA lt_signature TYPE ltcl_bds=>ty_t_signature.
+    DATA lt_components TYPE ltcl_bds=>ty_t_component.
+    DATA lt_doc TYPE zabaputil_cl_util_util_context=>ty_t_bds.
+    DATA ls_a LIKE LINE OF lt_doc.
+    FIELD-SYMBOLS <temp166> LIKE LINE OF lt_doc.
+    DATA temp167 LIKE sy-tabix.
+    DATA ls_b LIKE LINE OF lt_doc.
+    FIELD-SYMBOLS <temp168> LIKE LINE OF lt_doc.
+    DATA temp169 LIKE sy-tabix.
+    sample( IMPORTING signature  = lt_signature
+                      components = lt_components ).
 
-    DATA(lt_doc) = zabaputil_cl_util_util_context=>bds_docs( signature  = lt_signature
+    lt_doc = zabaputil_cl_util_util_context=>bds_docs( signature  = lt_signature
                                                         components = lt_components ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_doc ) ).
-    DATA(ls_a) = lt_doc[ 1 ].
+    temp167 = sy-tabix.
+    READ TABLE lt_doc INDEX 1 ASSIGNING <temp166>.
+    sy-tabix = temp167.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_a = <temp166>.
     cl_abap_unit_assert=>assert_equals( exp = `DOC_A`
                                         act = ls_a-doc_id ).
     cl_abap_unit_assert=>assert_equals( exp = `SIGNATURE_4711.png`
@@ -9664,7 +14273,13 @@ CLASS ltcl_bds IMPLEMENTATION.
 
     " two components: the first one names the document, the sizes add up,
     " the MIME type comes from the extension
-    DATA(ls_b) = lt_doc[ 2 ].
+    temp169 = sy-tabix.
+    READ TABLE lt_doc INDEX 2 ASSIGNING <temp168>.
+    sy-tabix = temp169.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_b = <temp168>.
     cl_abap_unit_assert=>assert_equals( exp = `offer.pdf`
                                         act = ls_b-file_name ).
     cl_abap_unit_assert=>assert_equals( exp = 75
@@ -9684,8 +14299,16 @@ CLASS ltcl_bds IMPLEMENTATION.
 
   METHOD doc_rows_one.
     DATA lv_found TYPE abap_bool.
-    sample( IMPORTING signature  = DATA(lt_signature)
-                      components = DATA(lt_components) ).
+    DATA lt_signature TYPE ltcl_bds=>ty_t_signature.
+    DATA lt_components TYPE ltcl_bds=>ty_t_component.
+    DATA ls_signature LIKE LINE OF lt_signature.
+      DATA temp775 TYPE string.
+    DATA ls_component LIKE LINE OF lt_components.
+    DATA temp776 TYPE string.
+    FIELD-SYMBOLS <temp170> LIKE LINE OF lt_components.
+    DATA temp171 LIKE sy-tabix.
+    sample( IMPORTING signature  = lt_signature
+                      components = lt_components ).
 
     " the second document, numbered as the only one
     zabaputil_cl_util_util_context=>bds_doc_rows( EXPORTING doc_id     = ` DOC_B `
@@ -9699,24 +14322,34 @@ CLASS ltcl_bds IMPLEMENTATION.
                                         act = lines( lt_signature ) ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_components ) ).
-    LOOP AT lt_signature INTO DATA(ls_signature).
+    LOOP AT lt_signature INTO ls_signature.
       cl_abap_unit_assert=>assert_equals( exp = 1
                                           act = ls_signature-doc_count ).
+      temp775 = ls_signature-doc_id.
       cl_abap_unit_assert=>assert_equals( exp = `DOC_B`
-                                          act = CONV string( ls_signature-doc_id ) ).
+                                          act = temp775 ).
     ENDLOOP.
-    LOOP AT lt_components INTO DATA(ls_component).
+    LOOP AT lt_components INTO ls_component.
       cl_abap_unit_assert=>assert_equals( exp = 1
                                           act = ls_component-doc_count ).
     ENDLOOP.
+    temp171 = sy-tabix.
+    READ TABLE lt_components INDEX 1 ASSIGNING <temp170>.
+    sy-tabix = temp171.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp776 = <temp170>-comp_id.
     cl_abap_unit_assert=>assert_equals( exp = `offer.pdf`
-                                        act = CONV string( lt_components[ 1 ]-comp_id ) ).
+                                        act = temp776 ).
   ENDMETHOD.
 
   METHOD doc_rows_unknown.
     DATA lv_found TYPE abap_bool.
-    sample( IMPORTING signature  = DATA(lt_signature)
-                      components = DATA(lt_components) ).
+    DATA lt_signature TYPE ltcl_bds=>ty_t_signature.
+    DATA lt_components TYPE ltcl_bds=>ty_t_component.
+    sample( IMPORTING signature  = lt_signature
+                      components = lt_components ).
 
     " a doc_id of another object, or none: nothing found, nothing cut
     zabaputil_cl_util_util_context=>bds_doc_rows( EXPORTING doc_id     = `DOC_OF_SOMEBODY_ELSE`
@@ -9739,7 +14372,12 @@ CLASS ltcl_bds IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD comp_missing.
-    DATA(ls_component) = VALUE ty_s_component( comp_id = ` a.png ` comp_size = 7 ).
+    DATA temp777 TYPE ty_s_component.
+    DATA ls_component LIKE temp777.
+    CLEAR temp777.
+    temp777-comp_id = ` a.png `.
+    temp777-comp_size = 7.
+    ls_component = temp777.
     cl_abap_unit_assert=>assert_equals( exp = `a.png`
                                         act = zabaputil_cl_util_util_context=>bds_comp( line = ls_component
                                                                                    name = `COMP_ID` ) ).
@@ -9751,6 +14389,7 @@ CLASS ltcl_bds IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD without_bds_raises.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     " no CL_BDS_DOCUMENT_SET here (ABAP Cloud or this runtime): every method
     " raises the one exception - never a dump, never an empty answer that
     " reads as "no documents"
@@ -9763,7 +14402,7 @@ CLASS ltcl_bds IMPLEMENTATION.
         zabaputil_cl_util_util_context=>bds_list( classname  = `ZMY_SIGNATURES`
                                              object_key = `4711` ).
         cl_abap_unit_assert=>fail( `bds_list without BDS must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx->get_text( ) ).
     ENDTRY.
     TRY.
@@ -9793,19 +14432,23 @@ CLASS ltcl_bds IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD save_without_file.
+        DATA temp778 TYPE xstring.
+        DATA temp779 TYPE xstring.
     TRY.
+        temp778 = `00`.
         zabaputil_cl_util_util_context=>bds_save( classname  = `ZMY_SIGNATURES`
                                              object_key = `4711`
                                              file_name  = `  `
-                                             content    = CONV xstring( `00` ) ).
+                                             content    = temp778 ).
         cl_abap_unit_assert=>fail( `bds_save without a file name must raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
     TRY.
+        temp779 = `00`.
         zabaputil_cl_util_util_context=>bds_save( classname  = `ZMY_SIGNATURES`
                                              object_key = `4711`
                                              file_name  = `signature.png`
-                                             content    = CONV xstring( `00` ) ).
+                                             content    = temp779 ).
         cl_abap_unit_assert=>fail( `bds_save without BDS must raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
@@ -9818,7 +14461,8 @@ CLASS ltcl_report_attri DEFINITION FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
     DATA mv_text  TYPE string.
-    DATA mt_range TYPE RANGE OF i.
+    TYPES temp42_3ea4044d0f TYPE RANGE OF i.
+DATA mt_range TYPE temp42_3ea4044d0f.
 
 ENDCLASS.
 
@@ -9888,21 +14532,83 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_alpha_in.
 
-    DATA(lt_range) = zabaputil_cl_util_util_context=>range_alpha_in(
-        VALUE #( ( sign = `I` option = `EQ` low = `4711` )
-                 ( sign = `I` option = `BT` low = `1` high = `99` )
-                 ( sign = `I` option = `CP` low = `47*` )
-                 ( sign = `E` option = `EQ` low = `MAT-1` ) ) ).
+    DATA temp780 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp781 LIKE LINE OF temp780.
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    FIELD-SYMBOLS <temp782> LIKE LINE OF lt_range.
+    DATA temp783 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp784> LIKE LINE OF lt_range.
+    DATA temp785 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp786> LIKE LINE OF lt_range.
+    DATA temp787 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp788> LIKE LINE OF lt_range.
+    DATA temp789 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp790> LIKE LINE OF lt_range.
+    DATA temp791 LIKE sy-tabix.
+    CLEAR temp780.
+    CLEAR temp781.
+    temp781-sign = `I`.
+    temp781-option = `EQ`.
+    temp781-low = `4711`.
+    INSERT temp781 INTO TABLE temp780.
+    CLEAR temp781.
+    temp781-sign = `I`.
+    temp781-option = `BT`.
+    temp781-low = `1`.
+    temp781-high = `99`.
+    INSERT temp781 INTO TABLE temp780.
+    CLEAR temp781.
+    temp781-sign = `I`.
+    temp781-option = `CP`.
+    temp781-low = `47*`.
+    INSERT temp781 INTO TABLE temp780.
+    CLEAR temp781.
+    temp781-sign = `E`.
+    temp781-option = `EQ`.
+    temp781-low = `MAT-1`.
+    INSERT temp781 INTO TABLE temp780.
+    lt_range = zabaputil_cl_util_util_context=>range_alpha_in(
+        temp780 ).
 
+    temp783 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp782>.
+    sy-tabix = temp783.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `0000004711`
-                                        act = lt_range[ 1 ]-low ).
+                                        act = <temp782>-low ).
+    temp785 = sy-tabix.
+    READ TABLE lt_range INDEX 2 ASSIGNING <temp784>.
+    sy-tabix = temp785.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `0000000099`
-                                        act = lt_range[ 2 ]-high ).
+                                        act = <temp784>-high ).
+    temp787 = sy-tabix.
+    READ TABLE lt_range INDEX 3 ASSIGNING <temp786>.
+    sy-tabix = temp787.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `47*`
-                                        act = lt_range[ 3 ]-low ).
+                                        act = <temp786>-low ).
+    temp789 = sy-tabix.
+    READ TABLE lt_range INDEX 4 ASSIGNING <temp788>.
+    sy-tabix = temp789.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `MAT-1`
-                                        act = lt_range[ 4 ]-low ).
-    cl_abap_unit_assert=>assert_initial( lt_range[ 1 ]-high ).
+                                        act = <temp788>-low ).
+    temp791 = sy-tabix.
+    READ TABLE lt_range INDEX 1 ASSIGNING <temp790>.
+    sy-tabix = temp791.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial( <temp790>-high ).
 
   ENDMETHOD.
 
@@ -9918,7 +14624,15 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_include_eq.
 
-    DATA(lt_range) = VALUE ty_t_range_i( ( sign = `I` option = `EQ` low = 5 ) ).
+    DATA temp792 TYPE ty_t_range_i.
+    DATA temp793 LIKE LINE OF temp792.
+    DATA lt_range LIKE temp792.
+    CLEAR temp792.
+    temp793-sign = `I`.
+    temp793-option = `EQ`.
+    temp793-low = 5.
+    INSERT temp793 INTO TABLE temp792.
+    lt_range = temp792.
 
     cl_abap_unit_assert=>assert_equals( exp = abap_true
                                         act = zabaputil_cl_util_util_context=>range_check( val   = 5
@@ -9931,7 +14645,16 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_include_bt.
 
-    DATA(lt_range) = VALUE ty_t_range_i( ( sign = `I` option = `BT` low = 10 high = 20 ) ).
+    DATA temp794 TYPE ty_t_range_i.
+    DATA temp795 LIKE LINE OF temp794.
+    DATA lt_range LIKE temp794.
+    CLEAR temp794.
+    temp795-sign = `I`.
+    temp795-option = `BT`.
+    temp795-low = 10.
+    temp795-high = 20.
+    INSERT temp795 INTO TABLE temp794.
+    lt_range = temp794.
 
     cl_abap_unit_assert=>assert_equals( exp = abap_true
                                         act = zabaputil_cl_util_util_context=>range_check( val   = 10
@@ -9947,8 +14670,22 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_exclude.
 
-    DATA(lt_range) = VALUE ty_t_range_i( ( sign = `I` option = `BT` low = 10 high = 20 )
-                                         ( sign = `E` option = `EQ` low = 15 ) ).
+    DATA temp796 TYPE ty_t_range_i.
+    DATA temp797 LIKE LINE OF temp796.
+    DATA lt_range LIKE temp796.
+    CLEAR temp796.
+    CLEAR temp797.
+    temp797-sign = `I`.
+    temp797-option = `BT`.
+    temp797-low = 10.
+    temp797-high = 20.
+    INSERT temp797 INTO TABLE temp796.
+    CLEAR temp797.
+    temp797-sign = `E`.
+    temp797-option = `EQ`.
+    temp797-low = 15.
+    INSERT temp797 INTO TABLE temp796.
+    lt_range = temp796.
 
     cl_abap_unit_assert=>assert_equals( exp = abap_true
                                         act = zabaputil_cl_util_util_context=>range_check( val   = 14
@@ -9961,7 +14698,15 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_only_exclude.
 
-    DATA(lt_range) = VALUE ty_t_range_i( ( sign = `E` option = `GT` low = 100 ) ).
+    DATA temp798 TYPE ty_t_range_i.
+    DATA temp799 LIKE LINE OF temp798.
+    DATA lt_range LIKE temp798.
+    CLEAR temp798.
+    temp799-sign = `E`.
+    temp799-option = `GT`.
+    temp799-low = 100.
+    INSERT temp799 INTO TABLE temp798.
+    lt_range = temp798.
 
     cl_abap_unit_assert=>assert_equals( exp = abap_true
                                         act = zabaputil_cl_util_util_context=>range_check( val   = 50
@@ -9975,7 +14720,15 @@ CLASS ltcl_report_ops IMPLEMENTATION.
   METHOD range_pattern.
 
     TYPES ty_t_range_c TYPE RANGE OF string.
-    DATA(lt_range) = VALUE ty_t_range_c( ( sign = `I` option = `CP` low = `L*` ) ).
+    DATA temp800 TYPE ty_t_range_c.
+    DATA temp801 LIKE LINE OF temp800.
+    DATA lt_range LIKE temp800.
+    CLEAR temp800.
+    temp801-sign = `I`.
+    temp801-option = `CP`.
+    temp801-low = `L*`.
+    INSERT temp801 INTO TABLE temp800.
+    lt_range = temp800.
 
     cl_abap_unit_assert=>assert_equals( exp = abap_true
                                         act = zabaputil_cl_util_util_context=>range_check( val   = `LH`
@@ -9988,9 +14741,27 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_to_text.
 
-    DATA(lt_range) = VALUE ty_t_range_i( ( sign = `I` option = `EQ` low = 5 )
-                                         ( sign = `I` option = `BT` low = 10 high = 20 )
-                                         ( sign = `E` option = `EQ` low = 15 ) ).
+    DATA temp802 TYPE ty_t_range_i.
+    DATA temp803 LIKE LINE OF temp802.
+    DATA lt_range LIKE temp802.
+    CLEAR temp802.
+    CLEAR temp803.
+    temp803-sign = `I`.
+    temp803-option = `EQ`.
+    temp803-low = 5.
+    INSERT temp803 INTO TABLE temp802.
+    CLEAR temp803.
+    temp803-sign = `I`.
+    temp803-option = `BT`.
+    temp803-low = 10.
+    temp803-high = 20.
+    INSERT temp803 INTO TABLE temp802.
+    CLEAR temp803.
+    temp803-sign = `E`.
+    temp803-option = `EQ`.
+    temp803-low = 15.
+    INSERT temp803 INTO TABLE temp802.
+    lt_range = temp802.
 
     cl_abap_unit_assert=>assert_equals( exp = `5; 10...20; !15`
                                         act = zabaputil_cl_util_util_context=>range_to_text( lt_range ) ).
@@ -9999,11 +14770,31 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
   METHOD range_to_text_more_lines.
 
-    DATA(lt_range) = VALUE ty_t_range_i( ( sign = `I` option = `EQ` low = 1 )
-                                         ( sign = `I` option = `EQ` low = 2 )
-                                         ( sign = `I` option = `EQ` low = 3 )
-                                         ( sign = `I` option = `EQ` low = 4 )
-                                         ( sign = `I` option = `EQ` low = 5 ) ).
+    DATA temp804 TYPE ty_t_range_i.
+    DATA temp805 LIKE LINE OF temp804.
+    DATA lt_range LIKE temp804.
+    CLEAR temp804.
+    temp805-sign = `I`.
+    temp805-option = `EQ`.
+    temp805-low = 1.
+    INSERT temp805 INTO TABLE temp804.
+    temp805-sign = `I`.
+    temp805-option = `EQ`.
+    temp805-low = 2.
+    INSERT temp805 INTO TABLE temp804.
+    temp805-sign = `I`.
+    temp805-option = `EQ`.
+    temp805-low = 3.
+    INSERT temp805 INTO TABLE temp804.
+    temp805-sign = `I`.
+    temp805-option = `EQ`.
+    temp805-low = 4.
+    INSERT temp805 INTO TABLE temp804.
+    temp805-sign = `I`.
+    temp805-option = `EQ`.
+    temp805-low = 5.
+    INSERT temp805 INTO TABLE temp804.
+    lt_range = temp804.
 
     cl_abap_unit_assert=>assert_equals( exp = `1; 2; 3 (+2)`
                                         act = zabaputil_cl_util_util_context=>range_to_text( lt_range ) ).
@@ -10025,10 +14816,15 @@ CLASS ltcl_report_ops IMPLEMENTATION.
   METHOD base64_round_trip.
 
     " one, two and three bytes of the last group - the padding of each
-    DATA(lv_x) = CONV xstring( `48656C6C6F2C20E282AC21` ).
+    DATA temp806 TYPE xstring.
+    DATA lv_x LIKE temp806.
+      DATA lv_part TYPE xstring.
+      DATA lv_b64 TYPE string.
+    temp806 = `48656C6C6F2C20E282AC21`.
+    lv_x = temp806.
     DO 3 TIMES.
-      DATA(lv_part) = lv_x(sy-index).
-      DATA(lv_b64) = zabaputil_cl_util_util_context=>conv_encode_x_base64( lv_part ).
+      lv_part = lv_x(sy-index).
+      lv_b64 = zabaputil_cl_util_util_context=>conv_encode_x_base64( lv_part ).
       cl_abap_unit_assert=>assert_equals( exp = lv_part
                                           act = zabaputil_cl_util_util_context=>conv_decode_x_base64( lv_b64 ) ).
     ENDDO.
@@ -10043,6 +14839,7 @@ CLASS ltcl_report_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD escape_xml.
+    DATA temp807 TYPE xstring.
 
     cl_abap_unit_assert=>assert_equals( exp = `plain text`
                                         act = zabaputil_cl_util_util_context=>c_escape_xml( `plain text` ) ).
@@ -10050,19 +14847,24 @@ CLASS ltcl_report_ops IMPLEMENTATION.
                                         act = zabaputil_cl_util_util_context=>c_escape_xml( `a & b <c> "d"` ) ).
     " A, form feed, B, tab, C, line feed: the form feed is no character of
     " XML 1.0 and goes, tab and line feed are character references
+    temp807 = `410C4209430A`.
     cl_abap_unit_assert=>assert_equals( exp = `AB&#x9;C&#xA;`
                                         act = zabaputil_cl_util_util_context=>c_escape_xml(
-                                                  zabaputil_cl_util_util_context=>conv_get_string_by_xstring( CONV xstring( `410C4209430A` ) ) ) ).
+                                                  zabaputil_cl_util_util_context=>conv_get_string_by_xstring( temp807 ) ) ).
 
   ENDMETHOD.
 
   METHOD url_unescape_x.
 
     " %XX a byte, a + stays, the rest UTF-8
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `6120622B63E282AC` )
+    DATA temp808 TYPE xstring.
+    DATA temp809 TYPE xstring.
+    temp808 = `6120622B63E282AC`.
+    cl_abap_unit_assert=>assert_equals( exp = temp808
                                         act = zabaputil_cl_util_util_context=>url_unescape_x( `a%20b+c%e2%82%AC` ) ).
     " no escape without two hex digits
-    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `255A5A2534` )
+    temp809 = `255A5A2534`.
+    cl_abap_unit_assert=>assert_equals( exp = temp809
                                         act = zabaputil_cl_util_util_context=>url_unescape_x( `%ZZ%4` ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>url_unescape_x( `` ) ).
 
@@ -10100,23 +14902,43 @@ CLASS ltcl_report_ops IMPLEMENTATION.
         id   TYPE i,
         name TYPE string,
       END OF ty_s_row.
-    DATA lt_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+    TYPES temp43 TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
+DATA lt_row TYPE temp43.
 
-    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_t_comp( lt_row ).
+    DATA lt_comp TYPE zabaputil_cl_util_util_context=>ty_t_comp.
+    FIELD-SYMBOLS <temp810> LIKE LINE OF lt_comp.
+    DATA temp811 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp812> LIKE LINE OF lt_comp.
+    DATA temp813 LIKE sy-tabix.
+    lt_comp = zabaputil_cl_util_util_context=>rtti_get_t_comp( lt_row ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_comp ) ).
+    temp811 = sy-tabix.
+    READ TABLE lt_comp INDEX 1 ASSIGNING <temp810>.
+    sy-tabix = temp811.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `ID`
-                                        act = lt_comp[ 1 ]-name ).
+                                        act = <temp810>-name ).
+    temp813 = sy-tabix.
+    READ TABLE lt_comp INDEX 2 ASSIGNING <temp812>.
+    sy-tabix = temp813.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `NAME`
-                                        act = lt_comp[ 2 ]-label ).
+                                        act = <temp812>-label ).
 
   ENDMETHOD.
 
   METHOD attri_name_by_ref.
 
-    DATA(lo_app) = NEW ltcl_report_attri( ).
-    DATA(lv_copy) = lo_app->mv_text.
+    DATA lo_app TYPE REF TO ltcl_report_attri.
+    DATA lv_copy LIKE lo_app->mv_text.
+    CREATE OBJECT lo_app TYPE ltcl_report_attri.
+    lv_copy = lo_app->mv_text.
 
     cl_abap_unit_assert=>assert_equals( exp = `MV_TEXT`
                                         act = zabaputil_cl_util_util_context=>attri_name_by_ref( app = lo_app
@@ -10133,19 +14955,27 @@ CLASS ltcl_report_ops IMPLEMENTATION.
 
     DATA lv_flag TYPE xsdboolean.
 
-    DATA(lt_fix) = zabaputil_cl_util_util_context=>rtti_get_fixed_values( cl_abap_typedescr=>describe_by_data( lv_flag ) ).
+    DATA lt_fix TYPE zabaputil_cl_util_util_context=>ty_t_fix_value.
+    DATA temp46 TYPE xsdboolean.
+    DATA temp29 LIKE sy-subrc.
+    lt_fix = zabaputil_cl_util_util_context=>rtti_get_fixed_values( cl_abap_typedescr=>describe_by_data( lv_flag ) ).
 
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_fix ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_fix[ low = `X` ] ) ) ).
+    READ TABLE lt_fix WITH KEY low = `X` TRANSPORTING NO FIELDS.
+    temp29 = sy-subrc.
+    temp46 = boolc( temp29 = 0 ).
+    cl_abap_unit_assert=>assert_true( temp46 ).
 
   ENDMETHOD.
 
   METHOD fixed_values_of_range.
 
-    DATA lt_range TYPE RANGE OF xsdboolean.
+    TYPES temp44 TYPE RANGE OF xsdboolean.
+DATA lt_range TYPE temp44.
 
-    DATA(lo_descr) = zabaputil_cl_util_util_context=>rtti_get_value_descr( lt_range ).
+    DATA lo_descr TYPE REF TO cl_abap_typedescr.
+    lo_descr = zabaputil_cl_util_util_context=>rtti_get_value_descr( lt_range ).
 
     cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>kind_elem
                                         act = lo_descr->kind ).
@@ -10187,7 +15017,8 @@ CLASS ltcl_report_ops IMPLEMENTATION.
   METHOD dtel_name_and_docu.
 
     DATA lv_carrid TYPE land1.
-    DATA lt_range  TYPE RANGE OF land1.
+    TYPES temp45 TYPE RANGE OF land1.
+DATA lt_range  TYPE temp45.
     DATA lv_local  TYPE c LENGTH 3.
 
     cl_abap_unit_assert=>assert_equals( act = zabaputil_cl_util_util_context=>rtti_get_dtel_name( lv_carrid )
@@ -10377,13 +15208,16 @@ CLASS ltcl_input_checks IMPLEMENTATION.
 
     DATA lv_date TYPE d VALUE '20240305'.
 
-    DATA(lv_pattern) = zabaputil_cl_util_util_context=>user_format_date_pattern( ).
+    DATA lv_pattern TYPE string.
+    DATA temp47 TYPE xsdboolean.
+    DATA lv_text TYPE string.
+    lv_pattern = zabaputil_cl_util_util_context=>user_format_date_pattern( ).
 
     " one of the six patterns, whatever the user of the test has
-    cl_abap_unit_assert=>assert_true( xsdbool( lv_pattern = `DD.MM.YYYY` OR lv_pattern = `MM/DD/YYYY` OR lv_pattern = `MM-DD-YYYY`
-                                               OR lv_pattern = `YYYY.MM.DD` OR lv_pattern = `YYYY/MM/DD` OR lv_pattern = `YYYY-MM-DD` ) ).
+    temp47 = boolc( lv_pattern = `DD.MM.YYYY` OR lv_pattern = `MM/DD/YYYY` OR lv_pattern = `MM-DD-YYYY` OR lv_pattern = `YYYY.MM.DD` OR lv_pattern = `YYYY/MM/DD` OR lv_pattern = `YYYY-MM-DD` ).
+    cl_abap_unit_assert=>assert_true( temp47 ).
     " and a date written with it is read back with it
-    DATA(lv_text) = zabaputil_cl_util_util_context=>conv_date_to_string( val    = lv_date
+    lv_text = zabaputil_cl_util_util_context=>conv_date_to_string( val    = lv_date
                                                                     format = lv_pattern ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_date_valid( val    = lv_text
                                                                                      format = lv_pattern ) ).
@@ -10424,28 +15258,53 @@ CLASS ltcl_bal_map IMPLEMENTATION.
   METHOD problem_class_in_meta.
 
     DATA ls_bal TYPE ty_s_bal_msg.
+    DATA ls_msg TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+    FIELD-SYMBOLS <temp814> LIKE LINE OF ls_msg-t_meta.
+    DATA temp815 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp816> LIKE LINE OF ls_msg-t_meta.
+    DATA temp817 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp818> LIKE LINE OF ls_msg-t_meta.
+    DATA temp819 LIKE sy-tabix.
 
     " a free text: no message class, the text is the first variable
     ls_bal-msgty     = `E`.
     ls_bal-msgv1     = `Something failed`.
     ls_bal-probclass = `2`.
-    DATA(ls_msg) = zabaputil_cl_util_util_context=>bal_std_map_msg( ls_bal ).
+    ls_msg = zabaputil_cl_util_util_context=>bal_std_map_msg( ls_bal ).
 
     cl_abap_unit_assert=>assert_equals( exp = `Something failed`
                                         act = ls_msg-text ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( ls_msg-t_meta ) ).
+    temp815 = sy-tabix.
+    READ TABLE ls_msg-t_meta INDEX 1 ASSIGNING <temp814>.
+    sy-tabix = temp815.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `PROBCLASS`
-                                        act = ls_msg-t_meta[ 1 ]-n ).
+                                        act = <temp814>-n ).
+    temp817 = sy-tabix.
+    READ TABLE ls_msg-t_meta INDEX 1 ASSIGNING <temp816>.
+    sy-tabix = temp817.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `2`
-                                        act = ls_msg-t_meta[ 1 ]-v ).
+                                        act = <temp816>-v ).
 
     " a message without a class given still says so: the entry is there, empty
     CLEAR ls_bal-probclass.
     ls_msg = zabaputil_cl_util_util_context=>bal_std_map_msg( ls_bal ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( ls_msg-t_meta ) ).
-    cl_abap_unit_assert=>assert_initial( ls_msg-t_meta[ 1 ]-v ).
+    temp819 = sy-tabix.
+    READ TABLE ls_msg-t_meta INDEX 1 ASSIGNING <temp818>.
+    sy-tabix = temp819.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial( <temp818>-v ).
 
   ENDMETHOD.
 
@@ -10457,10 +15316,11 @@ CLASS ltcl_bal_map IMPLEMENTATION.
         msgv1 TYPE c LENGTH 50,
       END OF ty_s_plain.
     DATA ls_plain TYPE ty_s_plain.
+    DATA ls_msg TYPE zabaputil_cl_util_util_context=>ty_s_msg.
 
     ls_plain-msgty = `I`.
     ls_plain-msgv1 = `Done`.
-    DATA(ls_msg) = zabaputil_cl_util_util_context=>bal_std_map_msg( ls_plain ).
+    ls_msg = zabaputil_cl_util_util_context=>bal_std_map_msg( ls_plain ).
 
     cl_abap_unit_assert=>assert_initial( ls_msg-t_meta ).
 
@@ -10478,7 +15338,7 @@ CLASS ltcl_report_helpers DEFINITION FINAL
         amount TYPE i,
         day    TYPE d,
       END OF ty_s_row.
-    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
 
     METHODS rows
       RETURNING
@@ -10508,25 +15368,67 @@ CLASS ltcl_report_helpers IMPLEMENTATION.
 
   METHOD rows.
 
-    result = VALUE #( ( name = `B` amount = 10 day = '20240105' )
-                      ( name = `A` amount = 2  day = '20240103' )
-                      ( name = `B` amount = 2  day = '20240101' )
-                      ( name = `A` amount = 10 day = '20240102' ) ).
+    DATA temp820 TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp821 LIKE LINE OF temp820.
+    CLEAR temp820.
+    temp821-name = `B`.
+    temp821-amount = 10.
+    temp821-day = '20240105'.
+    INSERT temp821 INTO TABLE temp820.
+    temp821-name = `A`.
+    temp821-amount = 2.
+    temp821-day = '20240103'.
+    INSERT temp821 INTO TABLE temp820.
+    temp821-name = `B`.
+    temp821-amount = 2.
+    temp821-day = '20240101'.
+    INSERT temp821 INTO TABLE temp820.
+    temp821-name = `A`.
+    temp821-amount = 10.
+    temp821-day = '20240102'.
+    INSERT temp821 INTO TABLE temp820.
+    result = temp820.
 
   ENDMETHOD.
 
   METHOD sort_by_order_two_fields.
 
-    DATA(lt_row) = rows( ).
+    DATA lt_row TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp822 TYPE abap_sortorder_tab.
+    DATA temp823 LIKE LINE OF temp822.
+    DATA temp824 TYPE ty_t_row.
+    DATA temp825 LIKE LINE OF temp824.
+    lt_row = rows( ).
+    CLEAR temp822.
+    CLEAR temp823.
+    temp823-name = `NAME`.
+    INSERT temp823 INTO TABLE temp822.
+    CLEAR temp823.
+    temp823-name = `AMOUNT`.
+    temp823-descending = abap_true.
+    INSERT temp823 INTO TABLE temp822.
     zabaputil_cl_util_util_context=>itab_sort_by_order(
-      EXPORTING order = VALUE #( ( name = `NAME` )
-                                 ( name = `AMOUNT` descending = abap_true ) )
+      EXPORTING order = temp822
       CHANGING  tab   = lt_row ).
 
-    cl_abap_unit_assert=>assert_equals( exp = VALUE ty_t_row( ( name = `A` amount = 10 day = '20240102' )
-                                                              ( name = `A` amount = 2  day = '20240103' )
-                                                              ( name = `B` amount = 10 day = '20240105' )
-                                                              ( name = `B` amount = 2  day = '20240101' ) )
+    CLEAR temp824.
+    temp825-name = `A`.
+    temp825-amount = 10.
+    temp825-day = '20240102'.
+    INSERT temp825 INTO TABLE temp824.
+    temp825-name = `A`.
+    temp825-amount = 2.
+    temp825-day = '20240103'.
+    INSERT temp825 INTO TABLE temp824.
+    temp825-name = `B`.
+    temp825-amount = 10.
+    temp825-day = '20240105'.
+    INSERT temp825 INTO TABLE temp824.
+    temp825-name = `B`.
+    temp825-amount = 2.
+    temp825-day = '20240101'.
+    INSERT temp825 INTO TABLE temp824.
+    cl_abap_unit_assert=>assert_equals( exp = temp824
                                         act = lt_row ).
 
   ENDMETHOD.
@@ -10534,61 +15436,172 @@ CLASS ltcl_report_helpers IMPLEMENTATION.
   METHOD sort_by_order_stable.
 
     " rows that are equal in the sort field keep their order, both ways
-    DATA(lt_row) = rows( ).
+    DATA lt_row TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp826 TYPE abap_sortorder_tab.
+    DATA temp827 LIKE LINE OF temp826.
+    FIELD-SYMBOLS <temp828> LIKE LINE OF lt_row.
+    DATA temp829 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp830> LIKE LINE OF lt_row.
+    DATA temp831 LIKE sy-tabix.
+    DATA temp832 TYPE abap_sortorder_tab.
+    DATA temp833 LIKE LINE OF temp832.
+    FIELD-SYMBOLS <temp834> LIKE LINE OF lt_row.
+    DATA temp835 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp836> LIKE LINE OF lt_row.
+    DATA temp837 LIKE sy-tabix.
+    lt_row = rows( ).
+    CLEAR temp826.
+    temp827-name = `name`.
+    INSERT temp827 INTO TABLE temp826.
     zabaputil_cl_util_util_context=>itab_sort_by_order(
-      EXPORTING order = VALUE #( ( name = `name` ) )
+      EXPORTING order = temp826
       CHANGING  tab   = lt_row ).
+    temp829 = sy-tabix.
+    READ TABLE lt_row INDEX 1 ASSIGNING <temp828>.
+    sy-tabix = temp829.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240103'
-                                        act = lt_row[ 1 ]-day ).
+                                        act = <temp828>-day ).
+    temp831 = sy-tabix.
+    READ TABLE lt_row INDEX 2 ASSIGNING <temp830>.
+    sy-tabix = temp831.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240102'
-                                        act = lt_row[ 2 ]-day ).
+                                        act = <temp830>-day ).
 
     lt_row = rows( ).
+    CLEAR temp832.
+    temp833-name = `NAME`.
+    temp833-descending = abap_true.
+    INSERT temp833 INTO TABLE temp832.
     zabaputil_cl_util_util_context=>itab_sort_by_order(
-      EXPORTING order = VALUE #( ( name = `NAME` descending = abap_true ) )
+      EXPORTING order = temp832
       CHANGING  tab   = lt_row ).
+    temp835 = sy-tabix.
+    READ TABLE lt_row INDEX 1 ASSIGNING <temp834>.
+    sy-tabix = temp835.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240105'
-                                        act = lt_row[ 1 ]-day ).
+                                        act = <temp834>-day ).
+    temp837 = sy-tabix.
+    READ TABLE lt_row INDEX 2 ASSIGNING <temp836>.
+    sy-tabix = temp837.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240101'
-                                        act = lt_row[ 2 ]-day ).
+                                        act = <temp836>-day ).
 
   ENDMETHOD.
 
   METHOD sort_by_order_typed.
 
     " a number is compared as a number (2 before 10), a date as a date
-    DATA(lt_row) = rows( ).
+    DATA lt_row TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp838 TYPE abap_sortorder_tab.
+    DATA temp839 LIKE LINE OF temp838.
+    FIELD-SYMBOLS <temp840> LIKE LINE OF lt_row.
+    DATA temp841 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp842> LIKE LINE OF lt_row.
+    DATA temp843 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp844> LIKE LINE OF lt_row.
+    DATA temp845 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp846> LIKE LINE OF lt_row.
+    DATA temp847 LIKE sy-tabix.
+    lt_row = rows( ).
+    CLEAR temp838.
+    CLEAR temp839.
+    temp839-name = `AMOUNT`.
+    INSERT temp839 INTO TABLE temp838.
+    CLEAR temp839.
+    temp839-name = `DAY`.
+    temp839-descending = abap_true.
+    INSERT temp839 INTO TABLE temp838.
     zabaputil_cl_util_util_context=>itab_sort_by_order(
-      EXPORTING order = VALUE #( ( name = `AMOUNT` )
-                                 ( name = `DAY` descending = abap_true ) )
+      EXPORTING order = temp838
       CHANGING  tab   = lt_row ).
+    temp841 = sy-tabix.
+    READ TABLE lt_row INDEX 1 ASSIGNING <temp840>.
+    sy-tabix = temp841.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240103'
-                                        act = lt_row[ 1 ]-day ).
+                                        act = <temp840>-day ).
+    temp843 = sy-tabix.
+    READ TABLE lt_row INDEX 2 ASSIGNING <temp842>.
+    sy-tabix = temp843.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240101'
-                                        act = lt_row[ 2 ]-day ).
+                                        act = <temp842>-day ).
+    temp845 = sy-tabix.
+    READ TABLE lt_row INDEX 3 ASSIGNING <temp844>.
+    sy-tabix = temp845.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240105'
-                                        act = lt_row[ 3 ]-day ).
+                                        act = <temp844>-day ).
+    temp847 = sy-tabix.
+    READ TABLE lt_row INDEX 4 ASSIGNING <temp846>.
+    sy-tabix = temp847.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240102'
-                                        act = lt_row[ 4 ]-day ).
+                                        act = <temp846>-day ).
 
   ENDMETHOD.
 
   METHOD sort_by_order_unknown.
 
     " a field the rows do not have is skipped, no order leaves the table
-    DATA(lt_row) = rows( ).
+    DATA lt_row TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp848 TYPE abap_sortorder_tab.
+    DATA temp849 LIKE LINE OF temp848.
+    FIELD-SYMBOLS <temp850> LIKE LINE OF lt_row.
+    DATA temp851 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp852> LIKE LINE OF lt_row.
+    DATA temp853 LIKE sy-tabix.
+    DATA temp854 TYPE abap_sortorder_tab.
+    lt_row = rows( ).
+    CLEAR temp848.
+    temp849-name = `NO_SUCH_FIELD`.
+    INSERT temp849 INTO TABLE temp848.
+    temp849-name = `DAY`.
+    INSERT temp849 INTO TABLE temp848.
     zabaputil_cl_util_util_context=>itab_sort_by_order(
-      EXPORTING order = VALUE #( ( name = `NO_SUCH_FIELD` )
-                                 ( name = `DAY` ) )
+      EXPORTING order = temp848
       CHANGING  tab   = lt_row ).
+    temp851 = sy-tabix.
+    READ TABLE lt_row INDEX 1 ASSIGNING <temp850>.
+    sy-tabix = temp851.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240101'
-                                        act = lt_row[ 1 ]-day ).
+                                        act = <temp850>-day ).
+    temp853 = sy-tabix.
+    READ TABLE lt_row INDEX 4 ASSIGNING <temp852>.
+    sy-tabix = temp853.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = '20240105'
-                                        act = lt_row[ 4 ]-day ).
+                                        act = <temp852>-day ).
 
     lt_row = rows( ).
+    CLEAR temp854.
     zabaputil_cl_util_util_context=>itab_sort_by_order(
-      EXPORTING order = VALUE #( )
+      EXPORTING order = temp854
       CHANGING  tab   = lt_row ).
     cl_abap_unit_assert=>assert_equals( exp = rows( )
                                         act = lt_row ).
@@ -10598,14 +15611,31 @@ CLASS ltcl_report_helpers IMPLEMENTATION.
   METHOD sort_index_subset.
 
     " only the numbers handed in are sorted - the table stays as it is
-    DATA(lt_row) = rows( ).
-    DATA(lt_index) = VALUE zabaputil_cl_util_util_context=>ty_t_index( ( 1 ) ( 3 ) ( 4 ) ).
+    DATA lt_row TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp855 TYPE zabaputil_cl_util_util_context=>ty_t_index.
+    DATA lt_index LIKE temp855.
+    DATA temp857 TYPE abap_sortorder_tab.
+    DATA temp858 LIKE LINE OF temp857.
+    DATA temp859 TYPE zabaputil_cl_util_util_context=>ty_t_index.
+    lt_row = rows( ).
+    CLEAR temp855.
+    INSERT 1 INTO TABLE temp855.
+    INSERT 3 INTO TABLE temp855.
+    INSERT 4 INTO TABLE temp855.
+    lt_index = temp855.
+    CLEAR temp857.
+    temp858-name = `DAY`.
+    INSERT temp858 INTO TABLE temp857.
     zabaputil_cl_util_util_context=>itab_sort_index(
       EXPORTING tab   = lt_row
-                order = VALUE #( ( name = `DAY` ) )
+                order = temp857
       CHANGING  index = lt_index ).
 
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_t_index( ( 3 ) ( 4 ) ( 1 ) )
+    CLEAR temp859.
+    INSERT 3 INTO TABLE temp859.
+    INSERT 4 INTO TABLE temp859.
+    INSERT 1 INTO TABLE temp859.
+    cl_abap_unit_assert=>assert_equals( exp = temp859
                                         act = lt_index ).
     cl_abap_unit_assert=>assert_equals( exp = rows( )
                                         act = lt_row ).
@@ -10614,20 +15644,42 @@ CLASS ltcl_report_helpers IMPLEMENTATION.
 
   METHOD sort_index_nothing.
 
-    DATA(lt_row) = rows( ).
-    DATA(lt_index) = VALUE zabaputil_cl_util_util_context=>ty_t_index( ( 2 ) ).
+    DATA lt_row TYPE ltcl_report_helpers=>ty_t_row.
+    DATA temp861 TYPE zabaputil_cl_util_util_context=>ty_t_index.
+    DATA lt_index LIKE temp861.
+    DATA temp863 TYPE abap_sortorder_tab.
+    DATA temp864 LIKE LINE OF temp863.
+    DATA temp865 TYPE zabaputil_cl_util_util_context=>ty_t_index.
+    DATA temp867 TYPE zabaputil_cl_util_util_context=>ty_t_index.
+    DATA temp869 TYPE abap_sortorder_tab.
+    DATA temp870 LIKE LINE OF temp869.
+    lt_row = rows( ).
+    CLEAR temp861.
+    INSERT 2 INTO TABLE temp861.
+    lt_index = temp861.
+    CLEAR temp863.
+    temp864-name = `DAY`.
+    INSERT temp864 INTO TABLE temp863.
     zabaputil_cl_util_util_context=>itab_sort_index(
       EXPORTING tab   = lt_row
-                order = VALUE #( ( name = `DAY` ) )
+                order = temp863
       CHANGING  index = lt_index ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE zabaputil_cl_util_util_context=>ty_t_index( ( 2 ) )
+    CLEAR temp865.
+    INSERT 2 INTO TABLE temp865.
+    cl_abap_unit_assert=>assert_equals( exp = temp865
                                         act = lt_index ).
 
     " a number that points at no row stays where it is
-    lt_index = VALUE #( ( 9 ) ( 1 ) ).
+    CLEAR temp867.
+    INSERT 9 INTO TABLE temp867.
+    INSERT 1 INTO TABLE temp867.
+    lt_index = temp867.
+    CLEAR temp869.
+    temp870-name = `DAY`.
+    INSERT temp870 INTO TABLE temp869.
     zabaputil_cl_util_util_context=>itab_sort_index(
       EXPORTING tab   = lt_row
-                order = VALUE #( ( name = `DAY` ) )
+                order = temp869
       CHANGING  index = lt_index ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( lt_index ) ).
@@ -10835,6 +15887,8 @@ ENDCLASS.
 CLASS ltcl_job_monitor_wf IMPLEMENTATION.
 
   METHOD request.
+    DATA temp871 TYPE zabaputil_cl_util_util_context=>ty_t_job_param.
+    CLEAR temp871.
     result = zabaputil_cl_util_util_context=>job_cloud_request(
                  template        = template
                  job_text        = ``
@@ -10846,16 +15900,17 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
                  period_days     = period_days
                  period_weeks    = period_weeks
                  period_months   = period_months
-                 t_param         = VALUE #( )
+                 t_param         = temp871
                  today           = '20270111'
                  tz              = `UTC` ).
   ENDMETHOD.
 
   METHOD cloud_no_template.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         request( template = `` ).
         cl_abap_unit_assert=>fail( `no exception without a template` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `job_submit:*template*` ).
     ENDTRY.
@@ -10867,7 +15922,8 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD cloud_immediate.
-    DATA(ls_request) = request( template = ` zmy_template ` ).
+    DATA ls_request TYPE zabaputil_cl_util_util_context=>ty_s_apj_request.
+    ls_request = request( template = ` zmy_template ` ).
     cl_abap_unit_assert=>assert_equals( exp = `ZMY_TEMPLATE`
                                         act = ls_request-template ).
     " without a text the job is described by its template
@@ -10883,7 +15939,8 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
     DATA lv_stamp TYPE p LENGTH 8 DECIMALS 0.
 
     " a start wins over start_immediate
-    DATA(ls_request) = request( start_date = '20270115'
+    DATA ls_request TYPE zabaputil_cl_util_util_context=>ty_s_apj_request.
+    ls_request = request( start_date = '20270115'
                                 start_time = '220000' ).
     lv_stamp = '20270115220000'.
     cl_abap_unit_assert=>assert_false( ls_request-start-start_immediately ).
@@ -10897,35 +15954,48 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD cloud_no_start.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         request( start_immediate = abap_false ).
         cl_abap_unit_assert=>fail( `no exception for a job without a start` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `job_submit:*start*` ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD cloud_period_days.
-    DATA(ls_request) = request( period_days = 2 ).
+    DATA ls_request TYPE zabaputil_cl_util_util_context=>ty_s_apj_request.
+    DATA temp872 TYPE string.
+    DATA temp873 TYPE i.
+    DATA temp874 TYPE string.
+    ls_request = request( period_days = 2 ).
     cl_abap_unit_assert=>assert_true( ls_request-periodic ).
+    temp872 = ls_request-scheduling-periodic_granularity.
     cl_abap_unit_assert=>assert_equals( exp = `D`
-                                        act = CONV string( ls_request-scheduling-periodic_granularity ) ).
+                                        act = temp872 ).
+    temp873 = ls_request-scheduling-periodic_value.
     cl_abap_unit_assert=>assert_equals( exp = 2
-                                        act = CONV i( ls_request-scheduling-periodic_value ) ).
+                                        act = temp873 ).
+    temp874 = ls_request-scheduling-timezone.
     cl_abap_unit_assert=>assert_equals( exp = `UTC`
-                                        act = CONV string( ls_request-scheduling-timezone ) ).
+                                        act = temp874 ).
     cl_abap_unit_assert=>assert_initial( ls_request-scheduling-weekday_info ).
   ENDMETHOD.
 
   METHOD cloud_period_weeks.
     " 2027-01-15 is a Friday
-    DATA(ls_request) = request( start_date   = '20270115'
+    DATA ls_request TYPE zabaputil_cl_util_util_context=>ty_s_apj_request.
+    DATA temp875 TYPE string.
+    DATA temp876 TYPE i.
+    ls_request = request( start_date   = '20270115'
                                 period_weeks = 1 ).
+    temp875 = ls_request-scheduling-periodic_granularity.
     cl_abap_unit_assert=>assert_equals( exp = `W`
-                                        act = CONV string( ls_request-scheduling-periodic_granularity ) ).
+                                        act = temp875 ).
+    temp876 = ls_request-scheduling-periodic_value.
     cl_abap_unit_assert=>assert_equals( exp = 1
-                                        act = CONV i( ls_request-scheduling-periodic_value ) ).
+                                        act = temp876 ).
     cl_abap_unit_assert=>assert_true( ls_request-scheduling-weekday_info-on_friday ).
     cl_abap_unit_assert=>assert_false( ls_request-scheduling-weekday_info-on_monday ).
     cl_abap_unit_assert=>assert_false( ls_request-scheduling-weekday_info-on_saturday ).
@@ -10936,10 +16006,11 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD cloud_period_refused.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         request( period_minutes = 30 ).
         cl_abap_unit_assert=>fail( `no exception for a period in minutes` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `job_submit:*days or weeks*` ).
     ENDTRY.
@@ -10965,47 +16036,209 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
     " a row without sign and option is I EQ - blank through a variable: the
     " literal space is no permitted value for a selection row (SAP check)
     DATA lv_blank TYPE c LENGTH 1.
-    DATA(lt_param) = zabaputil_cl_util_util_context=>job_cloud_params(
-                         VALUE #( ( name    = ` p_bukrs `
-                                    t_range = VALUE #( ( sign = lv_blank option = lv_blank low = `1000` ) ) )
-                                  ( name    = `S_DATE`
-                                    t_range = VALUE #( ( sign = `E` option = `BT` low = `20270101` high = `20270131` ) ) )
-                                  ( name    = `P_TEST` ) ) ).
+    DATA temp877 TYPE zabaputil_cl_util_util_context=>ty_t_job_param.
+    DATA temp878 LIKE LINE OF temp877.
+    DATA temp172 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp173 LIKE LINE OF temp172.
+    DATA temp174 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp175 LIKE LINE OF temp174.
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_job_param.
+    FIELD-SYMBOLS <temp879> LIKE LINE OF lt_param.
+    DATA temp880 LIKE sy-tabix.
+    DATA temp881 TYPE string.
+    FIELD-SYMBOLS <temp176> LIKE LINE OF lt_param.
+    DATA temp177 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp1> LIKE LINE OF <temp176>-t_range.
+    DATA temp2 LIKE sy-tabix.
+    DATA temp882 TYPE string.
+    FIELD-SYMBOLS <temp178> LIKE LINE OF lt_param.
+    DATA temp179 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF <temp178>-t_range.
+    DATA temp4 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp883> LIKE LINE OF lt_param.
+    DATA temp884 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp180> LIKE LINE OF <temp883>-t_range.
+    DATA temp181 LIKE sy-tabix.
+    DATA temp885 TYPE string.
+    FIELD-SYMBOLS <temp182> LIKE LINE OF lt_param.
+    DATA temp183 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF <temp182>-t_range.
+    DATA temp6 LIKE sy-tabix.
+    DATA temp886 TYPE string.
+    FIELD-SYMBOLS <temp184> LIKE LINE OF lt_param.
+    DATA temp185 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF <temp184>-t_range.
+    DATA temp8 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp887> LIKE LINE OF lt_param.
+    DATA temp888 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp186> LIKE LINE OF <temp887>-t_range.
+    DATA temp187 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp889> LIKE LINE OF lt_param.
+    DATA temp890 LIKE sy-tabix.
+    CLEAR temp877.
+    CLEAR temp878.
+    temp878-name = ` p_bukrs `.
+    CLEAR temp172.
+    temp173-sign = lv_blank.
+    temp173-option = lv_blank.
+    temp173-low = `1000`.
+    INSERT temp173 INTO TABLE temp172.
+    temp878-t_range = temp172.
+    INSERT temp878 INTO TABLE temp877.
+    CLEAR temp878.
+    temp878-name = `S_DATE`.
+    CLEAR temp174.
+    temp175-sign = `E`.
+    temp175-option = `BT`.
+    temp175-low = `20270101`.
+    temp175-high = `20270131`.
+    INSERT temp175 INTO TABLE temp174.
+    temp878-t_range = temp174.
+    INSERT temp878 INTO TABLE temp877.
+    CLEAR temp878.
+    temp878-name = `P_TEST`.
+    INSERT temp878 INTO TABLE temp877.
+    lt_param = zabaputil_cl_util_util_context=>job_cloud_params(
+                         temp877 ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lt_param ) ).
+    temp880 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp879>.
+    sy-tabix = temp880.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `P_BUKRS`
-                                        act = lt_param[ 1 ]-name ).
+                                        act = <temp879>-name ).
+    temp177 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp176>.
+    sy-tabix = temp177.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp2 = sy-tabix.
+    READ TABLE <temp176>-t_range INDEX 1 ASSIGNING <temp1>.
+    sy-tabix = temp2.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp881 = <temp1>-sign.
     cl_abap_unit_assert=>assert_equals( exp = `I`
-                                        act = CONV string( lt_param[ 1 ]-t_range[ 1 ]-sign ) ).
+                                        act = temp881 ).
+    temp179 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp178>.
+    sy-tabix = temp179.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp4 = sy-tabix.
+    READ TABLE <temp178>-t_range INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp882 = <temp3>-option.
     cl_abap_unit_assert=>assert_equals( exp = `EQ`
-                                        act = CONV string( lt_param[ 1 ]-t_range[ 1 ]-option ) ).
+                                        act = temp882 ).
+    temp884 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp883>.
+    sy-tabix = temp884.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp181 = sy-tabix.
+    READ TABLE <temp883>-t_range INDEX 1 ASSIGNING <temp180>.
+    sy-tabix = temp181.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `1000`
-                                        act = lt_param[ 1 ]-t_range[ 1 ]-low ).
+                                        act = <temp180>-low ).
+    temp183 = sy-tabix.
+    READ TABLE lt_param INDEX 2 ASSIGNING <temp182>.
+    sy-tabix = temp183.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp6 = sy-tabix.
+    READ TABLE <temp182>-t_range INDEX 1 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp885 = <temp5>-sign.
     cl_abap_unit_assert=>assert_equals( exp = `E`
-                                        act = CONV string( lt_param[ 2 ]-t_range[ 1 ]-sign ) ).
+                                        act = temp885 ).
+    temp185 = sy-tabix.
+    READ TABLE lt_param INDEX 2 ASSIGNING <temp184>.
+    sy-tabix = temp185.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp8 = sy-tabix.
+    READ TABLE <temp184>-t_range INDEX 1 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp886 = <temp7>-option.
     cl_abap_unit_assert=>assert_equals( exp = `BT`
-                                        act = CONV string( lt_param[ 2 ]-t_range[ 1 ]-option ) ).
+                                        act = temp886 ).
+    temp888 = sy-tabix.
+    READ TABLE lt_param INDEX 2 ASSIGNING <temp887>.
+    sy-tabix = temp888.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp187 = sy-tabix.
+    READ TABLE <temp887>-t_range INDEX 1 ASSIGNING <temp186>.
+    sy-tabix = temp187.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `20270131`
-                                        act = lt_param[ 2 ]-t_range[ 1 ]-high ).
-    cl_abap_unit_assert=>assert_initial( lt_param[ 3 ]-t_range ).
+                                        act = <temp186>-high ).
+    temp890 = sy-tabix.
+    READ TABLE lt_param INDEX 3 ASSIGNING <temp889>.
+    sy-tabix = temp890.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial( <temp889>-t_range ).
   ENDMETHOD.
 
   METHOD cloud_params_refused.
     DATA lv_blank TYPE c LENGTH 1.
+        DATA temp891 TYPE zabaputil_cl_util_util_context=>ty_t_job_param.
+        DATA temp892 LIKE LINE OF temp891.
+        DATA temp893 TYPE zabaputil_cl_util_util_context=>ty_t_job_param.
+        DATA temp894 LIKE LINE OF temp893.
+        DATA temp188 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+        DATA temp189 LIKE LINE OF temp188.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
-        zabaputil_cl_util_util_context=>job_cloud_params( VALUE #( ( name = ` ` ) ) ).
+        CLEAR temp891.
+        temp892-name = ` `.
+        INSERT temp892 INTO TABLE temp891.
+        zabaputil_cl_util_util_context=>job_cloud_params( temp891 ).
         cl_abap_unit_assert=>fail( `no exception for a row without a name` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
     TRY.
+        CLEAR temp893.
+        temp894-name = `P_TEXT`.
+        CLEAR temp188.
+        temp189-sign = lv_blank.
+        temp189-option = lv_blank.
+        temp189-low = repeat( val = `x`
+occ = 256 ).
+        INSERT temp189 INTO TABLE temp188.
+        temp894-t_range = temp188.
+        INSERT temp894 INTO TABLE temp893.
         zabaputil_cl_util_util_context=>job_cloud_params(
-            VALUE #( ( name    = `P_TEXT`
-                       t_range = VALUE #( ( sign   = lv_blank
-                                            option = lv_blank
-                                            low    = repeat( val = `x`
-                                                             occ = 256 ) ) ) ) ) ).
+            temp893 ).
         cl_abap_unit_assert=>fail( `no exception for a value of 256 characters` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `*P_TEXT*255*` ).
     ENDTRY.
@@ -11041,11 +16274,12 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD cancel_empty.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>job_cancel( jobname  = ``
                                                     jobcount = `` ).
         cl_abap_unit_assert=>fail( `no exception for an empty job` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                              exp = `job_cancel:*` ).
     ENDTRY.
@@ -11114,7 +16348,8 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         qdeep   TYPE i VALUE 7,
         errmess TYPE c LENGTH 73 VALUE `no connection`,
       END OF ls_row.
-    DATA(ls_queue) = zabaputil_cl_util_util_context=>qrfc_map_queue( ls_row ).
+    DATA ls_queue TYPE zabaputil_cl_util_util_context=>ty_s_qrfc_queue.
+    ls_queue = zabaputil_cl_util_util_context=>qrfc_map_queue( ls_row ).
     cl_abap_unit_assert=>assert_equals( exp = `100`
                                         act = ls_queue-client ).
     cl_abap_unit_assert=>assert_equals( exp = `ZQUEUE`
@@ -11148,7 +16383,10 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         arfcrhost  TYPE c LENGTH 20 VALUE `host01`,
         arfcmsg    TYPE c LENGTH 50 VALUE `partner not reached`,
       END OF ls_row.
-    DATA(ls_trfc) = zabaputil_cl_util_util_context=>trfc_map_row( ls_row ).
+    DATA ls_trfc TYPE zabaputil_cl_util_util_context=>ty_s_trfc.
+    DATA temp895 TYPE d.
+    DATA temp896 TYPE t.
+    ls_trfc = zabaputil_cl_util_util_context=>trfc_map_row( ls_row ).
     cl_abap_unit_assert=>assert_equals( exp = `0A0B0C0D123465A1B2C30001`
                                         act = ls_trfc-tid ).
     cl_abap_unit_assert=>assert_equals( exp = `00000002`
@@ -11163,9 +16401,11 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
                                         act = ls_trfc-error_text ).
     cl_abap_unit_assert=>assert_equals( exp = `DEVELOPER`
                                         act = ls_trfc-user ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270115' )
+    temp895 = '20270115'.
+    cl_abap_unit_assert=>assert_equals( exp = temp895
                                         act = ls_trfc-date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '101112' )
+    temp896 = '101112'.
+    cl_abap_unit_assert=>assert_equals( exp = temp896
                                         act = ls_trfc-time ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = ls_trfc-retries ).
@@ -11206,7 +16446,12 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         upddat TYPE d VALUE '20270116',
         updtim TYPE t VALUE '111213',
       END OF ls_row.
-    DATA(ls_idoc) = zabaputil_cl_util_util_context=>idoc_map_row( ls_row ).
+    DATA ls_idoc TYPE zabaputil_cl_util_util_context=>ty_s_idoc.
+    DATA temp897 TYPE d.
+    DATA temp898 TYPE t.
+    DATA temp899 TYPE d.
+    DATA temp900 TYPE t.
+    ls_idoc = zabaputil_cl_util_util_context=>idoc_map_row( ls_row ).
     cl_abap_unit_assert=>assert_equals( exp = `0000000000004711`
                                         act = ls_idoc-docnum ).
     cl_abap_unit_assert=>assert_equals( exp = `51`
@@ -11231,13 +16476,17 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
                                         act = ls_idoc-receiver_type ).
     cl_abap_unit_assert=>assert_equals( exp = `0000001000`
                                         act = ls_idoc-receiver_partner ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270115' )
+    temp897 = '20270115'.
+    cl_abap_unit_assert=>assert_equals( exp = temp897
                                         act = ls_idoc-created_date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '101112' )
+    temp898 = '101112'.
+    cl_abap_unit_assert=>assert_equals( exp = temp898
                                         act = ls_idoc-created_time ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270116' )
+    temp899 = '20270116'.
+    cl_abap_unit_assert=>assert_equals( exp = temp899
                                         act = ls_idoc-changed_date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '111213' )
+    temp900 = '111213'.
+    cl_abap_unit_assert=>assert_equals( exp = temp900
                                         act = ls_idoc-changed_time ).
   ENDMETHOD.
 
@@ -11293,12 +16542,17 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         stamid TYPE c LENGTH 20 VALUE `ZMSG`,
         stamno TYPE n LENGTH 3 VALUE `017`,
       END OF ls_row.
-    DATA(ls_status) = zabaputil_cl_util_util_context=>idoc_map_status( ls_row ).
+    DATA ls_status TYPE zabaputil_cl_util_util_context=>ty_s_idoc_status.
+    DATA temp901 TYPE d.
+    DATA temp902 TYPE t.
+    ls_status = zabaputil_cl_util_util_context=>idoc_map_status( ls_row ).
     cl_abap_unit_assert=>assert_equals( exp = `0000000000000002`
                                         act = ls_status-counter ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270115' )
+    temp901 = '20270115'.
+    cl_abap_unit_assert=>assert_equals( exp = temp901
                                         act = ls_status-date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '101112' )
+    temp902 = '101112'.
+    cl_abap_unit_assert=>assert_equals( exp = temp902
                                         act = ls_status-time ).
     cl_abap_unit_assert=>assert_equals( exp = `51`
                                         act = ls_status-status ).
@@ -11321,23 +16575,72 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD dump_flist.
-    DATA(lt_field) = zabaputil_cl_util_util_context=>dump_parse_flist( `FC014MESSAGE_TYPE_XAP008SAPLZFOOAI004ZINC` ).
+    DATA lt_field TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp903> LIKE LINE OF lt_field.
+    DATA temp904 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp905> LIKE LINE OF lt_field.
+    DATA temp906 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp907> LIKE LINE OF lt_field.
+    DATA temp908 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp909> LIKE LINE OF lt_field.
+    DATA temp910 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp911> LIKE LINE OF lt_field.
+    DATA temp912 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp913> LIKE LINE OF lt_field.
+    DATA temp914 LIKE sy-tabix.
+    lt_field = zabaputil_cl_util_util_context=>dump_parse_flist( `FC014MESSAGE_TYPE_XAP008SAPLZFOOAI004ZINC` ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lt_field ) ).
+    temp904 = sy-tabix.
+    READ TABLE lt_field INDEX 1 ASSIGNING <temp903>.
+    sy-tabix = temp904.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `FC`
-                                        act = lt_field[ 1 ]-n ).
+                                        act = <temp903>-n ).
+    temp906 = sy-tabix.
+    READ TABLE lt_field INDEX 1 ASSIGNING <temp905>.
+    sy-tabix = temp906.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `MESSAGE_TYPE_X`
-                                        act = lt_field[ 1 ]-v ).
+                                        act = <temp905>-v ).
+    temp908 = sy-tabix.
+    READ TABLE lt_field INDEX 2 ASSIGNING <temp907>.
+    sy-tabix = temp908.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `AP`
-                                        act = lt_field[ 2 ]-n ).
+                                        act = <temp907>-n ).
+    temp910 = sy-tabix.
+    READ TABLE lt_field INDEX 2 ASSIGNING <temp909>.
+    sy-tabix = temp910.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `SAPLZFOO`
-                                        act = lt_field[ 2 ]-v ).
+                                        act = <temp909>-v ).
+    temp912 = sy-tabix.
+    READ TABLE lt_field INDEX 3 ASSIGNING <temp911>.
+    sy-tabix = temp912.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `ZINC`
-                                        act = lt_field[ 3 ]-v ).
+                                        act = <temp911>-v ).
     " a value cut off at the end of the row, and what is no field list
     lt_field = zabaputil_cl_util_util_context=>dump_parse_flist( `FC020TIME_OUT` ).
+    temp914 = sy-tabix.
+    READ TABLE lt_field INDEX 1 ASSIGNING <temp913>.
+    sy-tabix = temp914.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `TIME_OUT`
-                                        act = lt_field[ 1 ]-v ).
+                                        act = <temp913>-v ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dump_parse_flist( `` ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dump_parse_flist( `no field list` ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dump_parse_flist( `FC` ) ).
@@ -11355,10 +16658,15 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         seqno TYPE c LENGTH 3 VALUE `000`,
         flist TYPE c LENGTH 200 VALUE `FC014MESSAGE_TYPE_XAP008SAPLZFOO`,
       END OF ls_row.
-    DATA(ls_dump) = zabaputil_cl_util_util_context=>dump_map_row( ls_row ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270115' )
+    DATA ls_dump TYPE zabaputil_cl_util_util_context=>ty_s_dump.
+    DATA temp915 TYPE d.
+    DATA temp916 TYPE t.
+    ls_dump = zabaputil_cl_util_util_context=>dump_map_row( ls_row ).
+    temp915 = '20270115'.
+    cl_abap_unit_assert=>assert_equals( exp = temp915
                                         act = ls_dump-date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '101112' )
+    temp916 = '101112'.
+    cl_abap_unit_assert=>assert_equals( exp = temp916
                                         act = ls_dump-time ).
     cl_abap_unit_assert=>assert_equals( exp = `host01_ABC_00`
                                         act = ls_dump-host ).
@@ -11377,7 +16685,15 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   METHOD searches_answer.
     " nothing that matches: no row - or the method raises, on ABAP Cloud
     " and in a runtime without the tables and modules
-    DATA(lt_none) = VALUE zabaputil_cl_util_util_context=>ty_t_range( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NONE` ) ).
+    DATA temp917 TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA temp918 LIKE LINE OF temp917.
+    DATA lt_none LIKE temp917.
+    CLEAR temp917.
+    temp918-sign = `I`.
+    temp918-option = `EQ`.
+    temp918-low = `ZABAPUTIL_NONE`.
+    INSERT temp918 INTO TABLE temp917.
+    lt_none = temp917.
     TRY.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>trfc_search( t_dest = lt_none ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
@@ -11406,19 +16722,29 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD wf_id.
+    DATA temp919 TYPE string_table.
+    DATA lt_bad LIKE temp919.
+    DATA lv_bad LIKE LINE OF lt_bad.
+          DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     cl_abap_unit_assert=>assert_equals( exp = `000000004711`
                                         act = zabaputil_cl_util_util_context=>wf_workitem_id( val    = ` 4711 `
                                                                                               method = `test` ) ).
     cl_abap_unit_assert=>assert_equals( exp = `123456789012`
                                         act = zabaputil_cl_util_util_context=>wf_workitem_id( val    = `123456789012`
                                                                                               method = `test` ) ).
-    DATA(lt_bad) = VALUE string_table( ( `` ) ( `0` ) ( `47a1` ) ( `1234567890123` ) ( `4711' OR '1` ) ).
-    LOOP AT lt_bad INTO DATA(lv_bad).
+    CLEAR temp919.
+    INSERT `` INTO TABLE temp919.
+    INSERT `0` INTO TABLE temp919.
+    INSERT `47a1` INTO TABLE temp919.
+    INSERT `1234567890123` INTO TABLE temp919.
+    INSERT `4711' OR '1` INTO TABLE temp919.
+    lt_bad = temp919.
+    LOOP AT lt_bad INTO lv_bad.
       TRY.
           zabaputil_cl_util_util_context=>wf_workitem_id( val    = lv_bad
                                                           method = `test` ).
           cl_abap_unit_assert=>fail( |no exception for { lv_bad }| ).
-        CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        CATCH zabaputil_cx_util_util_error INTO lx.
           cl_abap_unit_assert=>assert_char_cp( act = lx->get_text( )
                                                exp = `test:*` ).
       ENDTRY.
@@ -11431,17 +16757,36 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         msg_type TYPE c LENGTH 1,
         line     TYPE c LENGTH 132,
       END OF ty_s_line.
-    DATA lt_line TYPE STANDARD TABLE OF ty_s_line WITH EMPTY KEY.
+    TYPES temp46 TYPE STANDARD TABLE OF ty_s_line WITH DEFAULT KEY.
+DATA lt_line TYPE temp46.
+    DATA temp921 LIKE lt_line.
+    DATA temp922 LIKE LINE OF temp921.
+    DATA temp923 TYPE ty_s_line.
+    DATA temp924 TYPE ty_s_line.
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>wf_message_text( lt_line ) ).
-    lt_line = VALUE #( ( msg_type = `S` line = `Work item read` )
-                       ( msg_type = `I` line = `` )
-                       ( msg_type = `W` line = `Deadline missed` ) ).
+    CLEAR temp921.
+    temp922-msg_type = `S`.
+    temp922-line = `Work item read`.
+    INSERT temp922 INTO TABLE temp921.
+    temp922-msg_type = `I`.
+    temp922-line = ``.
+    INSERT temp922 INTO TABLE temp921.
+    temp922-msg_type = `W`.
+    temp922-line = `Deadline missed`.
+    INSERT temp922 INTO TABLE temp921.
+    lt_line = temp921.
     cl_abap_unit_assert=>assert_equals( exp = `Work item read; Deadline missed`
                                         act = zabaputil_cl_util_util_context=>wf_message_text( lt_line ) ).
     " the errors alone where there are any
-    INSERT VALUE #( msg_type = `E` line = `Work item is locked` ) INTO TABLE lt_line.
-    INSERT VALUE #( msg_type = `A` line = `No authorization` ) INTO TABLE lt_line.
+    CLEAR temp923.
+    temp923-msg_type = `E`.
+    temp923-line = `Work item is locked`.
+    INSERT temp923 INTO TABLE lt_line.
+    CLEAR temp924.
+    temp924-msg_type = `A`.
+    temp924-line = `No authorization`.
+    INSERT temp924 INTO TABLE lt_line.
     cl_abap_unit_assert=>assert_equals( exp = `Work item is locked; No authorization`
                                         act = zabaputil_cl_util_util_context=>wf_message_text( lt_line ) ).
   ENDMETHOD.
@@ -11461,7 +16806,12 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
         wi_led     TYPE d VALUE '20270120',
         wi_let     TYPE t VALUE '180000',
       END OF ls_row.
-    DATA(ls_item) = zabaputil_cl_util_util_context=>wf_map_item( ls_row ).
+    DATA ls_item TYPE zabaputil_cl_util_util_context=>ty_s_wf_item.
+    DATA temp925 TYPE d.
+    DATA temp926 TYPE t.
+    DATA temp927 TYPE d.
+    DATA temp928 TYPE t.
+    ls_item = zabaputil_cl_util_util_context=>wf_map_item( ls_row ).
     cl_abap_unit_assert=>assert_equals( exp = `000000004711`
                                         act = ls_item-workitem_id ).
     cl_abap_unit_assert=>assert_equals( exp = `TS00008267`
@@ -11472,13 +16822,17 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
                                         act = ls_item-status ).
     cl_abap_unit_assert=>assert_equals( exp = `5`
                                         act = ls_item-priority ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270115' )
+    temp925 = '20270115'.
+    cl_abap_unit_assert=>assert_equals( exp = temp925
                                         act = ls_item-created_date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '101112' )
+    temp926 = '101112'.
+    cl_abap_unit_assert=>assert_equals( exp = temp926
                                         act = ls_item-created_time ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV d( '20270120' )
+    temp927 = '20270120'.
+    cl_abap_unit_assert=>assert_equals( exp = temp927
                                         act = ls_item-due_date ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV t( '180000' )
+    temp928 = '180000'.
+    cl_abap_unit_assert=>assert_equals( exp = temp928
                                         act = ls_item-due_time ).
     cl_abap_unit_assert=>assert_equals( exp = `WF-BATCH`
                                         act = ls_item-creator ).
@@ -11491,17 +16845,50 @@ CLASS ltcl_job_monitor_wf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD wf_commit.
-    DATA(lt_param) = zabaputil_cl_util_util_context=>wf_commit_param( abap_true ).
+    DATA lt_param TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+    FIELD-SYMBOLS <temp929> LIKE LINE OF lt_param.
+    DATA temp930 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp931> LIKE LINE OF lt_param.
+    DATA temp932 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp933> LIKE LINE OF lt_param.
+    DATA temp934 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp935> LIKE LINE OF lt_param.
+    DATA temp936 LIKE sy-tabix.
+    lt_param = zabaputil_cl_util_util_context=>wf_commit_param( abap_true ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( lt_param ) ).
+    temp930 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp929>.
+    sy-tabix = temp930.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `DO_COMMIT`
-                                        act = lt_param[ 1 ]-n ).
+                                        act = <temp929>-n ).
+    temp932 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp931>.
+    sy-tabix = temp932.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `X`
-                                        act = lt_param[ 1 ]-v ).
+                                        act = <temp931>-v ).
     lt_param = zabaputil_cl_util_util_context=>wf_commit_param( abap_false ).
+    temp934 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp933>.
+    sy-tabix = temp934.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `DO_COMMIT`
-                                        act = lt_param[ 1 ]-n ).
-    cl_abap_unit_assert=>assert_initial( condense( lt_param[ 1 ]-v ) ).
+                                        act = <temp933>-n ).
+    temp936 = sy-tabix.
+    READ TABLE lt_param INDEX 1 ASSIGNING <temp935>.
+    sy-tabix = temp936.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial( condense( <temp935>-v ) ).
   ENDMETHOD.
 
   METHOD wf_calls_refuse.
@@ -11575,7 +16962,7 @@ CLASS ltcl_text_struct_ops DEFINITION FINAL
         carrid TYPE string,
         price  TYPE i,
       END OF ty_s_flight.
-    TYPES ty_t_flight TYPE STANDARD TABLE OF ty_s_flight WITH EMPTY KEY.
+    TYPES ty_t_flight TYPE STANDARD TABLE OF ty_s_flight WITH DEFAULT KEY.
 
     METHODS wrap_words                FOR TESTING RAISING cx_static_check.
     METHODS wrap_long_word            FOR TESTING RAISING cx_static_check.
@@ -11602,48 +16989,87 @@ ENDCLASS.
 CLASS ltcl_text_struct_ops IMPLEMENTATION.
 
   METHOD wrap_words.
-    DATA(lt_lines) = zabaputil_cl_util_util_context=>c_wrap( val   = `The quick brown fox jumps`
+    DATA lt_lines TYPE string_table.
+    DATA temp937 TYPE string_table.
+    DATA temp939 TYPE string_table.
+    lt_lines = zabaputil_cl_util_util_context=>c_wrap( val   = `The quick brown fox jumps`
                                                              width = 10 ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `The quick` ) ( `brown fox` ) ( `jumps` ) )
+    CLEAR temp937.
+    INSERT `The quick` INTO TABLE temp937.
+    INSERT `brown fox` INTO TABLE temp937.
+    INSERT `jumps` INTO TABLE temp937.
+    cl_abap_unit_assert=>assert_equals( exp = temp937
                                         act = lt_lines ).
     " several blanks in a row count as one
     lt_lines = zabaputil_cl_util_util_context=>c_wrap( val   = `one   two`
                                                        width = 20 ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `one two` ) )
+    CLEAR temp939.
+    INSERT `one two` INTO TABLE temp939.
+    cl_abap_unit_assert=>assert_equals( exp = temp939
                                         act = lt_lines ).
   ENDMETHOD.
 
   METHOD wrap_long_word.
-    DATA(lt_lines) = zabaputil_cl_util_util_context=>c_wrap( val   = `ab abcdefghij c`
+    DATA lt_lines TYPE string_table.
+    DATA temp941 TYPE string_table.
+    lt_lines = zabaputil_cl_util_util_context=>c_wrap( val   = `ab abcdefghij c`
                                                              width = 4 ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `ab` ) ( `abcd` ) ( `efgh` ) ( `ij c` ) )
+    CLEAR temp941.
+    INSERT `ab` INTO TABLE temp941.
+    INSERT `abcd` INTO TABLE temp941.
+    INSERT `efgh` INTO TABLE temp941.
+    INSERT `ij c` INTO TABLE temp941.
+    cl_abap_unit_assert=>assert_equals( exp = temp941
                                         act = lt_lines ).
   ENDMETHOD.
 
   METHOD wrap_line_feeds.
-    DATA(lv_text) = |first line{ cl_abap_char_utilities=>cr_lf }{ cl_abap_char_utilities=>newline }second|.
-    DATA(lt_lines) = zabaputil_cl_util_util_context=>c_wrap( val   = lv_text
+    DATA lv_text TYPE string.
+    DATA lt_lines TYPE string_table.
+    DATA temp943 TYPE string_table.
+    lv_text = |first line{ cl_abap_char_utilities=>cr_lf }{ cl_abap_char_utilities=>newline }second|.
+    lt_lines = zabaputil_cl_util_util_context=>c_wrap( val   = lv_text
                                                              width = 6 ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `first` ) ( `line` ) ( `` ) ( `second` ) )
+    CLEAR temp943.
+    INSERT `first` INTO TABLE temp943.
+    INSERT `line` INTO TABLE temp943.
+    INSERT `` INTO TABLE temp943.
+    INSERT `second` INTO TABLE temp943.
+    cl_abap_unit_assert=>assert_equals( exp = temp943
                                         act = lt_lines ).
   ENDMETHOD.
 
   METHOD wrap_edge_cases.
+    DATA temp945 TYPE string_table.
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_wrap( val   = ``
                                                                                  width = 10 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `a b c` ) )
+    CLEAR temp945.
+    INSERT `a b c` INTO TABLE temp945.
+    cl_abap_unit_assert=>assert_equals( exp = temp945
                                         act = zabaputil_cl_util_util_context=>c_wrap( val   = `a b c`
                                                                                       width = 0 ) ).
   ENDMETHOD.
 
   METHOD split_by_length.
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `abc` ) ( `def` ) ( `g` ) )
+    DATA temp947 TYPE string_table.
+    DATA temp949 TYPE string_table.
+    DATA temp951 TYPE string_table.
+    CLEAR temp947.
+    INSERT `abc` INTO TABLE temp947.
+    INSERT `def` INTO TABLE temp947.
+    INSERT `g` INTO TABLE temp947.
+    cl_abap_unit_assert=>assert_equals( exp = temp947
                                         act = zabaputil_cl_util_util_context=>c_split_by_length( val = `abcdefg`
                                                                                                  len = 3 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `abc` ) ( `def` ) )
+    CLEAR temp949.
+    INSERT `abc` INTO TABLE temp949.
+    INSERT `def` INTO TABLE temp949.
+    cl_abap_unit_assert=>assert_equals( exp = temp949
                                         act = zabaputil_cl_util_util_context=>c_split_by_length( val = `abcdef`
                                                                                                  len = 3 ) ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `abc` ) )
+    CLEAR temp951.
+    INSERT `abc` INTO TABLE temp951.
+    cl_abap_unit_assert=>assert_equals( exp = temp951
                                         act = zabaputil_cl_util_util_context=>c_split_by_length( val = `abc`
                                                                                                  len = 0 ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_split_by_length( val = ``
@@ -11651,19 +17077,39 @@ CLASS ltcl_text_struct_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD reverse.
-    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) ).
+    DATA temp953 TYPE string_table.
+    DATA lt_tab LIKE temp953.
+    DATA temp955 TYPE string_table.
+    DATA lt_empty TYPE string_table.
+    CLEAR temp953.
+    INSERT `a` INTO TABLE temp953.
+    INSERT `b` INTO TABLE temp953.
+    INSERT `c` INTO TABLE temp953.
+    lt_tab = temp953.
     zabaputil_cl_util_util_context=>itab_reverse( CHANGING tab = lt_tab ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `c` ) ( `b` ) ( `a` ) )
+    CLEAR temp955.
+    INSERT `c` INTO TABLE temp955.
+    INSERT `b` INTO TABLE temp955.
+    INSERT `a` INTO TABLE temp955.
+    cl_abap_unit_assert=>assert_equals( exp = temp955
                                         act = lt_tab ).
 
-    DATA lt_empty TYPE string_table.
     zabaputil_cl_util_util_context=>itab_reverse( CHANGING tab = lt_empty ).
     cl_abap_unit_assert=>assert_initial( lt_empty ).
   ENDMETHOD.
 
   METHOD contains_component.
-    DATA(lt_flights) = VALUE ty_t_flight( ( carrid = `LH` price = 100 )
-                                          ( carrid = `AA` price = 200 ) ).
+    DATA temp957 TYPE ty_t_flight.
+    DATA temp958 LIKE LINE OF temp957.
+    DATA lt_flights LIKE temp957.
+    CLEAR temp957.
+    temp958-carrid = `LH`.
+    temp958-price = 100.
+    INSERT temp958 INTO TABLE temp957.
+    temp958-carrid = `AA`.
+    temp958-price = 200.
+    INSERT temp958 INTO TABLE temp957.
+    lt_flights = temp957.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>itab_contains( tab       = lt_flights
                                                                                      fieldname = `carrid`
                                                                                      val       = `AA` ) ).
@@ -11679,7 +17125,12 @@ CLASS ltcl_text_struct_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD contains_table_line.
-    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ).
+    DATA temp959 TYPE string_table.
+    DATA lt_tab LIKE temp959.
+    CLEAR temp959.
+    INSERT `a` INTO TABLE temp959.
+    INSERT `b` INTO TABLE temp959.
+    lt_tab = temp959.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>itab_contains( tab = lt_tab
                                                                                      val = `b` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>itab_contains( tab       = lt_tab
@@ -11690,7 +17141,12 @@ CLASS ltcl_text_struct_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD struct_contains_value.
-    DATA(ls_flight) = VALUE ty_s_flight( carrid = `LH` price = 100 ).
+    DATA temp961 TYPE ty_s_flight.
+    DATA ls_flight LIKE temp961.
+    CLEAR temp961.
+    temp961-carrid = `LH`.
+    temp961-price = 100.
+    ls_flight = temp961.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_contains_value( struct = ls_flight
                                                                                            val    = `LH` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>data_contains_value( struct = ls_flight
@@ -11751,17 +17207,19 @@ CLASS ltcl_text_struct_ops IMPLEMENTATION.
 
   METHOD struct_text_not_charlike.
     DATA ls_mixed TYPE ty_s_mixed.
+        DATA lx_to_text TYPE REF TO zabaputil_cx_util_util_error.
+        DATA lx_to_struct TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         zabaputil_cl_util_util_context=>conv_struct_to_text( ls_mixed ).
         cl_abap_unit_assert=>fail( `a numeric component must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx_to_text).
+      CATCH zabaputil_cx_util_util_error INTO lx_to_text.
         cl_abap_unit_assert=>assert_not_initial( lx_to_text->get_text( ) ).
     ENDTRY.
     TRY.
         zabaputil_cl_util_util_context=>conv_text_to_struct( EXPORTING val    = `AB   1`
                                                              IMPORTING result = ls_mixed ).
         cl_abap_unit_assert=>fail( `a numeric component must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx_to_struct).
+      CATCH zabaputil_cx_util_util_error INTO lx_to_struct.
         cl_abap_unit_assert=>assert_not_initial( lx_to_struct->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
@@ -11793,44 +17251,51 @@ CLASS ltcl_text_struct_ops IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD fm_exists.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>sys_fm_check_exists( `` ) ).
         cl_abap_unit_assert=>assert_false(
             zabaputil_cl_util_util_context=>sys_fm_check_exists( `ZABAPUTIL_NO_SUCH_FUNCTION` ) ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         " ABAP Cloud, or a runtime without the function directory
         cl_abap_unit_assert=>assert_not_initial( lx->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD fm_text.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>sys_fm_get_text( `` ) ).
         cl_abap_unit_assert=>assert_initial(
             zabaputil_cl_util_util_context=>sys_fm_get_text( function = `ZABAPUTIL_NO_SUCH_FUNCTION`
                                                              langu    = `E` ) ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD tvarvc_unknown.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>param_get_tvarvc( `` ) ).
         cl_abap_unit_assert=>assert_initial(
             zabaputil_cl_util_util_context=>param_get_tvarvc( `ZABAPUTIL_NO_SUCH_VARIABLE` ) ).
         cl_abap_unit_assert=>assert_initial(
             zabaputil_cl_util_util_context=>param_get_tvarvc_range( `ZABAPUTIL_NO_SUCH_VARIABLE` ) ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
 
   METHOD work_process.
+        DATA ls_work_process TYPE zabaputil_cl_util_util_context=>ty_s_work_process.
+        DATA temp48 TYPE xsdboolean.
+        DATA lx TYPE REF TO zabaputil_cx_util_util_error.
     TRY.
-        DATA(ls_work_process) = zabaputil_cl_util_util_context=>context_get_work_process( ).
-        cl_abap_unit_assert=>assert_true( xsdbool( ls_work_process-number >= 0 ) ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        ls_work_process = zabaputil_cl_util_util_context=>context_get_work_process( ).
+        temp48 = boolc( ls_work_process-number >= 0 ).
+        cl_abap_unit_assert=>assert_true( temp48 ).
+      CATCH zabaputil_cx_util_util_error INTO lx.
         cl_abap_unit_assert=>assert_not_initial( lx->get_text( ) ).
     ENDTRY.
   ENDMETHOD.
@@ -11879,7 +17344,8 @@ CLASS ltcl_system_reads IMPLEMENTATION.
   METHOD table_info_name.
     " never raises: the name comes back, the fields where the dictionary
     " of the runtime answers - and nothing is read without a row
-    DATA(ls_info) = zabaputil_cl_util_util_context=>ddic_get_table_info( ` zabaputil_none ` ).
+    DATA ls_info TYPE zabaputil_cl_util_util_context=>ty_s_ddic_table_info.
+    ls_info = zabaputil_cl_util_util_context=>ddic_get_table_info( ` zabaputil_none ` ).
     cl_abap_unit_assert=>assert_equals( exp = `ZABAPUTIL_NONE`
                                         act = ls_info-tabname ).
     cl_abap_unit_assert=>assert_false( ls_info-found ).
@@ -11891,9 +17357,11 @@ CLASS ltcl_system_reads IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD find_tables_empty.
+        DATA temp962 TYPE zabaputil_cl_util_util_context=>ty_t_range.
     " an empty selection finds nothing, it does not read every table
     TRY.
-        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>ddic_find_tables( VALUE #( ) ) ).
+        CLEAR temp962.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>ddic_find_tables( temp962 ) ).
         cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
       CATCH zabaputil_cx_util_util_error.
         cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
@@ -11909,19 +17377,23 @@ CLASS ltcl_system_reads IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD client_current.
+      DATA temp963 TYPE string.
     " never raises - T000 may not be there
     cl_abap_unit_assert=>assert_equals( exp = `999`
                                         act = zabaputil_cl_util_util_context=>sys_get_client_settings( `999` )-client ).
     IF sy-mandt IS NOT INITIAL.
-      cl_abap_unit_assert=>assert_equals( exp = CONV string( sy-mandt )
+      temp963 = sy-mandt.
+      cl_abap_unit_assert=>assert_equals( exp = temp963
                                           act = zabaputil_cl_util_util_context=>sys_get_client_settings( )-client ).
     ENDIF.
   ENDMETHOD.
 
   METHOD bal_headers_empty.
+        DATA temp964 TYPE string_table.
     " no handle reads nothing - FOR ALL ENTRIES of an empty table would read all
     TRY.
-        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>bal_get_headers( VALUE #( ) ) ).
+        CLEAR temp964.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>bal_get_headers( temp964 ) ).
         cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
       CATCH zabaputil_cx_util_util_error.
         cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
@@ -11929,9 +17401,12 @@ CLASS ltcl_system_reads IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD bal_headers_unknown.
+        DATA temp965 TYPE string_table.
     TRY.
+        CLEAR temp965.
+        INSERT `ZABAPUTILNOSUCHHANDLE0` INTO TABLE temp965.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>bal_get_headers(
-                                                 VALUE #( ( `ZABAPUTILNOSUCHHANDLE0` ) ) ) ).
+                                                 temp965 ) ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
         " ABAP Cloud, or a runtime without the table
     ENDTRY.
@@ -11939,15 +17414,22 @@ CLASS ltcl_system_reads IMPLEMENTATION.
 
   METHOD bal_refresh_answers.
     " never raises: no handle, and a log that is not in memory
-    zabaputil_cl_util_util_context=>bal_refresh( VALUE #( ) ).
-    zabaputil_cl_util_util_context=>bal_refresh( VALUE #( ( `ZABAPUTILNOSUCHHANDLE0` ) ) ).
+    DATA temp967 TYPE string_table.
+    DATA temp968 TYPE string_table.
+    CLEAR temp967.
+    zabaputil_cl_util_util_context=>bal_refresh( temp967 ).
+    CLEAR temp968.
+    INSERT `ZABAPUTILNOSUCHHANDLE0` INTO TABLE temp968.
+    zabaputil_cl_util_util_context=>bal_refresh( temp968 ).
   ENDMETHOD.
 
   METHOD tr_keys_empty.
+        DATA temp970 TYPE zabaputil_cl_util_util_context=>ty_t_tr_table_key.
     " no row records nothing, whatever the task
     TRY.
+        CLEAR temp970.
         zabaputil_cl_util_util_context=>tr_add_table_keys( task  = `ZZZK900000`
-                                                           t_key = VALUE #( ) ).
+                                                           t_key = temp970 ).
         cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
       CATCH zabaputil_cx_util_util_error.
         cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
@@ -11956,9 +17438,11 @@ CLASS ltcl_system_reads IMPLEMENTATION.
 
   METHOD lock_owner_empty.
     " the owner is the user holding a foreign lock - no lock, no owner
-    DATA(lv_owner) = `before`.
+    DATA lv_owner TYPE string.
+    DATA lv_result TYPE abap_bool.
+    lv_owner = `before`.
     zabaputil_cl_util_util_context=>lock_call_function( EXPORTING val    = `ENQUEUE_EZABAPUTIL0`
-                                                        IMPORTING result = DATA(lv_result)
+                                                        IMPORTING result = lv_result
                                                                   owner  = lv_owner ).
     cl_abap_unit_assert=>assert_false( lv_result ).
     cl_abap_unit_assert=>assert_initial( lv_owner ).
@@ -12064,21 +17548,27 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
   METHOD number_decimal_comma.
 
+    DATA temp971 TYPE decfloat34.
+    DATA temp972 TYPE decfloat34.
+    DATA temp973 TYPE decfloat34.
+    temp971 = '1234.5'.
     cl_abap_unit_assert=>assert_equals( exp = `1.234,5`
                                         act = zabaputil_cl_util_util_context=>conv_number_to_string(
-                                                  val           = CONV decfloat34( '1234.5' )
+                                                  val           = temp971
                                                   decimals      = 1
                                                   sep_thousands = '.'
                                                   sep_decimal   = ',' ) ).
+    temp972 = '-1234567.891'.
     cl_abap_unit_assert=>assert_equals( exp = `-1.234.567,89`
                                         act = zabaputil_cl_util_util_context=>conv_number_to_string(
-                                                  val           = CONV decfloat34( '-1234567.891' )
+                                                  val           = temp972
                                                   decimals      = 2
                                                   sep_thousands = '.'
                                                   sep_decimal   = ',' ) ).
+    temp973 = '3.14'.
     cl_abap_unit_assert=>assert_equals( exp = `3,14`
                                         act = zabaputil_cl_util_util_context=>conv_number_to_string(
-                                                  val         = CONV decfloat34( '3.14' )
+                                                  val         = temp973
                                                   decimals    = 2
                                                   sep_decimal = ',' ) ).
     cl_abap_unit_assert=>assert_equals( exp = `1.000`
@@ -12092,14 +17582,18 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
   METHOD number_decimal_default.
 
     " without sep_decimal, and with an initial one, the dot stays
+    DATA temp974 TYPE decfloat34.
+    DATA temp975 TYPE decfloat34.
+    temp974 = '1234.5'.
     cl_abap_unit_assert=>assert_equals( exp = `1,234.5`
                                         act = zabaputil_cl_util_util_context=>conv_number_to_string(
-                                                  val           = CONV decfloat34( '1234.5' )
+                                                  val           = temp974
                                                   decimals      = 1
                                                   sep_thousands = ',' ) ).
+    temp975 = '3.14'.
     cl_abap_unit_assert=>assert_equals( exp = `3.14`
                                         act = zabaputil_cl_util_util_context=>conv_number_to_string(
-                                                  val         = CONV decfloat34( '3.14' )
+                                                  val         = temp975
                                                   decimals    = 2
                                                   sep_decimal = ' ' ) ).
 
@@ -12107,24 +17601,48 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
   METHOD statistics_population.
 
-    DATA lt_value TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES temp47 TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA lt_value TYPE temp47.
 
-    lt_value = VALUE #( ( 2 ) ( 4 ) ( 4 ) ( 4 ) ( 5 ) ( 5 ) ( 7 ) ( 9 ) ).
-    DATA(ls_stat) = zabaputil_cl_util_util_context=>num_get_statistics( lt_value ).
+    DATA temp976 LIKE lt_value.
+    DATA ls_stat TYPE zabaputil_cl_util_util_context=>ty_s_num_statistics.
+    DATA temp978 TYPE decfloat34.
+    DATA temp979 TYPE decfloat34.
+    DATA temp980 TYPE decfloat34.
+    DATA temp981 TYPE decfloat34.
+    DATA temp982 TYPE decfloat34.
+    DATA temp983 TYPE decfloat34.
+    CLEAR temp976.
+    INSERT 2 INTO TABLE temp976.
+    INSERT 4 INTO TABLE temp976.
+    INSERT 4 INTO TABLE temp976.
+    INSERT 4 INTO TABLE temp976.
+    INSERT 5 INTO TABLE temp976.
+    INSERT 5 INTO TABLE temp976.
+    INSERT 7 INTO TABLE temp976.
+    INSERT 9 INTO TABLE temp976.
+    lt_value = temp976.
+    ls_stat = zabaputil_cl_util_util_context=>num_get_statistics( lt_value ).
 
     cl_abap_unit_assert=>assert_equals( exp = 8
                                         act = ls_stat-count ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 40 )
+    temp978 = 40.
+    cl_abap_unit_assert=>assert_equals( exp = temp978
                                         act = ls_stat-sum ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 2 )
+    temp979 = 2.
+    cl_abap_unit_assert=>assert_equals( exp = temp979
                                         act = ls_stat-min ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 9 )
+    temp980 = 9.
+    cl_abap_unit_assert=>assert_equals( exp = temp980
                                         act = ls_stat-max ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 5 )
+    temp981 = 5.
+    cl_abap_unit_assert=>assert_equals( exp = temp981
                                         act = ls_stat-mean ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 2 )
+    temp982 = 2.
+    cl_abap_unit_assert=>assert_equals( exp = temp982
                                         act = ls_stat-deviation ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '0.4' )
+    temp983 = '0.4'.
+    cl_abap_unit_assert=>assert_equals( exp = temp983
                                         act = ls_stat-variation ).
 
   ENDMETHOD.
@@ -12132,47 +17650,86 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
   METHOD statistics_sample.
 
     TYPES ty_number TYPE p LENGTH 15 DECIMALS 3.
-    DATA lt_value TYPE STANDARD TABLE OF ty_number WITH EMPTY KEY.
+    TYPES temp48 TYPE STANDARD TABLE OF ty_number WITH DEFAULT KEY.
+DATA lt_value TYPE temp48.
 
-    lt_value = VALUE #( ( CONV #( 0 ) ) ( CONV #( 2 ) ) ( CONV #( 4 ) ) ).
-    DATA(ls_stat) = zabaputil_cl_util_util_context=>num_get_statistics( val    = lt_value
+    DATA temp984 LIKE lt_value.
+    DATA temp190 LIKE LINE OF temp984.
+    DATA temp191 LIKE LINE OF temp984.
+    DATA temp192 LIKE LINE OF temp984.
+    DATA ls_stat TYPE zabaputil_cl_util_util_context=>ty_s_num_statistics.
+    DATA temp986 TYPE decfloat34.
+    DATA temp987 TYPE decfloat34.
+    DATA temp988 TYPE decfloat34.
+    DATA temp989 LIKE lt_value.
+    DATA temp193 LIKE LINE OF temp989.
+    DATA lv_value TYPE ty_number.
+    DATA temp991 TYPE decfloat34.
+    DATA temp992 LIKE lt_value.
+    DATA temp194 LIKE LINE OF temp992.
+    DATA temp195 LIKE LINE OF temp992.
+    DATA temp994 TYPE decfloat34.
+    DATA temp995 TYPE decfloat34.
+    CLEAR temp984.
+    temp190 = 0.
+    INSERT temp190 INTO TABLE temp984.
+    temp191 = 2.
+    INSERT temp191 INTO TABLE temp984.
+    temp192 = 4.
+    INSERT temp192 INTO TABLE temp984.
+    lt_value = temp984.
+    ls_stat = zabaputil_cl_util_util_context=>num_get_statistics( val    = lt_value
                                                                         sample = abap_true ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 2 )
+    temp986 = 2.
+    cl_abap_unit_assert=>assert_equals( exp = temp986
                                         act = ls_stat-mean ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 2 )
+    temp987 = 2.
+    cl_abap_unit_assert=>assert_equals( exp = temp987
                                         act = ls_stat-deviation ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( 1 )
+    temp988 = 1.
+    cl_abap_unit_assert=>assert_equals( exp = temp988
                                         act = ls_stat-variation ).
 
     " one value has no sample deviation; a mean of zero no variation
-    lt_value = VALUE #( ( CONV #( 7 ) ) ).
+    CLEAR temp989.
+    temp193 = 7.
+    INSERT temp193 INTO TABLE temp989.
+    lt_value = temp989.
     ls_stat = zabaputil_cl_util_util_context=>num_get_statistics( val    = lt_value
                                                                   sample = abap_true ).
     cl_abap_unit_assert=>assert_initial( ls_stat-deviation ).
-    DATA lv_value TYPE ty_number.
     CLEAR lt_value.
     lv_value = '-1.5'.
     INSERT lv_value INTO TABLE lt_value.
     lv_value = '1.5'.
     INSERT lv_value INTO TABLE lt_value.
     ls_stat = zabaputil_cl_util_util_context=>num_get_statistics( lt_value ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1.5' )
+    temp991 = '1.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp991
                                         act = ls_stat-deviation ).
     cl_abap_unit_assert=>assert_initial( ls_stat-variation ).
 
     " a mean that is no integer
-    lt_value = VALUE #( ( CONV #( 1 ) ) ( CONV #( 2 ) ) ).
+    CLEAR temp992.
+    temp194 = 1.
+    INSERT temp194 INTO TABLE temp992.
+    temp195 = 2.
+    INSERT temp195 INTO TABLE temp992.
+    lt_value = temp992.
     ls_stat = zabaputil_cl_util_util_context=>num_get_statistics( lt_value ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '1.5' )
+    temp994 = '1.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp994
                                         act = ls_stat-mean ).
-    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( '0.5' )
+    temp995 = '0.5'.
+    cl_abap_unit_assert=>assert_equals( exp = temp995
                                         act = ls_stat-deviation ).
 
   ENDMETHOD.
 
   METHOD statistics_empty.
 
-    DATA lt_value TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES temp49 TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
+DATA lt_value TYPE temp49.
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>num_get_statistics( lt_value ) ).
 
@@ -12180,14 +17737,23 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
   METHOD periods_before_date.
 
-    DATA(lt_period) = zabaputil_cl_util_util_context=>cal_get_periods( date   = '20240315'
+    DATA lt_period TYPE string_table.
+    DATA temp996 TYPE string_table.
+    DATA temp998 TYPE string_table.
+    lt_period = zabaputil_cl_util_util_context=>cal_get_periods( date   = '20240315'
                                                                        months = 3 ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `202312` ) ( `202401` ) ( `202402` ) )
+    CLEAR temp996.
+    INSERT `202312` INTO TABLE temp996.
+    INSERT `202401` INTO TABLE temp996.
+    INSERT `202402` INTO TABLE temp996.
+    cl_abap_unit_assert=>assert_equals( exp = temp996
                                         act = lt_period ).
 
     lt_period = zabaputil_cl_util_util_context=>cal_get_periods( date   = '20240131'
                                                                  months = 1 ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `202312` ) )
+    CLEAR temp998.
+    INSERT `202312` INTO TABLE temp998.
+    cl_abap_unit_assert=>assert_equals( exp = temp998
                                         act = lt_period ).
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>cal_get_periods( date   = '20240315'
@@ -12197,10 +17763,15 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
   METHOD periods_with_current.
 
-    DATA(lt_period) = zabaputil_cl_util_util_context=>cal_get_periods( date         = '20240131'
+    DATA lt_period TYPE string_table.
+    DATA temp1000 TYPE string_table.
+    lt_period = zabaputil_cl_util_util_context=>cal_get_periods( date         = '20240131'
                                                                        months       = 2
                                                                        with_current = abap_true ).
-    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `202312` ) ( `202401` ) )
+    CLEAR temp1000.
+    INSERT `202312` INTO TABLE temp1000.
+    INSERT `202401` INTO TABLE temp1000.
+    cl_abap_unit_assert=>assert_equals( exp = temp1000
                                         act = lt_period ).
 
   ENDMETHOD.
@@ -12230,9 +17801,18 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
   METHOD split_any_default.
 
-    DATA(lv_text) = |A1, A2;A3\r\nA4\tA5  A6\n\n;|.
+    DATA lv_text TYPE string.
+    DATA temp1002 TYPE string_table.
+    lv_text = |A1, A2;A3\r\nA4\tA5  A6\n\n;|.
+    CLEAR temp1002.
+    INSERT `A1` INTO TABLE temp1002.
+    INSERT `A2` INTO TABLE temp1002.
+    INSERT `A3` INTO TABLE temp1002.
+    INSERT `A4` INTO TABLE temp1002.
+    INSERT `A5` INTO TABLE temp1002.
+    INSERT `A6` INTO TABLE temp1002.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE string_table( ( `A1` ) ( `A2` ) ( `A3` ) ( `A4` ) ( `A5` ) ( `A6` ) )
+        exp = temp1002
         act = zabaputil_cl_util_util_context=>c_split_any( lv_text ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_split_any( `` ) ).
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_split_any( ` ,; ` ) ).
@@ -12242,39 +17822,70 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
   METHOD split_any_custom.
 
     " the longer separator wins at the same place
+    DATA temp1004 TYPE string_table.
+    DATA temp196 TYPE string_table.
+    DATA temp1006 TYPE string_table.
+    DATA temp198 TYPE string_table.
+    CLEAR temp1004.
+    INSERT `a` INTO TABLE temp1004.
+    INSERT `b` INTO TABLE temp1004.
+    INSERT `c` INTO TABLE temp1004.
+    CLEAR temp196.
+    INSERT `:` INTO TABLE temp196.
+    INSERT `::` INTO TABLE temp196.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) )
+        exp = temp1004
         act = zabaputil_cl_util_util_context=>c_split_any( val   = `a::b:c`
-                                                           t_sep = VALUE #( ( `:` ) ( `::` ) ) ) ).
+                                                           t_sep = temp196 ) ).
     " parts are trimmed, a blank is no separator here
+    CLEAR temp1006.
+    INSERT `a b` INTO TABLE temp1006.
+    INSERT `c` INTO TABLE temp1006.
+    CLEAR temp198.
+    INSERT `|` INTO TABLE temp198.
     cl_abap_unit_assert=>assert_equals(
-        exp = VALUE string_table( ( `a b` ) ( `c` ) )
+        exp = temp1006
         act = zabaputil_cl_util_util_context=>c_split_any( val   = ` a b ||c `
-                                                           t_sep = VALUE #( ( `|` ) ) ) ).
+                                                           t_sep = temp198 ) ).
 
   ENDMETHOD.
 
   METHOD class_single.
 
+    DATA temp1008 TYPE zabaputil_cl_util_util_context=>ty_t_classes.
+    DATA temp1009 TYPE zabaputil_cl_util_util_context=>ty_t_classes.
+    DATA temp1010 LIKE LINE OF temp1009.
+    CLEAR temp1008.
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_class_single(
-                                             t_class = VALUE #( )
+                                             t_class = temp1008
                                              intf    = `ZIF_ANY` ) ).
+    CLEAR temp1009.
+    temp1010-classname = `zcl_one`.
+    INSERT temp1010 INTO TABLE temp1009.
+    temp1010-classname = `ZCL_ONE`.
+    INSERT temp1010 INTO TABLE temp1009.
     cl_abap_unit_assert=>assert_equals( exp = `ZCL_ONE`
                                         act = zabaputil_cl_util_util_context=>rtti_get_class_single(
-                                                  t_class = VALUE #( ( classname = `zcl_one` )
-                                                                     ( classname = `ZCL_ONE` ) )
+                                                  t_class = temp1009
                                                   intf    = `ZIF_ANY` ) ).
 
   ENDMETHOD.
 
   METHOD class_single_ambiguous.
+        DATA temp1011 TYPE zabaputil_cl_util_util_context=>ty_t_classes.
+        DATA temp1012 LIKE LINE OF temp1011.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_util_error.
 
     TRY.
-        zabaputil_cl_util_util_context=>rtti_get_class_single( t_class = VALUE #( ( classname = `ZCL_B` )
-                                                                                  ( classname = `ZCL_A` ) )
+        CLEAR temp1011.
+        temp1012-classname = `ZCL_B`.
+        INSERT temp1012 INTO TABLE temp1011.
+        temp1012-classname = `ZCL_A`.
+        INSERT temp1012 INTO TABLE temp1011.
+        zabaputil_cl_util_util_context=>rtti_get_class_single( t_class = temp1011
                                                                intf    = `ZIF_ANY` ).
         cl_abap_unit_assert=>fail( `two classes must raise` ).
-      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
         cl_abap_unit_assert=>assert_char_cp( exp = `*ZIF_ANY*ZCL_A, ZCL_B*`
                                              act = lx_error->get_text( ) ).
     ENDTRY.
@@ -12285,7 +17896,8 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
     DATA li_ajs TYPE REF TO zabaputil_if_util_ajs.
 
-    DATA(lo_object) = zabaputil_cl_util_util_context=>rtti_create_impl_intf( class = `zabaputil_cl_util_ajs`
+    DATA lo_object TYPE REF TO object.
+    lo_object = zabaputil_cl_util_util_context=>rtti_create_impl_intf( class = `zabaputil_cl_util_ajs`
                                                                              intf  = `ZABAPUTIL_IF_UTIL_AJS` ).
     cl_abap_unit_assert=>assert_bound( lo_object ).
     li_ajs ?= lo_object.
@@ -12359,7 +17971,8 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
 
   METHOD msg_worst_type_of_data.
 
-    DATA lt_bapiret TYPE STANDARD TABLE OF bapiret2 WITH DEFAULT KEY.
+    TYPES temp50 TYPE STANDARD TABLE OF bapiret2 WITH DEFAULT KEY.
+DATA lt_bapiret TYPE temp50.
     DATA ls_bapiret TYPE bapiret2.
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>msg_get_worst_type( lt_bapiret ) ).

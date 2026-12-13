@@ -309,3 +309,41 @@ CLASS ltcl_ai IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_hunt_c DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS answer_of_many_blocks FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_c IMPLEMENTATION.
+
+  METHOD answer_of_many_blocks.
+
+    " the text blocks in their order, also from the tenth on: by name they
+    " come as 1, 10, 11, 12, 2, ... and the answer was mixed
+    DATA(lv_blocks) = ``.
+    DO 12 TIMES.
+      IF sy-index = 3.
+        lv_blocks = |{ lv_blocks }\{"type":"thinking","thinking":"no part of the answer"\},|.
+      ENDIF.
+      lv_blocks = |{ lv_blocks }\{"type":"text","text":"{ sy-index }."\},|.
+    ENDDO.
+    lv_blocks = substring( val = lv_blocks
+                           len = strlen( lv_blocks ) - 1 ).
+
+    DATA(ls_answer) = zabaputil_cl_util_util_ai=>answer_parse(
+                          provider = `ANTHROPIC`
+                          body     = |\{"model":"m","content":[{ lv_blocks }],"stop_reason":"end_turn"\}| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `1.2.3.4.5.6.7.8.9.10.11.12.`
+                                        act = ls_answer-text ).
+    cl_abap_unit_assert=>assert_equals( exp = `end_turn`
+                                        act = ls_answer-stop_reason ).
+
+  ENDMETHOD.
+
+ENDCLASS.

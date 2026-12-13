@@ -479,12 +479,15 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
     "! at once, so val is not kept. The methods below (add_table( ),
     "! set_cell( ), merge( ), ...) write to the sheet added last. A name
     "! Excel does not take (longer than 31 characters, one of \ / ? * [ ] :,
-    "! a name the workbook has) is made valid.
+    "! an apostrophe in front or at the end, a name the workbook has) is
+    "! made valid.
     "! Raises on a workbook that was read (factory_by_xlsx( )), for a
     "! column of the layout that names no component of the rows and for a
     "! value of the layout Excel does not take (a zoom outside 10 to 400,
-    "! a colour, a start_cell). A sheet whose sheet layout raises is not
-    "! added: the next call needs an add_sheet( ) again.
+    "! a colour, a start_cell, a print_area that is no range, a password
+    "! of a protected sheet longer than 15 characters). A sheet whose
+    "! sheet layout raises is not added: the next call needs an
+    "! add_sheet( ) again.
     "! @parameter val    | the rows - not given: a sheet without a table
     "! @parameter name   | empty: Sheet1, Sheet2, ...
     "! @parameter layout | the table and the sheet (the fields below "the sheet")
@@ -717,9 +720,8 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
     "! the file of the workbook built with add_sheet( ).
     "! Closes the sheet added last: add_table( ), set_cell( ) and the
     "! like raise until the next add_sheet( ). A workbook without a sheet
-    "! gets an empty Sheet1. Raises for a workbook that was read, when
-    "! every sheet is hidden and for a print_area of the last sheet that
-    "! is no range.
+    "! gets an empty Sheet1. Raises for a workbook that was read and when
+    "! every sheet is hidden.
     "! @parameter result | the bytes of the .xlsx file, a ZIP archive
     METHODS get_xlsx
       RETURNING
@@ -923,7 +925,8 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
 
     "! A gives 1, AA gives 27 - of a cell address (`$AB$12`) the column.
     "! Never raises: letters beyond XFD, the last column of a sheet, are
-    "! not refused.
+    "! not refused, and of a word of more than six letters the number
+    "! stops growing far beyond that column.
     "! @parameter val    | the letters of a column or a cell address, upper or lower case, with or without $
     "! @parameter result | the number of the column, from 1; 0 when val holds no letter
     CLASS-METHODS column_to_number
@@ -2702,6 +2705,17 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
     IF layout-tab_color IS NOT INITIAL.
       color_get( layout-tab_color ).
     ENDIF.
+    " what the sheet is closed with is checked here as well: raised at the
+    " close, the next add_sheet( ) or get_xlsx( ) lost the whole sheet
+    IF layout-print_area IS NOT INITIAL.
+      area_parse( layout-print_area ).
+    ENDIF.
+    IF layout-protect = abap_true AND strlen( layout-password ) > 15.
+      " as protect_workbook( ): the hash of a longer password is none Excel takes
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `XLSX_PASSWORD - Excel's legacy protection takes a password of 15 characters at most`.
+    ENDIF.
 
     " frozen rows and columns: what lies above and left of the cell
     IF layout-freeze_cell IS NOT INITIAL.
@@ -2764,7 +2778,14 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
     IF layout-start_cell IS NOT INITIAL.
       DATA(lv_start_row) = digits_only( layout-start_cell ).
       lv_col0 = column_to_number( layout-start_cell ) - 1.
-      IF lv_col0 < 0 OR lv_start_row IS INITIAL OR strlen( lv_start_row ) > 7.
+      " one cell, as freeze_cell takes it: of a range (`B3:C4`) the digits
+      " were read as one row, and the table stood in row 34
+      DATA(lv_start) = replace( val  = to_upper( zabaputil_cl_util_util_context=>c_trim( layout-start_cell ) )
+                                sub  = `$`
+                                with = ``
+                                occ  = 0 ).
+      IF lv_col0 < 0 OR lv_start_row IS INITIAL OR strlen( lv_start_row ) > 7
+          OR lv_start <> |{ column_to_letters( lv_col0 + 1 ) }{ lv_start_row }|.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
             val = |XLSX_START_CELL - { layout-start_cell } is no cell of a sheet|.
@@ -4646,6 +4667,24 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
       result = substring( val = result
                           len = 31 ).
     ENDIF.
+    " nor an apostrophe in front or at the end, where it reads as the
+    " quote of the name in a reference - looked at after the cut
+    IF substring( val = result
+                  len = 1 ) = `'`.
+      result = replace( val  = result
+                        off  = 0
+                        len  = 1
+                        with = `_` ).
+    ENDIF.
+    lv_len = strlen( result ).
+    IF substring( val = result
+                  off = lv_len - 1
+                  len = 1 ) = `'`.
+      result = replace( val  = result
+                        off  = lv_len - 1
+                        len  = 1
+                        with = `_` ).
+    ENDIF.
 
     " a name the workbook has, whatever its case
     DATA(lv_base) = result.
@@ -5153,6 +5192,11 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
         ENDIF.
         CONTINUE.
       ENDIF.
+      IF result > 80000000.
+        " a word of seven letters and more (a defined name, a sheet name in
+        " front of a range) is no column: one more letter overflows an integer
+        RETURN.
+      ENDIF.
       result = result * 26 + lv_found + 1.
     ENDWHILE.
 
@@ -5491,7 +5535,9 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
             EXIT.
           ENDIF.
           lv_pos = lv_end + 1.
-        WHEN `\\` OR `_` OR `*`.
+        WHEN `\` OR `_` OR `*`.
+          " one backslash: a literal in backticks has no escape, two of
+          " them were never equal to the one character compared
           lv_pos = lv_pos + 1.
         WHEN `[`.
           lv_end = find( val = lv_code
@@ -6240,6 +6286,7 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
     DATA lv_abs_row TYPE abap_bool.
     DATA lv_pos     TYPE i.
     DATA lv_quote   TYPE abap_bool.
+    DATA lv_open    TYPE string.
     DATA lv_bracket TYPE i.
 
     " the parts of a formula that are no reference: a text in quotes, a
@@ -6247,8 +6294,11 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
     DATA(lv_end) = strlen( val ).
     WHILE lv_pos < lv_end.
       DATA(lv_char) = val+lv_pos(1).
-      IF lv_char = `"` OR lv_char = `'`.
+      " only the character that opened it closes it: the apostrophe in a
+      " text ("it's") left every reference behind it unmoved
+      IF ( lv_char = `"` OR lv_char = `'` ) AND ( lv_quote = abap_false OR lv_char = lv_open ).
         lv_quote = xsdbool( lv_quote = abap_false ).
+        lv_open = lv_char.
       ELSEIF lv_quote = abap_false AND lv_char = `[`.
         lv_bracket = lv_bracket + 1.
       ELSEIF lv_quote = abap_false AND lv_char = `]`.

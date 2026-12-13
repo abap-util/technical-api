@@ -15734,3 +15734,1979 @@ CLASS ltcl_fix_e IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+" one call per method with literal arguments and the value it returns:
+" the API pages take the call of a method from here
+CLASS ltcl_hunt_f DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    TYPES:
+      BEGIN OF ty_s_ret,
+        type       TYPE c LENGTH 1,
+        id         TYPE c LENGTH 20,
+        number     TYPE n LENGTH 3,
+        message    TYPE c LENGTH 220,
+        message_v1 TYPE c LENGTH 50,
+        message_v2 TYPE c LENGTH 50,
+        message_v3 TYPE c LENGTH 50,
+        message_v4 TYPE c LENGTH 50,
+      END OF ty_s_ret,
+      ty_t_ret TYPE STANDARD TABLE OF ty_s_ret WITH EMPTY KEY.
+
+    METHODS text_align               FOR TESTING RAISING cx_static_check.
+    METHODS xml_stringify_parse      FOR TESTING RAISING cx_static_check.
+    METHODS xml_srtti_descr          FOR TESTING RAISING cx_static_check.
+    METHODS entity_select            FOR TESTING RAISING cx_static_check.
+    METHODS uuid_get_c32             FOR TESTING RAISING cx_static_check.
+    METHODS uuid_get_c22             FOR TESTING RAISING cx_static_check.
+    METHODS uuid_get_c36             FOR TESTING RAISING cx_static_check.
+    METHODS app_get_url_source_code  FOR TESTING RAISING cx_static_check.
+    METHODS url_escape               FOR TESTING RAISING cx_static_check.
+    METHODS itab_filter_by_t_range   FOR TESTING RAISING cx_static_check.
+    METHODS itab_to_json             FOR TESTING RAISING cx_static_check.
+    METHODS itab_from_json           FOR TESTING RAISING cx_static_check.
+    METHODS itab_filter_check_field  FOR TESTING RAISING cx_static_check.
+    METHODS filter_get_data_by_multi FOR TESTING RAISING cx_static_check.
+    METHODS rtti_check_serializable  FOR TESTING RAISING cx_static_check.
+    METHODS rtti_typedescr_by_ref    FOR TESTING RAISING cx_static_check.
+    METHODS rtti_create_sel_tab_type FOR TESTING RAISING cx_static_check.
+    METHODS rtti_check_kind_dref     FOR TESTING RAISING cx_static_check.
+    METHODS rtti_check_boolean_descr FOR TESTING RAISING cx_static_check.
+    METHODS ui5_get_model_type       FOR TESTING RAISING cx_static_check.
+    METHODS ui5_get_format_options   FOR TESTING RAISING cx_static_check.
+    METHODS ui5_binding_by_kind      FOR TESTING RAISING cx_static_check.
+    METHODS msg_get_by_msg           FOR TESTING RAISING cx_static_check.
+    METHODS x_raise                  FOR TESTING RAISING cx_static_check.
+    METHODS msg_get_text             FOR TESTING RAISING cx_static_check.
+    METHODS msg_get_by_sy            FOR TESTING RAISING cx_static_check.
+    METHODS msg_map                  FOR TESTING RAISING cx_static_check.
+    METHODS bapi_msg_add_sy          FOR TESTING RAISING cx_static_check.
+    METHODS cal_is_workday           FOR TESTING RAISING cx_static_check.
+    METHODS time_get_user_timezone   FOR TESTING RAISING cx_static_check.
+    METHODS context_get_tenant       FOR TESTING RAISING cx_static_check.
+    METHODS context_get_sy           FOR TESTING RAISING cx_static_check.
+    METHODS context_get_user         FOR TESTING RAISING cx_static_check.
+    METHODS param_get_user_default   FOR TESTING RAISING cx_static_check.
+    METHODS db_check_table_exists    FOR TESTING RAISING cx_static_check.
+    METHODS db_select_by_name        FOR TESTING RAISING cx_static_check.
+    METHODS db_count_by_name         FOR TESTING RAISING cx_static_check.
+
+ENDCLASS.
+
+
+CLASS ltcl_hunt_f IMPLEMENTATION.
+
+  METHOD text_align.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `   abc`
+        act = zabaputil_cl_util_util_context=>text_align( val = `abc` width = 6 align = `RIGHT` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `  abc   `
+        act = zabaputil_cl_util_util_context=>text_align( val = `abc` width = 8 align = `CENTER` ) ).
+
+  ENDMETHOD.
+
+  METHOD xml_stringify_parse.
+
+    " what xml_stringify writes, xml_parse reads back into a variable of the same type
+    DATA lv_text TYPE string.
+
+    zabaputil_cl_util_util_context=>xml_parse(
+      EXPORTING xml = zabaputil_cl_util_util_context=>xml_stringify( `abc` )
+      IMPORTING any = lv_text ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `abc`
+                                        act = lv_text ).
+    cl_abap_unit_assert=>assert_true(
+        xsdbool( zabaputil_cl_util_util_context=>xml_stringify( `abc` ) CS `<DATA>abc</DATA>` ) ).
+
+  ENDMETHOD.
+
+  METHOD xml_srtti_descr.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>xml_srtti_descr( `text` ) ).
+
+  ENDMETHOD.
+
+  METHOD entity_select.
+
+    " the table of this catalog is the one entity every target has
+    cl_abap_unit_assert=>assert_not_initial(
+        zabaputil_cl_util_util_context=>entity_select( entity = `ZABAPUTIL_T_91` max = 10 ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_get_c32.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>uuid_get_c32( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 32
+                                        act = strlen( zabaputil_cl_util_util_context=>uuid_get_c32( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_get_c22.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>uuid_get_c22( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 22
+                                        act = strlen( zabaputil_cl_util_util_context=>uuid_get_c22( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_get_c36.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>uuid_get_c36( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 36
+                                        act = strlen( zabaputil_cl_util_util_context=>uuid_get_c36( ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-`
+        act = substring( val = zabaputil_cl_util_util_context=>uuid_get_c36( ) off = 8 len = 1 ) ).
+
+  ENDMETHOD.
+
+  METHOD app_get_url_source_code.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `https://my.host:44300/sap/bc/adt/oo/classes/ZCL_MY_APP/source/main`
+        act = zabaputil_cl_util_util_context=>app_get_url_source_code( classname = `ZCL_MY_APP`
+                                                                       origin    = `https://my.host:44300` ) ).
+
+  ENDMETHOD.
+
+  METHOD url_escape.
+
+    cl_abap_unit_assert=>assert_equals( exp = `a%20b%2Fc%3Fd%3De%26f`
+                                        act = zabaputil_cl_util_util_context=>url_escape( `a b/c?d=e&f` ) ).
+
+  ENDMETHOD.
+
+  METHOD itab_filter_by_t_range.
+
+    DATA(lt_tab) = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `A` v = `1` )
+                                                                          ( n = `B` v = `2` ) ).
+
+    zabaputil_cl_util_util_context=>itab_filter_by_t_range(
+      EXPORTING val = VALUE #( ( name = `N` t_range = VALUE #( ( sign = `I` option = `EQ` low = `B` ) ) ) )
+      CHANGING  tab = lt_tab ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_tab ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_tab[ 1 ]-v ).
+
+  ENDMETHOD.
+
+  METHOD itab_to_json.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `[{"n":"A","v":"1"}]`
+        act = zabaputil_cl_util_util_context=>itab_to_json(
+                  VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `A` v = `1` ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD itab_from_json.
+
+    DATA lt_tab TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+
+    zabaputil_cl_util_util_context=>itab_from_json( EXPORTING val  = `[{"n":"A","v":"1"},{"n":"B","v":"2"}]`
+                                                    CHANGING  data = lt_tab ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_tab ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `B`
+                                        act = lt_tab[ 2 ]-n ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_tab[ 2 ]-v ).
+
+  ENDMETHOD.
+
+  METHOD itab_filter_check_field.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>itab_filter_check_field( field       = `Hello World`
+                                                                 search      = `world`
+                                                                 ignore_case = abap_true ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>itab_filter_check_field( field       = `Hello World`
+                                                                 search      = `world`
+                                                                 ignore_case = abap_false ) ).
+
+  ENDMETHOD.
+
+  METHOD filter_get_data_by_multi.
+
+    " the entry without a range and without a token is left out
+    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_data_by_multi(
+        VALUE #( ( name = `MATNR` )
+                 ( name = `WERKS` t_range = VALUE #( ( sign = `I` option = `EQ` low = `1000` ) ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_filter ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `WERKS`
+                                        act = lt_filter[ 1 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_serializable.
+
+    " the log class does not implement if_serializable_object
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_serializable( NEW zabaputil_cl_util_util_log( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD rtti_typedescr_by_ref.
+
+    " the description is the one of the string, not of the reference to it
+    DATA lv_text TYPE string.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = cl_abap_typedescr=>typekind_string
+        act = zabaputil_cl_util_util_context=>rtti_get_typedescr_by_data_ref( REF #( lv_text ) )->type_kind ).
+
+  ENDMETHOD.
+
+  METHOD rtti_create_sel_tab_type.
+
+    " a table of N and V gets a third component for the selection flag
+    DATA lt_tab TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+
+    DATA(ls_type) = zabaputil_cl_util_util_context=>rtti_create_sel_tab_type( ir_tab        = REF #( lt_tab )
+                                                                              add_sel_field = abap_true ).
+    DATA(lo_line) = CAST cl_abap_structdescr( ls_type-tabledescr->get_table_line_type( ) ).
+    DATA(lt_comp) = lo_line->get_components( ).
+
+    cl_abap_unit_assert=>assert_false( ls_type-check_table_line ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_comp ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZZSELKZ`
+                                        act = lt_comp[ 3 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_kind_dref.
+
+    DATA lv_text TYPE string.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>rtti_check_type_kind_dref( REF #( lv_text ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_type_kind_dref( lv_text ) ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_boolean_descr.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>rtti_check_boolean_descr(
+            cl_abap_typedescr=>describe_by_name( `ABAP_BOOL` ) ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_boolean_descr(
+            cl_abap_typedescr=>describe_by_name( `STRING` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD ui5_get_model_type.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `DateType`
+        act = zabaputil_cl_util_util_context=>ui5_get_model_type( cl_abap_typedescr=>typekind_date ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `CurrType`
+        act = zabaputil_cl_util_util_context=>ui5_get_model_type( type_kind      = cl_abap_typedescr=>typekind_packed
+                                                                  check_currency = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD ui5_get_format_options.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{minFractionDigits: 2, maxFractionDigits: 2, groupingEnabled: true}`
+        act = zabaputil_cl_util_util_context=>ui5_get_format_options( type_kind = cl_abap_typedescr=>typekind_packed
+                                                                      decimals  = 2 ) ).
+
+  ENDMETHOD.
+
+  METHOD ui5_binding_by_kind.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{path: '/amount', type: 'IntType', formatOptions: {groupingEnabled: true}}`
+        act = zabaputil_cl_util_util_context=>ui5_binding_by_kind( path      = `/amount`
+                                                                   type_kind = cl_abap_typedescr=>typekind_int ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{path: '/day', type: 'DateType', formatOptions: {source: {pattern: 'yyyy-MM-dd'}}}`
+        act = zabaputil_cl_util_util_context=>ui5_binding_by_kind( path      = `/day`
+                                                                   type_kind = cl_abap_typedescr=>typekind_date ) ).
+
+  ENDMETHOD.
+
+  METHOD msg_get_by_msg.
+
+    " the class comes back in upper case, the variable as it was given
+    cl_abap_unit_assert=>assert_equals(
+        exp = `ZMY_MSG`
+        act = zabaputil_cl_util_util_context=>msg_get_by_msg( id = `zmy_msg` no = `007` v1 = `4711` )-id ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `4711`
+        act = zabaputil_cl_util_util_context=>msg_get_by_msg( id = `zmy_msg` no = `007` v1 = `4711` )-v1 ).
+
+  ENDMETHOD.
+
+  METHOD x_raise.
+
+    TRY.
+        zabaputil_cl_util_util_context=>x_raise( `ORDER_NOT_FOUND` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+    ENDTRY.
+
+    cl_abap_unit_assert=>assert_bound( lx ).
+    cl_abap_unit_assert=>assert_equals( exp = `ORDER_NOT_FOUND`
+                                        act = lx->get_text( ) ).
+
+  ENDMETHOD.
+
+  METHOD msg_get_text.
+
+    " the text of an exception - the first message msg_get_t finds in it
+    cl_abap_unit_assert=>assert_equals(
+        exp = `Order 4711 not found`
+        act = zabaputil_cl_util_util_context=>msg_get_text(
+                  NEW zabaputil_cx_util_util_error( val = `Order 4711 not found` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD msg_get_by_sy.
+
+    DATA(lv_id) = `ZMY_MSG`.
+    MESSAGE ID lv_id TYPE `W` NUMBER `007` WITH `4711` INTO DATA(lv_text) ##NEEDED.
+
+    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_by_sy( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_msg ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZMY_MSG`
+                                        act = lt_msg[ 1 ]-id ).
+    cl_abap_unit_assert=>assert_equals( exp = `007`
+                                        act = lt_msg[ 1 ]-no ).
+    cl_abap_unit_assert=>assert_equals( exp = `W`
+                                        act = lt_msg[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_equals( exp = `4711`
+                                        act = lt_msg[ 1 ]-v1 ).
+
+  ENDMETHOD.
+
+  METHOD msg_map.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_msg( type = `S` text = `Saved` )
+        act = zabaputil_cl_util_util_context=>msg_map( name = `TEXT` val = `Saved` msg = VALUE #( type = `S` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD bapi_msg_add_sy.
+
+    " the message a function module left in sy-msg* becomes one error row
+    DATA lt_return TYPE ty_t_ret.
+    DATA(lv_id) = `ZMY_MSG`.
+    MESSAGE ID lv_id TYPE `W` NUMBER `007` WITH `4711` INTO DATA(lv_text) ##NEEDED.
+
+    zabaputil_cl_util_util_context=>bapi_msg_add_sy( EXPORTING iv_context = `BAPI_PO_CREATE1`
+                                                     CHANGING  ct_bapiret = lt_return ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_return ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `E`
+                                        act = lt_return[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZMY_MSG`
+                                        act = lt_return[ 1 ]-id ).
+    cl_abap_unit_assert=>assert_equals( exp = `007`
+                                        act = lt_return[ 1 ]-number ).
+    cl_abap_unit_assert=>assert_equals( exp = `4711`
+                                        act = lt_return[ 1 ]-message_v1 ).
+
+  ENDMETHOD.
+
+  METHOD cal_is_workday.
+
+    " 8 January 2024 is a Monday, 6 January 2024 a Saturday
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>cal_is_workday( CONV d( `20240108` ) ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>cal_is_workday( CONV d( `20240106` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD time_get_user_timezone.
+
+    " which zone is the system's - a time zone key has six characters at most
+    DATA(lv_zone) = zabaputil_cl_util_util_context=>time_get_user_timezone( ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( strlen( lv_zone ) <= 6 ) ).
+
+  ENDMETHOD.
+
+  METHOD context_get_tenant.
+
+    " the id alone is the id of the tenant structure - both empty off ABAP Cloud
+    DATA(ls_tenant) = zabaputil_cl_util_util_context=>context_get_tenant_info( ).
+    DATA(lv_tenant) = zabaputil_cl_util_util_context=>context_get_tenant( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = ls_tenant-id
+                                        act = lv_tenant ).
+
+  ENDMETHOD.
+
+  METHOD context_get_sy.
+
+    cl_abap_unit_assert=>assert_equals( exp = sy-uname
+                                        act = zabaputil_cl_util_util_context=>context_get_sy( )-uname ).
+
+  ENDMETHOD.
+
+  METHOD context_get_user.
+
+    cl_abap_unit_assert=>assert_equals( exp = sy-uname
+                                        act = zabaputil_cl_util_util_context=>context_get_user_tech( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = sy-uname
+                                        act = zabaputil_cl_util_util_context=>context_get_user_info( )-uname ).
+
+  ENDMETHOD.
+
+  METHOD param_get_user_default.
+
+    " the plant of the user's parameters, empty when the user has none - a value has 40 characters at most
+    DATA(lv_plant) = zabaputil_cl_util_util_context=>param_get_user_default( `WRK` ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( strlen( lv_plant ) <= 40 ) ).
+
+  ENDMETHOD.
+
+  METHOD db_check_table_exists.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>db_check_table_exists( `zabaputil_t_91` ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>db_check_table_exists( `ZNO_SUCH_TABLE` ) ).
+
+  ENDMETHOD.
+
+  METHOD db_select_by_name.
+
+    cl_abap_unit_assert=>assert_not_initial(
+        zabaputil_cl_util_util_context=>db_select_by_name( tabname  = `ZABAPUTIL_T_91`
+                                                           where    = `UNAME = 'DEVELOPER'`
+                                                           max_rows = 10 ) ).
+
+  ENDMETHOD.
+
+  METHOD db_count_by_name.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = zabaputil_cl_util_util_context=>db_count_by_name( tabname = `ZABAPUTIL_T_91`
+                                                                where   = `ID = 'NO_SUCH_ID'` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_b DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_hunt_b.
+
+CLASS ltcl_hunt_b DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    DATA mv_cloud  TYPE abap_bool.
+    DATA mv_cached TYPE abap_bool.
+
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS jwt_exp_no_number        FOR TESTING.
+    METHODS jwt_exp_before_1970      FOR TESTING.
+    METHODS jwt_exp_number_forms     FOR TESTING.
+    METHODS jwt_without_exp          FOR TESTING.
+    METHODS tvarvc_range_on_cloud    FOR TESTING.
+    METHODS search_help_unknown      FOR TESTING.
+    METHODS dtel_docu_no_name        FOR TESTING.
+    METHODS value_table_unknown      FOR TESTING.
+    METHODS value_table_of_type      FOR TESTING.
+    METHODS ref_field_of_ddic_row    FOR TESTING.
+    METHODS method_param_unknown     FOR TESTING.
+    METHODS dfies_of_class_type      FOR TESTING.
+    METHODS dfies_of_class_type_cl   FOR TESTING.
+
+    "! an unsigned token (algorithm none) with this payload
+    METHODS token
+      IMPORTING
+        payload       TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_b IMPLEMENTATION.
+
+  METHOD setup.
+
+    mv_cloud  = zabaputil_cl_util_util_context=>gv_check_cloud.
+    mv_cached = zabaputil_cl_util_util_context=>gv_check_cloud_cached.
+
+  ENDMETHOD.
+
+  METHOD teardown.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = mv_cloud.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = mv_cached.
+
+  ENDMETHOD.
+
+  METHOD token.
+
+    " eyJhbGciOiJub25lIn0 is the header {"alg":"none"}
+    result = |eyJhbGciOiJub25lIn0.{ zabaputil_cl_util_util_context=>conv_encode_x_base64url(
+                 zabaputil_cl_util_util_context=>conv_get_xstring_by_string( payload ) ) }.|.
+
+  ENDMETHOD.
+
+  METHOD jwt_exp_no_number.
+
+    " an exp that could not be read as a number was taken for no exp:
+    " the token never expired
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":"2020-01-01T00:00:00Z"}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":"never"}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":null}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":true}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":""}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":{"at":99999999999}}` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD jwt_exp_before_1970.
+
+    " 0 and a negative number are points in time long reached - they
+    " read as no exp
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":0}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":-5}` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD jwt_exp_number_forms.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":1}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":99999999999}` ) )-expired ).
+    " digits as a text are read as the number, as before
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":"99999999999"}` ) )-expired ).
+    " a NumericDate may carry a fraction
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":99999999999.5}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":1.5}` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD jwt_without_exp.
+
+    " nothing to read: not expired, as documented
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"sub":"a"}` ) )-expired ).
+    " the payload of another signed message need not be JSON
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `hello` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD tvarvc_range_on_cloud.
+
+    " the range read raised under the name of param_get_tvarvc
+    zabaputil_cl_util_util_context=>gv_check_cloud        = abap_true.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+    TRY.
+        zabaputil_cl_util_util_context=>param_get_tvarvc_range( `ZABAPUTIL_NO_SUCH_VARIABLE` ).
+        cl_abap_unit_assert=>fail( `param_get_tvarvc_range did not raise on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_range).
+        cl_abap_unit_assert=>assert_equals( exp = `param_get_tvarvc_range: not available on ABAP Cloud`
+                                            act = lx_range->get_text( ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>param_get_tvarvc( `ZABAPUTIL_NO_SUCH_VARIABLE` ).
+        cl_abap_unit_assert=>fail( `param_get_tvarvc did not raise on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_value).
+        cl_abap_unit_assert=>assert_equals( exp = `param_get_tvarvc: not available on ABAP Cloud`
+                                            act = lx_value->get_text( ) ).
+    ENDTRY.
+    " also for an initial name: not available is said before anything else
+    TRY.
+        zabaputil_cl_util_util_context=>param_get_tvarvc_range( `` ).
+        cl_abap_unit_assert=>fail( `param_get_tvarvc_range did not raise for an initial name` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_initial).
+        cl_abap_unit_assert=>assert_equals( exp = `param_get_tvarvc_range: not available on ABAP Cloud`
+                                            act = lx_initial->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD search_help_unknown.
+
+    " never raises: no name and a search help that cannot be read are
+    " an unbound result
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>search_help_select( VALUE #( ) ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>search_help_select( VALUE #( name  = `ZABAPUTIL_NO_HELP_42`
+                                                                     field = `NONE` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD dtel_docu_no_name.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dtel_docu_read( `` ) ).
+
+  ENDMETHOD.
+
+  METHOD value_table_unknown.
+
+    " never raises: a table that is not there is a read that fails -
+    " describe_by_name ended the program for it (TYPE_NOT_FOUND)
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( table  = `ZABAPUTIL_NO_TABLE_42`
+                                                                     field  = `ID`
+                                                                     fields = VALUE #( ( `ID` ) ) ) ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD value_table_of_type.
+
+    DATA lv_land TYPE land1.
+
+    " never raises - with a value table its key field is named as well
+    DATA(ls_table) = zabaputil_cl_util_util_context=>rtti_get_value_table(
+                         cl_abap_typedescr=>describe_by_data( lv_land ) ).
+    IF ls_table-table IS NOT INITIAL.
+      cl_abap_unit_assert=>assert_not_initial( ls_table-field ).
+    ELSE.
+      cl_abap_unit_assert=>assert_initial( ls_table ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD ref_field_of_ddic_row.
+
+    DATA ls_row TYPE zabaputil_t_91.
+
+    " a DDIC structure: the field list is read - no amount, no quantity
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_ref_field( struc = ls_row
+                                                                                             comp  = `uname` ) ).
+
+  ENDMETHOD.
+
+  METHOD method_param_unknown.
+
+    " a parameter the method does not have ended the program
+    " (PARAMETER_NOT_FOUND) - no caller could wrap it
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `c_trim`
+                                                          parameter = `no_such` ).
+        cl_abap_unit_assert=>fail( `a parameter that is not there was described` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT=>C_TRIM has no parameter NO_SUCH`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `NO_SUCH_METHOD`
+                                                          parameter = `VAL` ).
+        cl_abap_unit_assert=>fail( `a method that is not there was described` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    " the parameter that is there, typed and filled
+    DATA(lr_value) = zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                                       method    = `c_trim`
+                                                                       parameter = `result`
+                                                                       value     = `abc` ).
+    FIELD-SYMBOLS <value> TYPE any.
+    ASSIGN lr_value->* TO <value>.
+    cl_abap_unit_assert=>assert_equals( exp = `abc`
+                                        act = <value> ).
+
+  ENDMETHOD.
+
+  METHOD dfies_of_class_type.
+
+    " never raises on Standard ABAP: a structure type of a class has no
+    " DDIC field list - asking for it ended the program (NO_DDIC_TYPE)
+    IF zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_true.
+      RETURN.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name(
+            `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT=>TY_S_NAME_VALUE` ) ).
+
+  ENDMETHOD.
+
+  METHOD dfies_of_class_type_cl.
+
+    " ABAP Cloud: the components by their names, none of them a key
+    zabaputil_cl_util_util_context=>gv_check_cloud        = abap_true.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+    DATA(lt_dfies) = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name(
+                         `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT=>TY_S_NAME_VALUE` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_dfies ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `N`
+                                        act = CONV string( lt_dfies[ 1 ]-fieldname ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = lt_dfies[ 1 ]-keyflag ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! ================================================================
+"! Hunt a: errors of the runtime no caller can catch or expects -
+"! classic exceptions of functional calls, an ignored return code of
+"! CONVERT, an unbound reference, a failing cast. For the wrappers of
+"! SAP objects the transpiled runtime does not have, what runs
+"! everywhere is the guard in front of the SAP call.
+"! ================================================================
+CLASS ltcl_hunt_a DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_hunt_a.
+
+CLASS ltcl_hunt_a DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    DATA mv_cloud  TYPE abap_bool.
+    DATA mv_cached TYPE abap_bool.
+
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS value_table_unknown_table  FOR TESTING.
+    METHODS value_table_unbound_descr  FOR TESTING.
+    METHODS search_help_without_name   FOR TESTING.
+    METHODS method_param_unknown       FOR TESTING.
+    METHODS method_param_known         FOR TESTING.
+    METHODS t_comp_elementary_only     FOR TESTING.
+    METHODS aws_valid_timestamp        FOR TESTING.
+    METHODS bal_filter_invalid_date    FOR TESTING.
+    METHODS docu_read_without_name     FOR TESTING.
+    METHODS where_by_dfies_unbound_row FOR TESTING.
+    METHODS tr_add_unbound_rows        FOR TESTING.
+    METHODS tr_add_sorted_rows         FOR TESTING.
+    METHODS csv_table_of_tables        FOR TESTING.
+    METHODS regex_still_matches        FOR TESTING.
+    METHODS search_help_read_on_cloud  FOR TESTING.
+    METHODS search_help_read_no_table  FOR TESTING.
+    METHODS dfies_of_table_still_read  FOR TESTING.
+    METHODS nodes_invalid_length       FOR TESTING.
+
+    "! the methods run as on ABAP Cloud (abap_true) or as on Standard
+    "! ABAP until teardown
+    METHODS as_cloud
+      IMPORTING
+        val TYPE abap_bool.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_a IMPLEMENTATION.
+
+  METHOD setup.
+
+    mv_cloud  = zabaputil_cl_util_util_context=>gv_check_cloud.
+    mv_cached = zabaputil_cl_util_util_context=>gv_check_cloud_cached.
+
+  ENDMETHOD.
+
+  METHOD teardown.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = mv_cloud.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = mv_cached.
+
+  ENDMETHOD.
+
+  METHOD as_cloud.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = val.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+
+  ENDMETHOD.
+
+  METHOD value_table_unknown_table.
+
+    " a table the system does not have was the classic exception
+    " TYPE_NOT_FOUND of a functional call - a short dump, not the unbound
+    " result the method promises
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( table  = `ZABAPUTIL_NO_SUCH_TABLE`
+                                                                     field  = `ID`
+                                                                     fields = VALUE #( ( `ID` ) ) ) ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD value_table_unbound_descr.
+
+    DATA lo_descr TYPE REF TO cl_abap_typedescr.
+    DATA lv_text  TYPE string.
+
+    " the guards in front of the DDIC: no descriptor and no DDIC type have
+    " no value table
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_value_table( lo_descr ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>rtti_get_value_table( cl_abap_typedescr=>describe_by_data( lv_text ) ) ).
+
+  ENDMETHOD.
+
+  METHOD search_help_without_name.
+
+    " the guard in front of the F4IF_ modules: no name, no hit list
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>search_help_select( VALUE #( field = `ID` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD method_param_unknown.
+
+    " PARAMETER_NOT_FOUND and METHOD_NOT_FOUND were classic exceptions of a
+    " functional call
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `C_TRIM`
+                                                          parameter = `NO_SUCH_PARAMETER` ).
+        cl_abap_unit_assert=>fail( `a parameter the method does not have was described` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_parameter).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*has no parameter NO_SUCH_PARAMETER`
+                                             act = lx_parameter->get_text( ) ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `NO_SUCH_METHOD`
+                                                          parameter = `VAL` ).
+        cl_abap_unit_assert=>fail( `a method the class does not have was described` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_method).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*NO_SUCH_METHOD has no parameter VAL`
+                                             act = lx_method->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD method_param_known.
+
+    FIELD-SYMBOLS <value> TYPE any.
+
+    DATA(lr_value) = zabaputil_cl_util_util_context=>sys_method_param(
+                         type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                         method    = `UUID_CONV_C32_TO_C36`
+                         parameter = `RESULT`
+                         value     = `a text` ).
+    cl_abap_unit_assert=>assert_bound( lr_value ).
+    ASSIGN lr_value->* TO <value>.
+    cl_abap_unit_assert=>assert_equals( exp = `a text`
+                                        act = <value> ).
+
+  ENDMETHOD.
+
+  METHOD t_comp_elementary_only.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        id     TYPE i,
+        name   TYPE string,
+        t_text TYPE string_table,
+        amount TYPE p LENGTH 8 DECIMALS 2,
+      END OF ty_s_row.
+    DATA lt_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+
+    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_t_comp( lt_row ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_comp ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ID`
+                                        act = lt_comp[ 1 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `AMOUNT`
+                                        act = lt_comp[ 3 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lt_comp[ 3 ]-decimals ).
+
+  ENDMETHOD.
+
+  METHOD aws_valid_timestamp.
+
+    " the return code of the conversion is read now (12: no valid time
+    " stamp, which was signed as 00000000T000000Z) - a valid one is signed
+    " as before. The transpiled runtime cannot convert an invalid one at all
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+                          url        = `https://iam.amazonaws.com/`
+                          region     = `us-east-1`
+                          service    = `iam`
+                          access_key = `AKIDEXAMPLE`
+                          secret_key = `wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY`
+                          timestamp  = CONV timestamp( `20240315101500` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `20240315T101500Z`
+                                        act = VALUE #( lt_header[ n = `x-amz-date` ]-v OPTIONAL ) ).
+
+  ENDMETHOD.
+
+  METHOD bal_filter_invalid_date.
+
+    " 30 February: the conversion left the time stamp as it was - an
+    " initial start, so the search of ABAP Cloud took every log up to
+    " date_to, or an end equal to the start and no log at all
+    DATA(lv_invalid) = `20240230`.
+    TRY.
+        zabaputil_cl_util_util_context=>bal_cloud_build_filter( object    = `ZABAPUTIL`
+                                                                subobject = ``
+                                                                id        = ``
+                                                                date_from = CONV d( lv_invalid ) ).
+        cl_abap_unit_assert=>fail( `a filter was built from a date that is none` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_from).
+        cl_abap_unit_assert=>assert_equals( exp = `Application log: date_from 20240230 is no valid date`
+                                            act = lx_from->get_text( ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bal_cloud_build_filter( object    = `ZABAPUTIL`
+                                                                subobject = ``
+                                                                id        = ``
+                                                                date_to   = CONV d( lv_invalid ) ).
+        cl_abap_unit_assert=>fail( `a filter was built from a date that is none` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_to).
+        cl_abap_unit_assert=>assert_equals( exp = `Application log: date_to 20240230 is no valid date`
+                                            act = lx_to->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD docu_read_without_name.
+
+    " the guard in front of DOCU_GET: no data element, no documentation
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dtel_docu_read( `` ) ).
+
+  ENDMETHOD.
+
+  METHOD where_by_dfies_unbound_row.
+
+    DATA lr_row TYPE REF TO data.
+
+    " no row: reading a component of the unassigned symbol was a short dump
+    cl_abap_unit_assert=>assert_equals(
+        exp = ``
+        act = zabaputil_cl_util_util_context=>tab_get_where_by_dfies(
+                  mv_check_tab_field = `F`
+                  ms_data_row        = lr_row
+                  it_dfies           = VALUE #( ( fieldname = `F` ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD tr_add_unbound_rows.
+
+    DATA lr_rows TYPE REF TO data.
+
+    as_cloud( abap_false ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_tr_add( ir_data      = lr_rows
+                                                    iv_tabname   = `ZABAPUTIL_T_91`
+                                                    is_transport = VALUE #( task = `ZABAPUTIL_NO_TASK` ) ).
+        cl_abap_unit_assert=>fail( `no rows were recorded and nothing was said` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_tr_add: ir_data is no reference to a standard table`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD tr_add_sorted_rows.
+
+    DATA lt_row TYPE SORTED TABLE OF zabaputil_cl_util_util_context=>ty_s_name_value WITH NON-UNIQUE KEY n.
+
+    as_cloud( abap_false ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_tr_add( ir_data      = REF #( lt_row )
+                                                    iv_tabname   = `ZABAPUTIL_T_91`
+                                                    is_transport = VALUE #( task = `ZABAPUTIL_NO_TASK` ) ).
+        cl_abap_unit_assert=>fail( `a sorted table was taken for a standard table` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_tr_add: ir_data is no reference to a standard table`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD csv_table_of_tables.
+
+    DATA lt_nested TYPE STANDARD TABLE OF string_table WITH EMPTY KEY.
+
+    " a line that is a table has no cells - the cast to a structure
+    " descriptor was CX_SY_MOVE_CAST_ERROR
+    INSERT VALUE #( ( `a` ) ) INTO TABLE lt_nested.
+    TRY.
+        DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_nested ).
+        cl_abap_unit_assert=>fail( |a table of tables was written as { lv_csv }| ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*a table of tables or references has no cells`
+                                             act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD regex_still_matches.
+
+    " the calls of the matcher are wrapped now: what matched before still does
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>regex_match( val   = `2024-03-15`
+                                                           regex = `[0-9]{4}-[0-9]{2}-[0-9]{2}` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>regex_match( val   = `on 2024-03-15`
+                                                           regex = `[0-9]{4}-[0-9]{2}-[0-9]{2}` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `12` ) ( `345` ) )
+        act = zabaputil_cl_util_util_context=>regex_find_all( val   = `a12b345c`
+                                                              regex = `[0-9]+` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `a#b#c`
+        act = zabaputil_cl_util_util_context=>regex_replace_all( val     = `a12b345c`
+                                                                 regex   = `[0-9]+`
+                                                                 new_val = `#` ) ).
+
+  ENDMETHOD.
+
+  METHOD search_help_read_on_cloud.
+
+    DATA ls_shlp   TYPE zabaputil_cl_util_util_context=>ty_shlp_descr.
+    DATA lv_fname  TYPE string VALUE `CARRID`.
+    DATA lv_table  TYPE string VALUE `SFLIGHT`.
+    DATA lr_data   TYPE REF TO data.
+    DATA lt_desc   TYPE zabaputil_cl_util_util_context=>ty_t_dfies_2.
+    DATA lv_field  TYPE string.
+    DATA lr_hits   TYPE REF TO data.
+    DATA lr_row    TYPE REF TO data.
+
+    " SHLP_DESCR is not there on ABAP Cloud: the CREATE DATA left as an
+    " exception of the runtime
+    as_cloud( abap_true ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_search_help_read( CHANGING ms_shlp        = ls_shlp
+                                                                       mv_fname       = lv_fname
+                                                                       mv_table       = lv_table
+                                                                       mr_data        = lr_data
+                                                                       mt_result_desc = lt_desc
+                                                                       mv_shlpfield   = lv_field
+                                                                       mt_data        = lr_hits
+                                                                       ms_data_row    = lr_row ).
+        cl_abap_unit_assert=>fail( `a search help was read on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_search_help_read: not available on ABAP Cloud`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD search_help_read_no_table.
+
+    DATA ls_shlp   TYPE zabaputil_cl_util_util_context=>ty_shlp_descr.
+    DATA lv_fname  TYPE string VALUE `CARRID`.
+    DATA lv_table  TYPE string VALUE `SFLIGHT`.
+    DATA lr_data   TYPE REF TO data.
+    DATA lt_desc   TYPE zabaputil_cl_util_util_context=>ty_t_dfies_2.
+    DATA lv_field  TYPE string.
+    DATA lr_row    TYPE REF TO data.
+    DATA lr_hits   TYPE REF TO data.
+    DATA ls_hit    TYPE zabaputil_cl_util_util_context=>ty_s_name_value.
+
+    " the hits are written through a field symbol of a standard table: a
+    " reference to a structure was a type conflict of the ASSIGN
+    lr_hits = REF #( ls_hit ).
+    as_cloud( abap_false ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_search_help_read( CHANGING ms_shlp        = ls_shlp
+                                                                       mv_fname       = lv_fname
+                                                                       mv_table       = lv_table
+                                                                       mr_data        = lr_data
+                                                                       mt_result_desc = lt_desc
+                                                                       mv_shlpfield   = lv_field
+                                                                       mt_data        = lr_hits
+                                                                       ms_data_row    = lr_row ).
+        cl_abap_unit_assert=>fail( `hits were written into a structure` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_search_help_read: mt_data is no reference to a standard table`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD dfies_of_table_still_read.
+
+    DATA lo_dfies TYPE REF TO cl_abap_typedescr.
+
+    " the field list is asked for with EXCEPTIONS now (NO_DDIC_TYPE of a
+    " structure that is no type of the dictionary was a classic exception
+    " of a functional call) - a table is read as before. The transpiled
+    " runtime asserts for a type that is none, so that call cannot run there
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = `DFIES`
+                                         RECEIVING  p_descr_ref    = lo_dfies
+                                         EXCEPTIONS type_not_found = 1
+                                                    OTHERS         = 2 ).
+    IF sy-subrc <> 0 OR zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_true.
+      RETURN.
+    ENDIF.
+    DATA(lt_dfies) = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name( `ZABAPUTIL_T_91` ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_dfies[ fieldname = `ID` ] ) ) ).
+
+  ENDMETHOD.
+
+  METHOD nodes_invalid_length.
+
+    FIELD-SYMBOLS <data>  TYPE any.
+    FIELD-SYMBOLS <field> TYPE any.
+
+    " a packed number of 31 bytes does not exist (16 at most):
+    " CX_PARAMETER_INVALID_RANGE left the method - a type that cannot be
+    " created is a STRING
+    DATA(lr_data) = zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( VALUE #(
+        ( id = 1 parent = 0 kind = `S` )
+        ( id = 2 parent = 1 kind = `E` name = `AMOUNT` type = `P` length = 31 decimals = 2 )
+        ( id = 3 parent = 1 kind = `E` name = `TEXT` type = `C` length = 10 ) ) ).
+    cl_abap_unit_assert=>assert_bound( lr_data ).
+    ASSIGN lr_data->* TO <data>.
+    ASSIGN COMPONENT `AMOUNT` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    ASSIGN COMPONENT `TEXT` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_char
+                                        act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_d DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS email_second_at          FOR TESTING.
+    METHODS email_line_break         FOR TESTING.
+    METHODS date_one_letter_format   FOR TESTING.
+    METHODS date_incomplete_format   FOR TESTING.
+    METHODS number_short_initial_sep FOR TESTING.
+    METHODS time_pm_with_dots        FOR TESTING.
+    METHODS text_by_user_too_long    FOR TESTING.
+    METHODS text_by_user_blanks      FOR TESTING.
+    METHODS url_param_no_query       FOR TESTING.
+    METHODS authority_url_in_query   FOR TESTING.
+    METHODS random_int_wide_range    FOR TESTING.
+    METHODS statistics_no_number     FOR TESTING.
+    METHODS srtti_parse_no_type      FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_d IMPLEMENTATION.
+
+  METHOD email_second_at.
+    " a second @ at the very end: the split left nothing behind it, and
+    " the address counted as one with exactly one @
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( `a@b.c@` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( `a@@b.c` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>check_is_email( `a@b.c` ) ).
+  ENDMETHOD.
+
+  METHOD email_line_break.
+    " a line break is as little part of an address as a blank - behind the
+    " address it is what a header injection needs
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( |a@b.c\n| ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( |a@b.c\r\nBcc: x@y.z| ) ).
+    " blanks and tabs around the address are still ignored
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>check_is_email( | a@b.c\t| ) ).
+  ENDMETHOD.
+
+  METHOD date_one_letter_format.
+    " a format with one letter for the day and the month: the parts were
+    " joined as read, the date field held `202435  `
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240305` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `5.3.2024`
+                                                                                                   format = `D.M.YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20241215` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `12/15/2024`
+                                                                                                   format = `M/D/YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240305` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `532024`
+                                                                                                   format = `DMYYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>check_is_date_valid( val    = `5.3.2024`
+                                                                                                   format = `D.M.YYYY` ) ).
+  ENDMETHOD.
+
+  METHOD date_incomplete_format.
+    " a format without a year of four digits, a month and a day gives no
+    " date - it gave a field of fewer than eight digits (`240315  `), which
+    " is neither a date nor initial
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `15.03.24`
+                                                                                                   format = `DD.MM.YY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `150324`
+                                                                                                   format = `DDMMYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `03/2024`
+                                                                                                   format = `MM/YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `2024`
+                                                                                                   format = `YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_date_valid( val    = `15.03.24`
+                                                                                                   format = `DD.MM.YY` ) ).
+  ENDMETHOD.
+
+  METHOD number_short_initial_sep.
+    " an initial separator is a dot, as in conv_number_to_string: the dot
+    " was replaced by nothing and 0.5 read `05`
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0.5`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string_short( val         = CONV decfloat34( `0.5` )
+                                                                           sep_decimal = ' ' ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-12.25`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string_short( val         = CONV decfloat34( `-12.250` )
+                                                                           sep_decimal = ' ' ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0.5`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string( val         = CONV decfloat34( `0.5` )
+                                                                     sep_decimal = ' ' ) ).
+    " the default is unchanged
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0,5`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string_short( CONV decfloat34( `0.5` ) ) ).
+  ENDMETHOD.
+
+  METHOD time_pm_with_dots.
+    " `p.m.` is PM: with its dots it went unseen, the time was 10:30
+    cl_abap_unit_assert=>assert_equals( exp = CONV t( `223000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_time( `10:30 p.m.` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV t( `001500` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_time( `12:15 A.M.` ) ).
+    " a dot as the separator of the parts is still one
+    cl_abap_unit_assert=>assert_equals( exp = CONV t( `223000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_time( `10.30 pm` ) ).
+  ENDMETHOD.
+
+  METHOD text_by_user_too_long.
+    " more digits than the packed number of the formatting has: the number
+    " comes back as it is - it left as CX_SY_CONVERSION_OVERFLOW although
+    " the method never raises
+    cl_abap_unit_assert=>assert_equals(
+        exp = `123456789012345678.123456789012345`
+        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( `123456789012345678.123456789012345` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `12345678901234567890`
+        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val      = `12345678901234567890`
+                                                                     decimals = 14 ) ).
+  ENDMETHOD.
+
+  METHOD text_by_user_blanks.
+    " a string of blanks is an empty text, not the number 0
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( `  ` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( '   ' ) ).
+  ENDMETHOD.
+
+  METHOD url_param_no_query.
+    " a URL without a question mark has no parameters: it was read as a
+    " bare query, one parameter named like the URL
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = lines( zabaputil_cl_util_util_context=>url_param_get_tab( `http://host/path` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = lines( zabaputil_cl_util_util_context=>url_param_get_tab( `/sap/bc/app#/route` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `a=1`
+        act = zabaputil_cl_util_util_context=>url_param_set( url   = `http://host/path`
+                                                             name  = `a`
+                                                             value = `1` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = ``
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `a`
+                                                             url = `http://host/path/a=1` ) ).
+    " a bare query is still one, a slash in a value does not make it a path
+    cl_abap_unit_assert=>assert_equals(
+        exp = `x/y`
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `b`
+                                                             url = `a=1&b=x/y` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `http://host/path`
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `next`
+                                                             url = `next=http://host/path` ) ).
+  ENDMETHOD.
+
+  METHOD authority_url_in_query.
+    " a host with its path and no scheme: the `://` of a URL inside the
+    " query was taken for the scheme, the authority was `other`
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `host/p?next=https://other` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host:8080`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `Host:8080?next=https://other` ) ).
+    " a scheme in front is still dropped
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `HTTPS://Host:443/p?next=http://other` ) ).
+  ENDMETHOD.
+
+  METHOD random_int_wide_range.
+    " a range the generator of the class has to serve (2 ** 31 values and
+    " more): one step of it gives 23 bits, so every number stayed within
+    " the lowest 8388608 values above min. With all bits, 50 draws below
+    " that bound have a chance of 256 ** -50
+    DATA lv_max      TYPE i.
+    DATA lv_positive TYPE abap_bool.
+
+    DO 50 TIMES.
+      DATA(lv_value) = zabaputil_cl_util_util_context=>random_int( min = 0
+                                                                   max = 2147483647 ).
+      cl_abap_unit_assert=>assert_true( xsdbool( lv_value >= 0 ) ).
+      lv_max = nmax( val1 = lv_max
+                     val2 = lv_value ).
+      IF zabaputil_cl_util_util_context=>random_int( min = -2147483648
+                                                     max = 2147483647 ) > 0.
+        lv_positive = abap_true.
+      ENDIF.
+    ENDDO.
+
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_max > 8388608 ) ).
+    cl_abap_unit_assert=>assert_true( lv_positive ).
+  ENDMETHOD.
+
+  METHOD statistics_no_number.
+    " a line that is no number raises the error of the class, not the
+    " conversion error of the runtime
+    TRY.
+        zabaputil_cl_util_util_context=>num_get_statistics( VALUE string_table( ( `1` ) ( `abc` ) ) ).
+        cl_abap_unit_assert=>fail( `a line that is no number has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `NUM_GET_STATISTICS: line 2` ) ).
+    ENDTRY.
+    " texts that hold numbers are added up
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV decfloat34( `4.5` )
+        act = zabaputil_cl_util_util_context=>num_get_statistics( VALUE string_table( ( `1.5` ) ( `3` ) ) )-sum ).
+  ENDMETHOD.
+
+  METHOD srtti_parse_no_type.
+    " a well-formed document without the type description: XML_PARSE_ERROR
+    " as documented, not the runtime's error of a call on an initial
+    " reference
+    TRY.
+        zabaputil_cl_util_util_context=>xml_srtti_parse_pair( iv_type = `<a/>`
+                                                              iv_data = `<a/>` ).
+        cl_abap_unit_assert=>fail( `a document without a type has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `XML_PARSE_ERROR` ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>xml_srtti_parse( `<a/>` ).
+        cl_abap_unit_assert=>fail( `a document without a type has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `XML_PARSE_ERROR` ) ).
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_e DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        name TYPE string,
+        num  TYPE i,
+        tags TYPE string_table,
+        ref  TYPE REF TO data,
+      END OF ty_s_row.
+    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+
+    METHODS sql_string_over_lines       FOR TESTING.
+    METHODS sql_where_over_lines        FOR TESTING.
+    METHODS sql_where_break_in_literal  FOR TESTING.
+    METHODS sql_where_empty_in_list     FOR TESTING.
+    METHODS sql_where_empty_parens      FOR TESTING.
+    METHODS sql_where_option_initial    FOR TESTING.
+    METHODS sql_where_option_unknown    FOR TESTING.
+    METHODS range_check_lower_case      FOR TESTING.
+    METHODS token_sign_lower_case       FOR TESTING.
+    METHODS sql_like_inner_blanks       FOR TESTING.
+    METHODS cal_last_day_december_9999  FOR TESTING.
+    METHODS cal_add_months_year_9999    FOR TESTING.
+    METHODS cal_add_months_off_calendar FOR TESTING.
+    METHODS cal_periods_december_9999   FOR TESTING.
+    METHODS cal_workdays_behind_9999    FOR TESTING.
+    METHODS cal_workdays_before_0001    FOR TESTING.
+    METHODS itab_count_by_table_field   FOR TESTING.
+    METHODS itab_distinct_ref_field     FOR TESTING.
+    METHODS itab_sum_by_table_field     FOR TESTING.
+    METHODS itab_group_sum_table_field  FOR TESTING.
+    METHODS itab_sort_by_table_field    FOR TESTING.
+    METHODS itab_sort_by_name_in_blanks FOR TESTING.
+    METHODS itab_filter_lower_name      FOR TESTING.
+    METHODS itab_csv_table_of_refs      FOR TESTING.
+    METHODS itab_paginate_empty_size_0  FOR TESTING.
+    METHODS data_set_by_path_table      FOR TESTING.
+    METHODS data_diff_new_no_structure  FOR TESTING.
+    METHODS data_diff_old_is_table      FOR TESTING.
+    METHODS data_diff_unlike_kinds      FOR TESTING.
+    METHODS gs1_get_value_empty_ai      FOR TESTING.
+    METHODS sel_tab_type_ref_to_struct  FOR TESTING.
+
+    METHODS rows
+      RETURNING
+        VALUE(result) TYPE ty_t_row.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_e IMPLEMENTATION.
+
+  METHOD rows.
+
+    result = VALUE #( ( name = `b` num = 2 tags = VALUE #( ( `x` ) ) )
+                      ( name = `a` num = 1 )
+                      ( name = `c` num = 3 ) ).
+
+  ENDMETHOD.
+
+  METHOD sql_string_over_lines.
+
+    " the line break in front of FROM, WHERE and ORDER BY: the table was
+    " not found and the call raised `text behind the literal`
+    DATA(ls_sql) = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string(
+                       |SELECT *\n  FROM t100\n  WHERE arbgb = 'X'\n  ORDER BY msgnr| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `T100`
+                                        act = ls_sql-tabname ).
+    cl_abap_unit_assert=>assert_equals( exp = `arbgb = 'X'`
+                                        act = ls_sql-where ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( ls_sql-t_filter ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `X`
+                                        act = ls_sql-t_filter[ 1 ]-t_range[ 1 ]-low ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_over_lines.
+
+    " AND at the start of a line, a tab in front of the value
+    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where(
+                          |A = '1'\r\nAND B =\t'2'| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_filter ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `B`
+                                        act = lt_filter[ 2 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_filter[ 2 ]-t_range[ 1 ]-low ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_break_in_literal.
+
+    " a line break inside the quotes is part of the value and stays
+    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( |A = 'x\ny'| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = |x\ny|
+                                        act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_empty_in_list.
+
+    " it came back as a filter on A without a range - no restriction
+    TRY.
+        zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `A IN ( )` ).
+        cl_abap_unit_assert=>fail( `IN ( ) is no filter` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `A IN ( ): IN without a list`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD sql_where_empty_parens.
+
+    " it came back as a filter without a name
+    TRY.
+        zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `A = '1' AND ( )` ).
+        cl_abap_unit_assert=>fail( `( ) is no condition` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `A = '1' AND ( ): parentheses without a condition`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD sql_where_option_initial.
+
+    " in variables: a literal that is no sign or option of a range is a
+    " finding of the linter
+    DATA(lv_none) = ``.
+    DATA(lv_i) = `i`.
+    DATA(lv_e) = `e`.
+    DATA(lv_eq) = `eq`.
+
+    " a row without an option and one with eq are EQ, e is an excluding
+    " sign: all three fell out of the WHERE or were read as including
+    cl_abap_unit_assert=>assert_equals(
+        exp = `( ( A = '1' OR A = '2' ) AND A <> '3' )`
+        act = zabaputil_cl_util_util_context=>filter_get_sql_where(
+                  VALUE #( ( name    = `A`
+                             t_range = VALUE #( ( sign = `I` option = lv_none low = `1` )
+                                                ( sign = lv_i option = lv_eq low = `2` )
+                                                ( sign = lv_e option = lv_eq low = `3` ) ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_option_unknown.
+
+    DATA(lv_unknown) = `XX`.
+
+    " an option that is none is still left out, the row beside it is not
+    cl_abap_unit_assert=>assert_equals(
+        exp = `( A = '2' )`
+        act = zabaputil_cl_util_util_context=>filter_get_sql_where(
+                  VALUE #( ( name    = `A`
+                             t_range = VALUE #( ( sign = `I` option = lv_unknown low = `1` )
+                                                ( sign = `I` option = `EQ` low = `2` ) ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD range_check_lower_case.
+
+    DATA lt_exclude TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA lt_include TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    " in variables - see sql_where_option_initial
+    DATA(lv_i) = `i`.
+    DATA(lv_e) = `e`.
+    DATA(lv_eq) = `eq`.
+    DATA(lv_bt) = `bt`.
+
+    " e/eq matched nothing and counted as an including row: the excluded
+    " value was the only one that was in the range
+    lt_exclude = VALUE #( ( sign = lv_e option = lv_eq low = `3` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `3`
+                                                                                           range = lt_exclude ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `4`
+                                                                                           range = lt_exclude ) ).
+
+    lt_include = VALUE #( ( sign = lv_i option = lv_bt low = `3` high = `5` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `4`
+                                                                                           range = lt_include ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `6`
+                                                                                           range = lt_include ) ).
+
+  ENDMETHOD.
+
+  METHOD token_sign_lower_case.
+
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    " in a variable - see sql_where_option_initial
+    DATA(lv_e) = `e`.
+
+    " the excluding row showed as the including token =3
+    lt_range = VALUE #( ( sign = lv_e option = `EQ` low = `3` ) ).
+    DATA(lt_token) = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `!(=3)`
+                                        act = lt_token[ 1 ]-key ).
+
+  ENDMETHOD.
+
+  METHOD sql_like_inner_blanks.
+
+    " the blanks around the pattern go, the two inside it stay - they were
+    " made one and the value with two was not found
+    cl_abap_unit_assert=>assert_equals( exp = `NAME LIKE 'a  b%' ESCAPE '#'`
+                                        act = zabaputil_cl_util_util_context=>sql_like( column  = `name`
+                                                                                        pattern = ` a  b* ` ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_last_day_december_9999.
+
+    " every day of the last month of the calendar answered 00000000
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '99991231' )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_month( '99991215' ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '20241231' )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_month( '20241201' ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_add_months_year_9999.
+
+    " 0 months returned 00000000 for the 31.12.9999, a month into December
+    " 9999 too
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '99991231' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '99991231'
+                                                              months = 0 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '99991231' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '99990131'
+                                                              months = 11 ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_add_months_off_calendar.
+
+    " 10000031 and a day of the year 0000 are no dates: initial
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '00000000' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '99991231'
+                                                              months = 1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '00000000' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '00010115'
+                                                              months = -1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '00010115' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '00010215'
+                                                              months = -1 ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_periods_december_9999.
+
+    " the month of the date itself came back as 000000
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `999911` ) ( `999912` ) )
+        act = zabaputil_cl_util_util_context=>cal_get_periods( date         = '99991231'
+                                                               months       = 2
+                                                               with_current = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_workdays_behind_9999.
+
+    " the count went on from the 01.01.0001 and answered 00010103
+    TRY.
+        zabaputil_cl_util_util_context=>cal_add_workdays( date = '99991231'
+                                                          days = 1 ).
+        cl_abap_unit_assert=>fail( `there is no working day behind the 31.12.9999` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `CAL_ADD_WORKDAYS: 1 working days from 99991231 leave the calendar`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD cal_workdays_before_0001.
+
+    " the loop never ended
+    TRY.
+        zabaputil_cl_util_util_context=>cal_add_workdays( date = '00010101'
+                                                          days = -1 ).
+        cl_abap_unit_assert=>fail( `there is no working day before the 01.01.0001` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `CAL_ADD_WORKDAYS: -1 working days from 00010101 leave the calendar`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_count_by_table_field.
+
+    " a table has no text: the string template ended the program
+    TRY.
+        zabaputil_cl_util_util_context=>itab_count_by( tab       = rows( )
+                                                       fieldname = `tags` ).
+        cl_abap_unit_assert=>fail( `a table column cannot be counted by` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_COUNT_BY: TAGS is a table, a reference or a deep structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_distinct_ref_field.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_distinct( tab       = rows( )
+                                                       fieldname = `ref` ).
+        cl_abap_unit_assert=>fail( `a reference has no value to list` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_DISTINCT: REF is a table, a reference or a deep structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_sum_by_table_field.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_sum_by( tab       = rows( )
+                                                     fieldname = `tags` ).
+        cl_abap_unit_assert=>fail( `a table column cannot be added up` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_SUM_BY: TAGS is a table, a reference or a structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_group_sum_table_field.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = rows( )
+                                                           group_by = `tags`
+                                                           sum_by   = `num` ).
+        cl_abap_unit_assert=>fail( `a table column forms no groups` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_GROUP_SUM_BY: TAGS or NUM is a table, a reference or a structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_sort_by_table_field.
+
+    " as for a field the rows do not have: the table stays as it is
+    DATA(lt_row) = rows( ).
+
+    zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = `tags`
+                                                  CHANGING  tab       = lt_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `b`
+                                        act = lt_row[ 1 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_row ) ).
+
+  ENDMETHOD.
+
+  METHOD itab_sort_by_name_in_blanks.
+
+    " itab_sort_by_order takes ` num `, itab_sort_by left the table unsorted
+    DATA(lt_row) = rows( ).
+
+    zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = ` num `
+                                                  CHANGING  tab       = lt_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `a`
+                                        act = lt_row[ 1 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `c`
+                                        act = lt_row[ 3 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD itab_filter_lower_name.
+
+    " the name as filter_get_multi_by_sql_where returns it for name = 'a'.
+    " The transpiled runtime finds a component in any case, a system does
+    " not - there this test is the proof
+    DATA(lt_row) = rows( ).
+
+    zabaputil_cl_util_util_context=>itab_filter_by_t_range(
+      EXPORTING val = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `name = 'a'` )
+      CHANGING  tab = lt_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_row ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lt_row[ 1 ]-num ).
+
+  ENDMETHOD.
+
+  METHOD itab_csv_table_of_refs.
+
+    DATA lt_ref TYPE STANDARD TABLE OF REF TO data WITH EMPTY KEY.
+
+    " CX_SY_MOVE_CAST_ERROR left the method
+    INSERT INITIAL LINE INTO TABLE lt_ref.
+    TRY.
+        zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_ref ).
+        cl_abap_unit_assert=>fail( `a table of references has no cells` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_GET_CSV_BY_ITAB: a table of tables or references has no cells`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_paginate_empty_size_0.
+
+    DATA lt_row   TYPE ty_t_row.
+    DATA lv_pages TYPE i.
+
+    " an empty table has no page - with a page size of 0 it had one
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab         = lt_row
+                                                             page_size   = 0
+                                                   IMPORTING total_pages = lv_pages ).
+    cl_abap_unit_assert=>assert_equals( exp = 0
+                                        act = lv_pages ).
+
+    lt_row = rows( ).
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab         = lt_row
+                                                             page_size   = 0
+                                                   IMPORTING total_pages = lv_pages ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lv_pages ).
+
+  ENDMETHOD.
+
+  METHOD data_set_by_path_table.
+
+    DATA(ls_row) = VALUE ty_s_row( name = `a` ).
+
+    " a text moved into a table ended the program
+    TRY.
+        zabaputil_cl_util_util_context=>data_set_by_path( EXPORTING path  = `tags`
+                                                                    value = `x`
+                                                          CHANGING  data  = ls_row ).
+        cl_abap_unit_assert=>fail( `a table takes no text` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `DATA_SET_BY_PATH: tags is a table, a reference or a deep structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD data_diff_new_no_structure.
+
+    DATA(ls_row) = VALUE ty_s_row( name = `a` ).
+
+    " no component of 5 could be read, and the empty result said that
+    " nothing differs
+    TRY.
+        zabaputil_cl_util_util_context=>data_diff( old = ls_row
+                                                   new = 5 ).
+        cl_abap_unit_assert=>fail( `a structure and a number are not to be compared` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `DATA_DIFF: old and new have to be structures`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD data_diff_old_is_table.
+
+    DATA(lt_old) = rows( ).
+    DATA(ls_new) = VALUE ty_s_row( name = `z` ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>data_diff( old = lt_old
+                                                   new = ls_new ).
+        cl_abap_unit_assert=>fail( `a table and a structure are not to be compared` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `DATA_DIFF: old and new have to be structures`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD data_diff_unlike_kinds.
+
+    TYPES:
+      BEGIN OF ty_s_new,
+        name TYPE string,
+        tags TYPE string,
+      END OF ty_s_new.
+
+    " TAGS is a table in old and a text in new: not comparable with an
+    " operator, so they differ - the table has no text, the text has
+    DATA(lt_diff) = zabaputil_cl_util_util_context=>data_diff( old = VALUE ty_s_row( name = `a` )
+                                                               new = VALUE ty_s_new( name = `a` tags = `x` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_field_diff( ( fieldname = `TAGS` new_value = `x` ) )
+        act = lt_diff ).
+
+  ENDMETHOD.
+
+  METHOD gs1_get_value_empty_ai.
+
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+
+    " every AI starts with an empty one: it answered A
+    lt_gs1 = VALUE #( ( ai = `10` value = `A` ) ( ai = `3103` value = `000500` ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>barcode_gs1_get_value( t_gs1 = lt_gs1
+                                                                                                     ai    = `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `000500`
+                                        act = zabaputil_cl_util_util_context=>barcode_gs1_get_value( t_gs1 = lt_gs1
+                                                                                                     ai    = `310` ) ).
+
+  ENDMETHOD.
+
+  METHOD sel_tab_type_ref_to_struct.
+
+    DATA(ls_row) = VALUE ty_s_row( name = `a` ).
+
+    " the ASSIGN to a table-typed field symbol ended the program
+    TRY.
+        zabaputil_cl_util_util_context=>rtti_create_sel_tab_type( REF #( ls_row ) ).
+        cl_abap_unit_assert=>fail( `a reference to a structure is no table reference` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `RTTI_CREATE_SEL_TAB_TYPE: the reference points to no internal table`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.

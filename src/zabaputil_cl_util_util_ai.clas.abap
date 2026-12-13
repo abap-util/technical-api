@@ -463,13 +463,17 @@ CLASS zabaputil_cl_util_util_ai IMPLEMENTATION.
         IF to_upper( provider ) = cs_provider-anthropic.
           " content is a list of blocks: text, thinking, fallback, ... -
           " the answer is the text blocks, in their order
-          LOOP AT li_json->members( `/content` ) INTO DATA(lv_member).
+          " by their number: the members of an array come sorted as text
+          " (1, 10, 11, 2), which mixed the blocks of a longer answer
+          DATA(lt_member) = li_json->members( `/content` ).
+          DO lines( lt_member ) TIMES.
+            DATA(lv_member) = sy-index.
             IF li_json->get_string( |/content/{ lv_member }/type| ) = `text`.
               DATA(lv_text) = li_json->get_string( |/content/{ lv_member }/text| ).
               result-text = COND #( WHEN result-text IS INITIAL THEN lv_text
                                     ELSE |{ result-text }{ lv_text }| ).
             ENDIF.
-          ENDLOOP.
+          ENDDO.
           result-stop_reason   = li_json->get_string( `/stop_reason` ).
           result-refused       = xsdbool( result-stop_reason = `refusal` ).
           result-input_tokens  = li_json->get_integer( `/usage/input_tokens` ).

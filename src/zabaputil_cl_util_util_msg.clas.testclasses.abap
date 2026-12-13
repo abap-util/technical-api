@@ -429,3 +429,26 @@ CLASS ltcl_unit_test_msg_mapper IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+" one call per method with literal arguments and the value it returns:
+" the API pages take the call of a method from here
+CLASS ltcl_hunt_f DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS msg_map FOR TESTING RAISING cx_static_check.
+
+ENDCLASS.
+
+
+CLASS ltcl_hunt_f IMPLEMENTATION.
+
+  METHOD msg_map.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_msg( type = `S` text = `Saved` )
+        act = zabaputil_cl_util_util_msg=>msg_map( name = `TEXT` val = `Saved` is_msg = VALUE #( type = `S` ) ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

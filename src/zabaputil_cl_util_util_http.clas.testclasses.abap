@@ -469,3 +469,51 @@ CLASS ltcl_test IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+" client_target( ) is PRIVATE, see the top of this include
+CLASS ltcl_hunt_c DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_http DEFINITION LOCAL FRIENDS ltcl_hunt_c.
+
+CLASS ltcl_hunt_c DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS target_path_with_query FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_c IMPLEMENTATION.
+
+  METHOD target_path_with_query.
+
+    " a path below the destination that holds a query takes the next one
+    " with an ampersand, as a URL does - a second ? made it part of a value
+    DATA(ls_target) = zabaputil_cl_util_util_http=>client_target( destination = `MY_DEST`
+                                                                  url         = `/items?sap-client=100`
+                                                                  query       = `?a=1&b=2` ).
+    cl_abap_unit_assert=>assert_equals( exp = `/items?sap-client=100&a=1&b=2`
+                                        act = ls_target-request_uri ).
+
+    " and the same request by URL
+    ls_target = zabaputil_cl_util_util_http=>client_target( destination = ``
+                                                            url         = `https://host/items?sap-client=100`
+                                                            query       = `?a=1&b=2` ).
+    cl_abap_unit_assert=>assert_equals( exp = `https://host/items?sap-client=100&a=1&b=2`
+                                        act = ls_target-url ).
+
+    " a path without one, and a path alone, are as before
+    ls_target = zabaputil_cl_util_util_http=>client_target( destination = `MY_DEST`
+                                                            url         = `/items`
+                                                            query       = `a=1` ).
+    cl_abap_unit_assert=>assert_equals( exp = `/items?a=1`
+                                        act = ls_target-request_uri ).
+    ls_target = zabaputil_cl_util_util_http=>client_target( destination = `MY_DEST`
+                                                            url         = `/items?x=1`
+                                                            query       = `` ).
+    cl_abap_unit_assert=>assert_equals( exp = `/items?x=1`
+                                        act = ls_target-request_uri ).
+
+  ENDMETHOD.
+
+ENDCLASS.

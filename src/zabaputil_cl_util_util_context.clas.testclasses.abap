@@ -14288,3 +14288,239 @@ CLASS ltcl_sap_wrappers IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! ================================================================
+"! REVIEW FINDINGS: URL, HTTP, UUID, FILE DETECTION, XML, SOURCE CODE
+"! ================================================================
+CLASS ltcl_fix_b DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS encoding_utf16_without_mark    FOR TESTING.
+    METHODS etag_weak_current_tag          FOR TESTING.
+    METHODS content_type_any_spelling      FOR TESTING.
+    METHODS file_types_without_blank       FOR TESTING.
+    METHODS source_file_keeps_code         FOR TESTING.
+    METHODS param_tab_cuts_fragment        FOR TESTING.
+    METHODS c32_to_c22_hex_only            FOR TESTING.
+    METHODS authority_protocol_relative    FOR TESTING.
+    METHODS source_unknown_class_raises    FOR TESTING.
+    METHODS srtti_stringify_round_trip     FOR TESTING.
+
+ENDCLASS.
+
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_fix_b.
+
+CLASS ltcl_fix_b IMPLEMENTATION.
+
+  METHOD encoding_utf16_without_mark.
+
+    " AB in UTF-16 without a byte order mark: the zero bytes are below 128
+    " and passed as US-ASCII
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-16LE`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `41004200` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-16BE`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `00410042` ) ) ).
+    " a-umlaut is of the Latin range too
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-16LE`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `4100E400` ) ) ).
+
+    " no zero byte, or zero bytes in no order: as before
+    cl_abap_unit_assert=>assert_equals(
+        exp = `US-ASCII`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `4142` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `US-ASCII`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `41000042` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-8`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `4142C3A4` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD etag_weak_current_tag.
+
+    " a current tag that is weak itself matched nothing but `*`
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>http_check_etag_match(
+        if_none_match = `W/"1.0-11"`
+        etag          = `W/"1.0-11"` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>http_check_etag_match(
+        if_none_match = `"a", "1.0-11"`
+        etag          = `W/"1.0-11"` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>http_check_etag_match(
+        if_none_match = `"1.0-11-gzip"`
+        etag          = `W/"1.0-11"` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>http_check_etag_match(
+        if_none_match = `W/"1.0-99"`
+        etag          = `W/"1.0-11"` ) ).
+
+  ENDMETHOD.
+
+  METHOD content_type_any_spelling.
+
+    " a field name has no case: the default was sent as a second content
+    " type beside the caller's CONTENT-TYPE
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_header_with_type(
+        content_type = `application/json`
+        t_header     = VALUE #( ( n = `CONTENT-TYPE` v = `text/plain` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `CONTENT-TYPE` v = `text/plain` ) )
+        act = lt_header ).
+
+    lt_header = zabaputil_cl_util_util_context=>http_header_with_type(
+        content_type = `application/json`
+        t_header     = VALUE #( ( n = `Content-type` v = `text/xml` ) ( n = `accept` v = `*/*` ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_header ) ).
+
+    " none named: the default is added, and an empty one is not
+    lt_header = zabaputil_cl_util_util_context=>http_header_with_type(
+        content_type = `application/json`
+        t_header     = VALUE #( ( n = `accept` v = `*/*` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `accept` v = `*/*` )
+                                                                ( n = `content-type` v = `application/json` ) )
+        act = lt_header ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>http_header_with_type(
+                                             content_type = ``
+                                             t_header     = VALUE #( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD file_types_without_blank.
+
+    DATA(lt_type) = zabaputil_cl_util_util_context=>source_get_file_types( ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_type[ table_line = `abap` ] ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_type[ table_line = `json` ] ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_type[ table_line = `cssound_document` ] ) ) ).
+    LOOP AT lt_type INTO DATA(lv_type).
+      cl_abap_unit_assert=>assert_equals( exp = condense( lv_type )
+                                          act = lv_type ).
+      cl_abap_unit_assert=>assert_not_initial( lv_type ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD source_file_keeps_code.
+
+    " the comment column goes, the first character of a statement stays
+    DATA(lv_nl) = zabaputil_cl_util_util_context=>cv_char_util_newline.
+    cl_abap_unit_assert=>assert_equals(
+        exp = |<a>{ lv_nl }DATA x.{ lv_nl }b{ lv_nl }{ lv_nl }{ lv_nl }.{ lv_nl }|
+        act = zabaputil_cl_util_util_context=>source_method_to_file(
+                  VALUE #( ( `*<a>` ) ( `DATA x.` ) ( `"b` ) ( `*` ) ( `` ) ( `.` ) ) ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>source_method_to_file( VALUE #( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD param_tab_cuts_fragment.
+
+    " the fragment stayed in the value of the last parameter
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `a` v = `1` )
+                                                                ( n = `b` v = `2` ) )
+        act = zabaputil_cl_util_util_context=>url_param_get_tab( `https://h/p?a=1&b=2#Shell-home` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `2`
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `b`
+                                                        url = `a=1&b=2#/route` ) ).
+
+    " the query of a launchpad intent sits behind the `#` and is still read
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `p` v = `v` ) )
+        act = zabaputil_cl_util_util_context=>url_param_get_tab( `#Object-action?p=v` ) ).
+
+  ENDMETHOD.
+
+  METHOD c32_to_c22_hex_only.
+
+    " 32 characters that are no hex digits were encoded as whatever the
+    " move into an xstring made of them
+    TRY.
+        zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( `550E8400E29B41D4A71644665544000G` ).
+        cl_abap_unit_assert=>fail( `no hex digit: expected INVALID_UUID_C32` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `INVALID_UUID_C32` ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( `550E8400-E29B-41D4-A716-44665544` ).
+        cl_abap_unit_assert=>fail( `hyphens: expected INVALID_UUID_C32` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+    " lower case is still read, and comes back
+    cl_abap_unit_assert=>assert_equals(
+        exp = `550E8400E29B41D4A716446655440000`
+        act = zabaputil_cl_util_util_context=>uuid_conv_c22_to_c32(
+                  zabaputil_cl_util_util_context=>uuid_conv_c32_to_c22( `550e8400e29b41d4a716446655440000` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD authority_protocol_relative.
+
+    " `//host/path` has no `://` to cut, and the split at the first slash
+    " left nothing
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host.example`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `//Host.Example/path?x=1` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host.example:8443`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `//host.example:8443` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host.example`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `//host.example:443/p?u=https://other` ) ).
+    " with a scheme as before
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host.example`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `https://host.example/path` ) ).
+
+  ENDMETHOD.
+
+  METHOD source_unknown_class_raises.
+
+    " neither XCO nor the workbench reads a class that does not exist: the
+    " exception of this catalog, not the one of a dynamic call - or no
+    " lines, where XCO answers for such a class without raising
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>source_get_method(
+                                                 iv_classname  = `ZABAPUTIL_CL_NO_SUCH_CLASS`
+                                                 iv_methodname = `NO_SUCH_METHOD` ) ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `SOURCE_NOT_FOUND` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD srtti_stringify_round_trip.
+
+    " the one document with type and data, written and read back
+    TYPES:
+      BEGIN OF ty_s_row,
+        name  TYPE string,
+        count TYPE i,
+      END OF ty_s_row.
+    FIELD-SYMBOLS <back> TYPE any.
+
+    DATA(ls_row) = VALUE ty_s_row( name  = `payload-value`
+                                   count = 7 ).
+    DATA(lv_xml) = zabaputil_cl_util_util_context=>xml_srtti_stringify( ls_row ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_xml CS `payload-value` ) ).
+
+    DATA(lr_back) = zabaputil_cl_util_util_context=>xml_srtti_parse( lv_xml ).
+    ASSIGN lr_back->* TO <back>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    ASSIGN COMPONENT `NAME` OF STRUCTURE <back> TO FIELD-SYMBOL(<name>).
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_unit_assert=>assert_equals( exp = `payload-value`
+                                        act = <name> ).
+
+  ENDMETHOD.
+
+ENDCLASS.

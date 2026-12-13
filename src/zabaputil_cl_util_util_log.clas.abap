@@ -142,10 +142,62 @@ CLASS zabaputil_cl_util_util_log DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The log as an OpenTelemetry logs payload (OTLP over HTTP, JSON) - the
+    "! body of a POST to the endpoint /v1/logs of a collector, content type
+    "! application/json. One log record per message: the text as body, the
+    "! type as severity (S and I INFO, W WARN, E ERROR, A and X FATAL), the
+    "! message id, number, variables and meta data as attributes. A message
+    "! without a time stamp carries the time of the export.
+    "! @parameter service_name | the resource attribute service.name
+    "! @parameter scope_name   | the name of the instrumentation scope
+    METHODS to_otlp
+      IMPORTING
+        service_name  TYPE clike DEFAULT `abap`
+        scope_name    TYPE clike DEFAULT `log`
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The message counts of the log in the Prometheus text exposition
+    "! format: one gauge sample per message type S, I, W, E, A and X with
+    "! the label type, 0 for a type without messages - a message of any
+    "! other type counts as I. The text is what a scrape endpoint answers
+    "! or a push gateway takes.
+    "! @parameter metric  | the metric name: letters, digits, underscore and colon
+    "! @parameter t_label | labels added to every sample, n the label name and v its value
+    METHODS to_prometheus
+      IMPORTING
+        metric        TYPE clike DEFAULT `abap_log_messages`
+        t_label       TYPE zabaputil_cl_util_util_context=>ty_t_name_value OPTIONAL
+      RETURNING
+        VALUE(result) TYPE string.
+
   PROTECTED SECTION.
     DATA mt_log TYPE zabaputil_cl_util_util_context=>ty_t_msg.
 
   PRIVATE SECTION.
+
+    " one key / string value pair of an OTLP attribute list
+    METHODS otlp_attribute
+      IMPORTING
+        key           TYPE string
+        value         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " a UTC time stamp as nanoseconds since 1970, the digits as text
+    METHODS otlp_time
+      IMPORTING
+        val           TYPE timestampl
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " abap_true for a Prometheus metric or label name
+    METHODS prometheus_check_name
+      IMPORTING
+        name          TYPE string
+        with_colon    TYPE abap_bool
+      RETURNING
+        VALUE(result) TYPE abap_bool.
 ENDCLASS.
 
 
@@ -312,6 +364,200 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
       ENDIF.
       result = |{ result }[{ ls_msg-type }] { ls_msg-text }|.
     ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD to_otlp.
+
+    DATA lt_record    TYPE string_table.
+    DATA lt_attribute TYPE string_table.
+    DATA lv_number    TYPE i.
+    DATA lv_severity  TYPE string.
+
+    DATA(lv_now) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+
+    LOOP AT mt_log INTO DATA(ls_msg).
+
+      CASE to_upper( ls_msg-type ).
+        WHEN `E`.
+          lv_number   = 17.
+          lv_severity = `ERROR`.
+        WHEN `A` OR `X`.
+          lv_number   = 21.
+          lv_severity = `FATAL`.
+        WHEN `W`.
+          lv_number   = 13.
+          lv_severity = `WARN`.
+        WHEN OTHERS.
+          lv_number   = 9.
+          lv_severity = `INFO`.
+      ENDCASE.
+
+      DATA(lv_stamp) = ls_msg-timestampl.
+      IF lv_stamp IS INITIAL.
+        lv_stamp = lv_now.
+      ENDIF.
+
+      CLEAR lt_attribute.
+      IF ls_msg-type IS NOT INITIAL.
+        INSERT otlp_attribute( key   = `message.type`
+                               value = ls_msg-type ) INTO TABLE lt_attribute.
+      ENDIF.
+      IF ls_msg-id IS NOT INITIAL.
+        INSERT otlp_attribute( key   = `message.id`
+                               value = ls_msg-id ) INTO TABLE lt_attribute.
+        INSERT otlp_attribute( key   = `message.number`
+                               value = ls_msg-no ) INTO TABLE lt_attribute.
+      ENDIF.
+      IF ls_msg-v1 IS NOT INITIAL.
+        INSERT otlp_attribute( key   = `message.v1`
+                               value = ls_msg-v1 ) INTO TABLE lt_attribute.
+      ENDIF.
+      IF ls_msg-v2 IS NOT INITIAL.
+        INSERT otlp_attribute( key   = `message.v2`
+                               value = ls_msg-v2 ) INTO TABLE lt_attribute.
+      ENDIF.
+      IF ls_msg-v3 IS NOT INITIAL.
+        INSERT otlp_attribute( key   = `message.v3`
+                               value = ls_msg-v3 ) INTO TABLE lt_attribute.
+      ENDIF.
+      IF ls_msg-v4 IS NOT INITIAL.
+        INSERT otlp_attribute( key   = `message.v4`
+                               value = ls_msg-v4 ) INTO TABLE lt_attribute.
+      ENDIF.
+      LOOP AT ls_msg-t_meta INTO DATA(ls_meta) WHERE n IS NOT INITIAL.
+        INSERT otlp_attribute( key   = ls_meta-n
+                               value = ls_meta-v ) INTO TABLE lt_attribute.
+      ENDLOOP.
+
+      INSERT |\{"timeUnixNano":"{ otlp_time( lv_stamp ) }","severityNumber":{ lv_number },| &&
+             |"severityText":"{ lv_severity }",| &&
+             |"body":\{"stringValue":"{ zabaputil_cl_util_util_context=>c_escape_json( ls_msg-text ) }"\},| &&
+             |"attributes":[{ concat_lines_of( table = lt_attribute
+                                               sep   = `,` ) }]\}|
+             INTO TABLE lt_record.
+
+    ENDLOOP.
+
+    result = |\{"resourceLogs":[\{"resource":\{"attributes":[| &&
+             otlp_attribute( key   = `service.name`
+                             value = CONV #( service_name ) ) &&
+             |]\},"scopeLogs":[\{"scope":\{"name":"| &&
+             zabaputil_cl_util_util_context=>c_escape_json( scope_name ) &&
+             |"\},"logRecords":[{ concat_lines_of( table = lt_record
+                                                   sep   = `,` ) }]\}]\}]\}|.
+
+  ENDMETHOD.
+
+  METHOD otlp_attribute.
+
+    result = |\{"key":"{ zabaputil_cl_util_util_context=>c_escape_json( key ) }",| &&
+             |"value":\{"stringValue":"{ zabaputil_cl_util_util_context=>c_escape_json( value ) }"\}\}|.
+
+  ENDMETHOD.
+
+  METHOD otlp_time.
+
+    DATA lv_seconds TYPE timestamp.
+
+    " the time stamp as text: the seconds before the decimal point, seven
+    " digits of a second behind it - nine digits make the nanoseconds
+    DATA(lv_text) = condense( |{ val }| ).
+    DATA(lv_fraction) = ``.
+    IF lv_text CS `.`.
+      lv_fraction = substring_after( val = lv_text
+                                     sub = `.` ).
+      lv_text     = substring_before( val = lv_text
+                                      sub = `.` ).
+    ENDIF.
+    IF lv_text CN `0123456789` OR lv_fraction CN `0123456789` OR strlen( lv_fraction ) > 9.
+      result = `0`.
+      RETURN.
+    ENDIF.
+    lv_seconds = lv_text.
+    lv_fraction = lv_fraction && repeat( val = `0`
+                                         occ = 9 - strlen( lv_fraction ) ).
+
+    result = |{ zabaputil_cl_util_util_context=>time_get_unix_by_stamp( lv_seconds ) }{ lv_fraction }|.
+
+  ENDMETHOD.
+
+  METHOD to_prometheus.
+
+    TYPES:
+      BEGIN OF ty_s_count,
+        type  TYPE string,
+        count TYPE i,
+      END OF ty_s_count.
+    DATA lt_count TYPE STANDARD TABLE OF ty_s_count WITH EMPTY KEY.
+
+    DATA(lv_metric) = zabaputil_cl_util_util_context=>c_trim( metric ).
+    IF prometheus_check_name( name       = lv_metric
+                              with_colon = abap_true ) = abap_false.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |to_prometheus: { lv_metric } is no metric name|.
+    ENDIF.
+
+    DATA(lv_labels) = ``.
+    LOOP AT t_label INTO DATA(ls_label).
+      IF ls_label-n = `type` OR prometheus_check_name( name       = ls_label-n
+                                                       with_colon = abap_false ) = abap_false.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |to_prometheus: { ls_label-n } is no label name|.
+      ENDIF.
+      " a label value escapes the backslash, the quote and the line feed
+      DATA(lv_value) = replace( val  = ls_label-v
+                                sub  = `\`
+                                with = `\\`
+                                occ  = 0 ).
+      lv_value = replace( val  = lv_value
+                          sub  = `"`
+                          with = `\"`
+                          occ  = 0 ).
+      lv_value = replace( val  = lv_value
+                          sub  = |\n|
+                          with = `\n`
+                          occ  = 0 ).
+      lv_labels = |{ lv_labels },{ ls_label-n }="{ lv_value }"|.
+    ENDLOOP.
+
+    lt_count = VALUE #( ( type = `S` ) ( type = `I` ) ( type = `W` ) ( type = `E` ) ( type = `A` ) ( type = `X` ) ).
+    LOOP AT mt_log INTO DATA(ls_msg).
+      DATA(lv_type) = to_upper( ls_msg-type ).
+      ASSIGN lt_count[ type = lv_type ] TO FIELD-SYMBOL(<ls_count>).
+      IF sy-subrc <> 0.
+        ASSIGN lt_count[ type = `I` ] TO <ls_count>.
+      ENDIF.
+      <ls_count>-count = <ls_count>-count + 1.
+    ENDLOOP.
+
+    result = |# HELP { lv_metric } Messages of the log by message type\n# TYPE { lv_metric } gauge\n|.
+    LOOP AT lt_count INTO DATA(ls_count).
+      result = |{ result }{ lv_metric }\{type="{ ls_count-type }"{ lv_labels }\} { ls_count-count }\n|.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD prometheus_check_name.
+
+    CONSTANTS lc_first TYPE string VALUE `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_`.
+    CONSTANTS lc_digit TYPE string VALUE `0123456789`.
+
+    IF name IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    DATA(lv_first) = lc_first.
+    IF with_colon = abap_true.
+      lv_first = lv_first && `:`.
+    ENDIF.
+    DATA(lv_all) = lv_first && lc_digit.
+
+    DATA(lv_head) = substring( val = name
+                               len = 1 ).
+    result = xsdbool( lv_head CO lv_first AND name CO lv_all ).
 
   ENDMETHOD.
 

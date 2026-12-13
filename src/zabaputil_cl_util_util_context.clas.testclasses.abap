@@ -13322,3 +13322,385 @@ CLASS ltcl_file_content IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_http_sign_oauth DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_http_sign_oauth.
+
+CLASS ltcl_http_sign_oauth DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    CONSTANTS cv_key    TYPE string VALUE `AKIDEXAMPLE`.
+    CONSTANTS cv_secret TYPE string VALUE `wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY`.
+    CONSTANTS cv_stamp  TYPE timestamp VALUE '20150830123600'.
+
+    METHODS aws_documented_request FOR TESTING.
+    METHODS aws_vanilla_request    FOR TESTING.
+    METHODS aws_post_with_token    FOR TESTING.
+    METHODS aws_s3_path_once       FOR TESTING.
+    METHODS aws_unsigned_payload   FOR TESTING.
+    METHODS aws_rejects            FOR TESTING.
+    METHODS oauth_client_basic     FOR TESTING.
+    METHODS oauth_client_in_body   FOR TESTING.
+    METHODS oauth_password_refresh FOR TESTING.
+    METHODS oauth_request_rejects  FOR TESTING.
+    METHODS oauth_response_token   FOR TESTING.
+    METHODS oauth_response_error   FOR TESTING.
+
+    METHODS header
+      IMPORTING
+        t_header      TYPE zabaputil_cl_util_util_context=>ty_t_name_value
+        name          TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_http_sign_oauth IMPLEMENTATION.
+
+  METHOD header.
+
+    LOOP AT t_header INTO DATA(ls_header) WHERE n = name.
+      result = ls_header-v.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD aws_documented_request.
+
+    " the worked example of the signing documentation
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url            = `https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08`
+        region         = `us-east-1`
+        service        = `iam`
+        access_key     = cv_key
+        secret_key     = cv_secret
+        timestamp      = cv_stamp
+        content_sha256 = abap_false
+        t_header       = VALUE #( ( n = `Content-Type`
+                                    v = `application/x-www-form-urlencoded; charset=utf-8` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, ` &&
+              `SignedHeaders=content-type;host;x-amz-date, ` &&
+              `Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `20150830T123600Z`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-date` ) ).
+    " the caller's header comes back as it was given, no hash header
+    cl_abap_unit_assert=>assert_equals( exp = `application/x-www-form-urlencoded; charset=utf-8`
+                                        act = header( t_header = lt_header
+                                                      name     = `Content-Type` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_header ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_vanilla_request.
+
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url            = `https://example.amazonaws.com/`
+        region         = `us-east-1`
+        service        = `service`
+        access_key     = cv_key
+        secret_key     = cv_secret
+        timestamp      = cv_stamp
+        content_sha256 = abap_false ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, ` &&
+              `SignedHeaders=host;x-amz-date, ` &&
+              `Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+
+    " no path at all is the path /
+    DATA(lt_no_path) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url            = `https://EXAMPLE.amazonaws.com:443`
+        region         = `us-east-1`
+        service        = `service`
+        access_key     = cv_key
+        secret_key     = cv_secret
+        timestamp      = cv_stamp
+        content_sha256 = abap_false ).
+    cl_abap_unit_assert=>assert_equals( exp = header( t_header = lt_header
+                                                      name     = `Authorization` )
+                                        act = header( t_header = lt_no_path
+                                                      name     = `Authorization` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_post_with_token.
+
+    " a body, a session token, a query out of order, a path to encode
+    " twice, a header value with blanks to collapse
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        method        = `post`
+        url           = `https://example.execute-api.eu-central-1.amazonaws.com/prod/orders/a b?b=2&a=x%2Fy&a=1`
+        body          = `{"id":1}`
+        region        = `eu-central-1`
+        service       = `execute-api`
+        access_key    = cv_key
+        secret_key    = cv_secret
+        session_token = `TOKEN123`
+        timestamp     = cv_stamp
+        t_header      = VALUE #( ( n = `Content-Type` v = `application/json` )
+                                 ( n = `X-Custom`     v = `  two   spaces ` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/eu-central-1/execute-api/aws4_request, ` &&
+              `SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token;x-custom, ` &&
+              `Signature=b8faa80a7f2bb8c5413572cc6ed7137eba5edcc2453c107638b38d1a66400c59`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `037c9214eef74cc3887f3a4f085b4e17d76280dafd273b0ee160c09c4ba1cfd4`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-content-sha256` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `TOKEN123`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-security-token` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_s3_path_once.
+
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        method     = `PUT`
+        url        = `https://bucket.s3.amazonaws.com/folder/my%20file%2B1.txt`
+        body       = `hello`
+        region     = `us-east-1`
+        service    = `s3`
+        access_key = cv_key
+        secret_key = cv_secret
+        timestamp  = cv_stamp ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/s3/aws4_request, ` &&
+              `SignedHeaders=host;x-amz-content-sha256;x-amz-date, ` &&
+              `Signature=be1ac4832e4788e721789ded629da7e62f4d902c68fcca80e60123614e6744f8`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_unsigned_payload.
+
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url          = `https://bucket.s3.amazonaws.com/a.txt`
+        region       = `us-east-1`
+        service      = `s3`
+        access_key   = cv_key
+        secret_key   = cv_secret
+        timestamp    = cv_stamp
+        payload_hash = `UNSIGNED-PAYLOAD` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `UNSIGNED-PAYLOAD`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-content-sha256` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool(
+        header( t_header = lt_header
+                name     = `Authorization` )
+          CS `Signature=2c1f0e515d47d88c51b0278375160c2fed6cc36213ea23cb1c60ffa560dab714` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_sign_aws_v4( url        = `iam.amazonaws.com/`
+                                                          region     = `us-east-1`
+                                                          service    = `iam`
+                                                          access_key = cv_key
+                                                          secret_key = cv_secret ).
+        cl_abap_unit_assert=>fail( `a URL without a scheme was signed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_url).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_url->get_text( ) CS `absolute URL` ) ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_sign_aws_v4( url        = `https://iam.amazonaws.com/`
+                                                          region     = ``
+                                                          service    = `iam`
+                                                          access_key = cv_key
+                                                          secret_key = cv_secret ).
+        cl_abap_unit_assert=>fail( `a request without a region was signed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_region).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_region->get_text( ) CS `required` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD oauth_client_basic.
+
+    DATA(ls_request) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = `my-client`
+        client_secret       = `s3cr:t %`
+        grant_type          = `client_credentials`
+        scope               = `read write`
+        username            = ``
+        password            = ``
+        refresh_token       = ``
+        credentials_in_body = abap_false
+        t_param             = VALUE #( ( n = `audience` v = `https://api.example.com/` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `grant_type=client_credentials&scope=read%20write&audience=https%3A%2F%2Fapi.example.com%2F`
+        act = ls_request-body ).
+    " base64 of my-client:s3cr%3At%20%25
+    cl_abap_unit_assert=>assert_equals( exp = `Basic bXktY2xpZW50OnMzY3IlM0F0JTIwJTI1`
+                                        act = header( t_header = ls_request-t_header
+                                                      name     = `Authorization` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `application/json`
+                                        act = header( t_header = ls_request-t_header
+                                                      name     = `Accept` ) ).
+
+  ENDMETHOD.
+
+  METHOD oauth_client_in_body.
+
+    DATA(ls_request) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = `my-client`
+        client_secret       = `a&b=c`
+        grant_type          = `client_credentials`
+        scope               = ``
+        username            = ``
+        password            = ``
+        refresh_token       = ``
+        credentials_in_body = abap_true
+        t_param             = VALUE #( ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `grant_type=client_credentials&client_id=my-client&client_secret=a%26b%3Dc`
+        act = ls_request-body ).
+    cl_abap_unit_assert=>assert_initial( header( t_header = ls_request-t_header
+                                                 name     = `Authorization` ) ).
+
+  ENDMETHOD.
+
+  METHOD oauth_password_refresh.
+
+    DATA(ls_password) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = ``
+        client_secret       = ``
+        grant_type          = `password`
+        scope               = ``
+        username            = `jane`
+        password            = `p w`
+        refresh_token       = ``
+        credentials_in_body = abap_false
+        t_param             = VALUE #( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `grant_type=password&username=jane&password=p%20w`
+                                        act = ls_password-body ).
+    " no client, no Basic header
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( ls_password-t_header ) ).
+
+    " a field of t_param replaces the one of the same name
+    DATA(ls_refresh) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = ``
+        client_secret       = ``
+        grant_type          = `refresh_token`
+        scope               = `a`
+        username            = ``
+        password            = ``
+        refresh_token       = `R1`
+        credentials_in_body = abap_false
+        t_param             = VALUE #( ( n = `scope` v = `b` ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `grant_type=refresh_token&refresh_token=R1&scope=b`
+                                        act = ls_refresh-body ).
+
+  ENDMETHOD.
+
+  METHOD oauth_request_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_request( client_id           = `c`
+                                                            client_secret       = `s`
+                                                            grant_type          = `password`
+                                                            scope               = ``
+                                                            username            = ``
+                                                            password            = ``
+                                                            refresh_token       = ``
+                                                            credentials_in_body = abap_false
+                                                            t_param             = VALUE #( ) ).
+        cl_abap_unit_assert=>fail( `a password grant without a user was built` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_user).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_user->get_text( ) CS `username` ) ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_token( url       = ``
+                                                          client_id = `c` ).
+        cl_abap_unit_assert=>fail( `a token was fetched without an endpoint` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_url).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_url->get_text( ) CS `token endpoint` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD oauth_response_token.
+
+    DATA(lv_before) = zabaputil_cl_util_util_context=>time_get_timestamp( ).
+    DATA(ls_token) = zabaputil_cl_util_util_context=>http_oauth_response( VALUE #(
+        code = 200
+        body = `{"access_token":"abc.def","token_type":"Bearer","expires_in":3600,` &&
+               `"refresh_token":"r-1","scope":"read write"}` ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `abc.def`
+                                        act = ls_token-access_token ).
+    cl_abap_unit_assert=>assert_equals( exp = `Bearer`
+                                        act = ls_token-token_type ).
+    cl_abap_unit_assert=>assert_equals( exp = 3600
+                                        act = ls_token-expires_in ).
+    cl_abap_unit_assert=>assert_equals( exp = `r-1`
+                                        act = ls_token-refresh_token ).
+    cl_abap_unit_assert=>assert_equals( exp = `read write`
+                                        act = ls_token-scope ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ls_token-expires_at > lv_before ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ls_token-raw CS `access_token` ) ).
+
+    " no expires_in: no expiry
+    DATA(ls_open) = zabaputil_cl_util_util_context=>http_oauth_response( VALUE #(
+        code = 200
+        body = `{"access_token":"t"}` ) ).
+    cl_abap_unit_assert=>assert_initial( ls_open-expires_in ).
+    cl_abap_unit_assert=>assert_initial( ls_open-expires_at ).
+
+  ENDMETHOD.
+
+  METHOD oauth_response_error.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_response( VALUE #(
+            code = 401
+            body = `{"error":"invalid_client","error_description":"Unknown client"}` ) ).
+        cl_abap_unit_assert=>fail( `an error answer became a token` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_client).
+        cl_abap_unit_assert=>assert_equals( exp = `OAUTH_TOKEN_FAILED - HTTP 401: invalid_client - Unknown client`
+                                            act = lx_client->get_text( ) ).
+    ENDTRY.
+
+    " the error page of a proxy is no JSON
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_response( VALUE #( code = 502
+                                                                      body = `<html>Bad Gateway</html>` ) ).
+        cl_abap_unit_assert=>fail( `an HTML page became a token` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_html).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_html->get_text( ) CS `HTTP 502` ) ).
+    ENDTRY.
+
+    " a success status without a token is no success
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_response( VALUE #( code = 200
+                                                                      body = `{"token_type":"Bearer"}` ) ).
+        cl_abap_unit_assert=>fail( `an answer without a token passed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_empty).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_empty->get_text( ) CS `no access_token` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.

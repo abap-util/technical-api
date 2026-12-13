@@ -6352,6 +6352,83 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    TYPES:
+      BEGIN OF ty_s_oauth_token,
+        access_token  TYPE string,
+        "! as the server names it, usually Bearer
+        token_type    TYPE string,
+        "! seconds the access token is valid for, 0 when the server does not say
+        expires_in    TYPE i,
+        "! UTC time stamp the access token expires at, initial without expires_in
+        expires_at    TYPE timestamp,
+        refresh_token TYPE string,
+        scope         TYPE string,
+        id_token      TYPE string,
+        "! the answer of the token endpoint as it came
+        raw           TYPE string,
+      END OF ty_s_oauth_token.
+
+    "! Fetches an OAuth 2.0 access token from a token endpoint (RFC 6749):
+    "! grant_type client_credentials (the default), password (username and
+    "! password) or refresh_token; any other grant with its fields in
+    "! t_param, where a field replaces the one of the same name. The client
+    "! authenticates with HTTP Basic, id and secret form-encoded as the RFC
+    "! asks - credentials_in_body sends client_id and client_secret in the
+    "! body instead, for a server that expects them there. Raises with the
+    "! error and error_description of the server when no token comes back.
+    "! The token goes into the header Authorization as token_type, a blank
+    "! and access_token.
+    "! @parameter url                 | the token endpoint
+    "! @parameter credentials_in_body | client id and secret as form fields instead of HTTP Basic
+    "! @parameter t_param             | further form fields: audience, resource, assertion, code, ...
+    CLASS-METHODS http_oauth_token
+      IMPORTING
+        url                 TYPE clike
+        client_id           TYPE clike OPTIONAL
+        client_secret       TYPE clike OPTIONAL
+        grant_type          TYPE clike DEFAULT `client_credentials`
+        scope               TYPE clike OPTIONAL
+        username            TYPE clike OPTIONAL
+        password            TYPE clike OPTIONAL
+        refresh_token       TYPE clike OPTIONAL
+        credentials_in_body TYPE abap_bool DEFAULT abap_false
+        t_param             TYPE ty_t_name_value OPTIONAL
+      RETURNING
+        VALUE(result)       TYPE ty_s_oauth_token.
+
+    "! Signs a request with AWS Signature Version 4 and returns the headers
+    "! to send: the ones of t_header plus x-amz-date, x-amz-content-sha256,
+    "! x-amz-security-token (with a session token) and Authorization - pass
+    "! them to http_get / http_post with the same URL and body. Every header
+    "! of t_header is signed, so it has to be sent unchanged. The URL is
+    "! signed as it is sent: write a blank in the query as %20, a plus sign
+    "! stands for itself. The path is encoded once for the service s3 and
+    "! twice for every other one, as the services expect.
+    "! @parameter method         | GET, POST, PUT, DELETE, ...
+    "! @parameter body           | the body as text, signed as UTF-8
+    "! @parameter region         | us-east-1, eu-central-1, ...
+    "! @parameter service        | the signing name of the service: s3, execute-api, sqs, ...
+    "! @parameter session_token  | the token of temporary credentials
+    "! @parameter timestamp      | UTC time stamp of the request, now when initial
+    "! @parameter payload_hash   | instead of the hash of body: the SHA-256 of a binary body in hex, or UNSIGNED-PAYLOAD
+    "! @parameter content_sha256 | sign and send the header x-amz-content-sha256, which S3 requires
+    CLASS-METHODS http_sign_aws_v4
+      IMPORTING
+        method         TYPE clike DEFAULT `GET`
+        url            TYPE clike
+        body           TYPE clike OPTIONAL
+        region         TYPE clike
+        service        TYPE clike
+        access_key     TYPE clike
+        secret_key     TYPE clike
+        session_token  TYPE clike OPTIONAL
+        t_header       TYPE ty_t_name_value OPTIONAL
+        timestamp      TYPE timestamp OPTIONAL
+        payload_hash   TYPE clike OPTIONAL
+        content_sha256 TYPE abap_bool DEFAULT abap_true
+      RETURNING
+        VALUE(result)  TYPE ty_t_name_value.
+
   PROTECTED SECTION.
 
     " Whether an elementary type can carry more significant digits than the
@@ -8089,6 +8166,50 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     CLASS-METHODS file_type_mimetype
       IMPORTING
         extension     TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    TYPES:
+      BEGIN OF ty_s_oauth_request,
+        body     TYPE string,
+        t_header TYPE ty_t_name_value,
+      END OF ty_s_oauth_request.
+
+    " the form body and the headers of a token request - apart from the
+    " call, so that it is checked without a network
+    CLASS-METHODS http_oauth_request
+      IMPORTING
+        client_id           TYPE clike
+        client_secret       TYPE clike
+        grant_type          TYPE clike
+        scope               TYPE clike
+        username            TYPE clike
+        password            TYPE clike
+        refresh_token       TYPE clike
+        credentials_in_body TYPE abap_bool
+        t_param             TYPE ty_t_name_value
+      RETURNING
+        VALUE(result)       TYPE ty_s_oauth_request.
+
+    " the answer of a token endpoint as a token, or the error it reports
+    CLASS-METHODS http_oauth_response
+      IMPORTING
+        response      TYPE ty_s_http_response
+      RETURNING
+        VALUE(result) TYPE ty_s_oauth_token.
+
+    " one part of a URL in the canonical form of a signature: every byte
+    " outside A-Z a-z 0-9 - _ . ~ as %XX, an escape that is there kept
+    CLASS-METHODS http_aws_encode
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " SHA-256 of a text (UTF-8) in lower-case hex
+    CLASS-METHODS http_aws_sha256
+      IMPORTING
+        val           TYPE string
       RETURNING
         VALUE(result) TYPE string.
 
@@ -34348,6 +34469,335 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       result-extension = file_detect_text( val ).
     ENDIF.
     result-mimetype = file_type_mimetype( result-extension ).
+
+  ENDMETHOD.
+
+  METHOD http_oauth_token.
+
+    IF c_trim( url ) IS INITIAL.
+      x_raise( `http_oauth_token: the URL of the token endpoint is missing` ).
+    ENDIF.
+
+    DATA(ls_request) = http_oauth_request( client_id           = client_id
+                                           client_secret       = client_secret
+                                           grant_type          = grant_type
+                                           scope               = scope
+                                           username            = username
+                                           password            = password
+                                           refresh_token       = refresh_token
+                                           credentials_in_body = credentials_in_body
+                                           t_param             = t_param ).
+
+    result = http_oauth_response( http_post( url          = url
+                                             body         = ls_request-body
+                                             content_type = `application/x-www-form-urlencoded`
+                                             t_header     = ls_request-t_header ) ).
+
+  ENDMETHOD.
+
+  METHOD http_oauth_request.
+
+    DATA lt_field TYPE ty_t_name_value.
+
+    DATA(lv_grant) = c_trim( grant_type ).
+    IF lv_grant IS INITIAL.
+      x_raise( `http_oauth_token: grant_type is missing` ).
+    ENDIF.
+    INSERT VALUE #( n = `grant_type`
+                    v = lv_grant ) INTO TABLE lt_field.
+
+    CASE lv_grant.
+      WHEN `password`.
+        IF username IS INITIAL.
+          x_raise( `http_oauth_token: the grant password needs a username` ).
+        ENDIF.
+        INSERT VALUE #( n = `username`
+                        v = username ) INTO TABLE lt_field.
+        INSERT VALUE #( n = `password`
+                        v = password ) INTO TABLE lt_field.
+      WHEN `refresh_token`.
+        IF refresh_token IS INITIAL.
+          x_raise( `http_oauth_token: the grant refresh_token needs a refresh token` ).
+        ENDIF.
+        INSERT VALUE #( n = `refresh_token`
+                        v = refresh_token ) INTO TABLE lt_field.
+    ENDCASE.
+
+    IF scope IS NOT INITIAL.
+      INSERT VALUE #( n = `scope`
+                      v = scope ) INTO TABLE lt_field.
+    ENDIF.
+
+    IF client_id IS NOT INITIAL.
+      IF credentials_in_body = abap_true.
+        INSERT VALUE #( n = `client_id`
+                        v = client_id ) INTO TABLE lt_field.
+        IF client_secret IS NOT INITIAL.
+          INSERT VALUE #( n = `client_secret`
+                          v = client_secret ) INTO TABLE lt_field.
+        ENDIF.
+      ELSE.
+        " RFC 6749, 2.3.1: id and secret are form-encoded before they are
+        " joined - a colon or a percent sign in a secret stays readable
+        DATA(lv_basic) = |{ url_encode( client_id ) }:{ url_encode( client_secret ) }|.
+        INSERT VALUE #( n = `Authorization`
+                        v = |Basic { conv_encode_x_base64( conv_get_xstring_by_string( lv_basic ) ) }| )
+               INTO TABLE result-t_header.
+      ENDIF.
+    ENDIF.
+    INSERT VALUE #( n = `Accept`
+                    v = `application/json` ) INTO TABLE result-t_header.
+
+    LOOP AT t_param INTO DATA(ls_param).
+      DELETE lt_field WHERE n = ls_param-n.
+      INSERT ls_param INTO TABLE lt_field.
+    ENDLOOP.
+
+    LOOP AT lt_field INTO DATA(ls_field).
+      IF result-body IS NOT INITIAL.
+        result-body = result-body && `&`.
+      ENDIF.
+      result-body = |{ result-body }{ url_encode( ls_field-n ) }={ url_encode( ls_field-v ) }|.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD http_oauth_response.
+
+    DATA lv_error   TYPE string.
+    DATA lv_text    TYPE string.
+    DATA lv_expires TYPE string.
+
+    result-raw = response-body.
+    TRY.
+        DATA(lo_json) = zabaputil_cl_util_ajs=>parse( response-body ).
+        result-access_token  = lo_json->get_string( `/access_token` ).
+        result-token_type    = lo_json->get_string( `/token_type` ).
+        result-refresh_token = lo_json->get_string( `/refresh_token` ).
+        result-scope         = lo_json->get_string( `/scope` ).
+        result-id_token      = lo_json->get_string( `/id_token` ).
+        lv_expires           = lo_json->get_string( `/expires_in` ).
+        lv_error             = lo_json->get_string( `/error` ).
+        lv_text              = lo_json->get_string( `/error_description` ).
+      CATCH cx_root.
+        " no JSON - the error page of a proxy: reported with the status
+        CLEAR result-access_token.
+    ENDTRY.
+
+    IF result-access_token IS INITIAL OR response-code >= 300.
+      DATA(lv_message) = |OAUTH_TOKEN_FAILED - HTTP { response-code }|.
+      IF lv_error IS NOT INITIAL.
+        lv_message = |{ lv_message }: { lv_error }|.
+      ENDIF.
+      IF lv_text IS NOT INITIAL.
+        lv_message = |{ lv_message } - { lv_text }|.
+      ENDIF.
+      IF lv_error IS INITIAL AND lv_text IS INITIAL.
+        lv_message = |{ lv_message }: the answer carries no access_token|.
+      ENDIF.
+      x_raise( lv_message ).
+    ENDIF.
+
+    IF lv_expires IS NOT INITIAL AND lv_expires CO `0123456789` AND strlen( lv_expires ) < 10.
+      result-expires_in = lv_expires.
+      result-expires_at = time_add_seconds( time    = CONV #( time_get_timestamp( ) )
+                                            seconds = result-expires_in ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD http_aws_encode.
+
+    " a plus sign is a plus sign here, not the blank of a form
+    result = url_encode( url_decode( replace( val  = val
+                                              sub  = `+`
+                                              with = `%2B`
+                                              occ  = 0 ) ) ).
+
+  ENDMETHOD.
+
+  METHOD http_aws_sha256.
+
+    result = to_lower( CONV string( hash_calculate_raw( conv_get_xstring_by_string( val ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD http_sign_aws_v4.
+
+    CONSTANTS lc_utc TYPE c LENGTH 6 VALUE 'UTC'.
+
+    DATA lt_signed TYPE ty_t_name_value.
+    DATA lt_query  TYPE ty_t_name_value.
+    DATA lv_date   TYPE d.
+    DATA lv_time   TYPE t.
+    DATA lv_name   TYPE string.
+    DATA lv_value  TYPE string.
+
+    DATA(lv_method)  = to_upper( c_trim( method ) ).
+    DATA(lv_region)  = c_trim( region ).
+    DATA(lv_service) = to_lower( c_trim( service ) ).
+    DATA(lv_key)     = c_trim( access_key ).
+    DATA(lv_secret)  = c_trim( secret_key ).
+    DATA(lv_token)   = c_trim( session_token ).
+    DATA(lv_url)     = c_trim( url ).
+
+    IF lv_region IS INITIAL OR lv_service IS INITIAL OR lv_key IS INITIAL OR lv_secret IS INITIAL.
+      x_raise( `http_sign_aws_v4: region, service, access_key and secret_key are required` ).
+    ENDIF.
+    IF lv_url NS `://`.
+      x_raise( |http_sign_aws_v4: { lv_url } is no absolute URL| ).
+    ENDIF.
+
+    " the URL in its parts: scheme://authority/path?query#fragment
+    DATA(lv_rest) = substring_after( val = lv_url
+                                     sub = `://` ).
+    IF lv_rest CS `#`.
+      lv_rest = substring_before( val = lv_rest
+                                  sub = `#` ).
+    ENDIF.
+    DATA(lv_query) = ``.
+    IF lv_rest CS `?`.
+      lv_query = substring_after( val = lv_rest
+                                  sub = `?` ).
+      lv_rest  = substring_before( val = lv_rest
+                                   sub = `?` ).
+    ENDIF.
+    " the path without its leading slash, `` for none
+    DATA(lv_todo) = substring_after( val = lv_rest
+                                     sub = `/` ).
+    DATA(lv_host) = url_get_authority( lv_url ).
+
+    DATA(lv_stamp) = timestamp.
+    IF lv_stamp IS INITIAL.
+      lv_stamp = time_get_timestamp( ).
+    ENDIF.
+    CONVERT TIME STAMP lv_stamp TIME ZONE lc_utc
+      INTO DATE lv_date TIME lv_time.
+    DATA(lv_day) = CONV string( lv_date ).
+    DATA(lv_amz_date) = |{ lv_day }T{ CONV string( lv_time ) }Z|.
+
+    DATA(lv_payload) = c_trim( payload_hash ).
+    IF lv_payload IS INITIAL.
+      lv_payload = http_aws_sha256( CONV string( body ) ).
+    ENDIF.
+
+    " the headers to sign: lower-case names, values trimmed with one blank
+    " between the words, a name given twice as one comma-separated value
+    LOOP AT t_header INTO DATA(ls_header).
+      lv_name = to_lower( c_trim( ls_header-n ) ).
+      IF lv_name IS INITIAL OR lv_name = `host` OR lv_name = `authorization` OR lv_name = `x-amz-date`
+          OR lv_name = `x-amz-content-sha256` OR lv_name = `x-amz-security-token`.
+        CONTINUE.
+      ENDIF.
+      lv_value = condense( ls_header-v ).
+      ASSIGN lt_signed[ n = lv_name ] TO FIELD-SYMBOL(<ls_signed>).
+      IF sy-subrc = 0.
+        <ls_signed>-v = |{ <ls_signed>-v },{ lv_value }|.
+      ELSE.
+        INSERT VALUE #( n = lv_name
+                        v = lv_value ) INTO TABLE lt_signed.
+      ENDIF.
+      INSERT ls_header INTO TABLE result.
+    ENDLOOP.
+    INSERT VALUE #( n = `host`
+                    v = lv_host ) INTO TABLE lt_signed.
+    INSERT VALUE #( n = `x-amz-date`
+                    v = lv_amz_date ) INTO TABLE lt_signed.
+    INSERT VALUE #( n = `x-amz-date`
+                    v = lv_amz_date ) INTO TABLE result.
+    IF content_sha256 = abap_true.
+      INSERT VALUE #( n = `x-amz-content-sha256`
+                      v = lv_payload ) INTO TABLE lt_signed.
+      INSERT VALUE #( n = `x-amz-content-sha256`
+                      v = lv_payload ) INTO TABLE result.
+    ENDIF.
+    IF lv_token IS NOT INITIAL.
+      INSERT VALUE #( n = `x-amz-security-token`
+                      v = lv_token ) INTO TABLE lt_signed.
+      INSERT VALUE #( n = `x-amz-security-token`
+                      v = lv_token ) INTO TABLE result.
+    ENDIF.
+    SORT lt_signed BY n.
+
+    DATA(lv_canonical_headers) = ``.
+    DATA(lv_signed_names) = ``.
+    LOOP AT lt_signed INTO DATA(ls_signed).
+      lv_canonical_headers = |{ lv_canonical_headers }{ ls_signed-n }:{ ls_signed-v }\n|.
+      IF lv_signed_names IS NOT INITIAL.
+        lv_signed_names = lv_signed_names && `;`.
+      ENDIF.
+      lv_signed_names = lv_signed_names && ls_signed-n.
+    ENDLOOP.
+
+    " the path, segment by segment - a slash in a segment would be one
+    " more segment, so it is the one character the encoding leaves alone
+    DATA(lv_canonical_path) = ``.
+    DO.
+      DATA(lv_segment) = lv_todo.
+      DATA(lv_more) = xsdbool( lv_todo CS `/` ).
+      IF lv_more = abap_true.
+        lv_segment = substring_before( val = lv_todo
+                                       sub = `/` ).
+        lv_todo    = substring_after( val = lv_todo
+                                      sub = `/` ).
+      ENDIF.
+      lv_segment = http_aws_encode( lv_segment ).
+      IF lv_service <> `s3`.
+        lv_segment = url_encode( lv_segment ).
+      ENDIF.
+      lv_canonical_path = |{ lv_canonical_path }/{ lv_segment }|.
+      IF lv_more = abap_false.
+        EXIT.
+      ENDIF.
+    ENDDO.
+
+    " the query: names and values encoded, sorted by name, then by value
+    SPLIT lv_query AT `&` INTO TABLE DATA(lt_pair).
+    LOOP AT lt_pair INTO DATA(lv_pair).
+      IF lv_pair IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      lv_name = lv_pair.
+      CLEAR lv_value.
+      IF lv_pair CS `=`.
+        lv_name  = substring_before( val = lv_pair
+                                     sub = `=` ).
+        lv_value = substring_after( val = lv_pair
+                                    sub = `=` ).
+      ENDIF.
+      INSERT VALUE #( n = http_aws_encode( lv_name )
+                      v = http_aws_encode( lv_value ) ) INTO TABLE lt_query.
+    ENDLOOP.
+    SORT lt_query BY n v.
+    DATA(lv_canonical_query) = ``.
+    LOOP AT lt_query INTO DATA(ls_query).
+      IF lv_canonical_query IS NOT INITIAL.
+        lv_canonical_query = lv_canonical_query && `&`.
+      ENDIF.
+      lv_canonical_query = |{ lv_canonical_query }{ ls_query-n }={ ls_query-v }|.
+    ENDLOOP.
+
+    DATA(lv_canonical) = |{ lv_method }\n{ lv_canonical_path }\n{ lv_canonical_query }\n| &&
+                         |{ lv_canonical_headers }\n{ lv_signed_names }\n{ lv_payload }|.
+    DATA(lv_scope) = |{ lv_day }/{ lv_region }/{ lv_service }/aws4_request|.
+    DATA(lv_to_sign) = |AWS4-HMAC-SHA256\n{ lv_amz_date }\n{ lv_scope }\n{ http_aws_sha256( lv_canonical ) }|.
+
+    " the signing key: the secret chained through day, region and service
+    DATA(lv_k) = hash_hmac_raw( val = conv_get_xstring_by_string( lv_day )
+                                key = conv_get_xstring_by_string( |AWS4{ lv_secret }| ) ).
+    lv_k = hash_hmac_raw( val = conv_get_xstring_by_string( lv_region )
+                          key = lv_k ).
+    lv_k = hash_hmac_raw( val = conv_get_xstring_by_string( lv_service )
+                          key = lv_k ).
+    lv_k = hash_hmac_raw( val = conv_get_xstring_by_string( `aws4_request` )
+                          key = lv_k ).
+    DATA(lv_signature) = to_lower( CONV string( hash_hmac_raw( val = conv_get_xstring_by_string( lv_to_sign )
+                                                               key = lv_k ) ) ).
+
+    INSERT VALUE #(
+        n = `Authorization`
+        v = |AWS4-HMAC-SHA256 Credential={ lv_key }/{ lv_scope }, SignedHeaders={ lv_signed_names }, | &&
+            |Signature={ lv_signature }| ) INTO TABLE result.
 
   ENDMETHOD.
 

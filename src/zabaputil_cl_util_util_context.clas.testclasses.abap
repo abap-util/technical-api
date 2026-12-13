@@ -14288,3 +14288,251 @@ CLASS ltcl_sap_wrappers IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+"! ================================================================
+"! Review findings 2026-12: strings, regular expressions, CSV, checks,
+"! texts and messages
+"! ================================================================
+CLASS ltcl_fix_a DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS date_surplus_digits    FOR TESTING.
+    METHODS text_get_iso_langu     FOR TESTING.
+    METHODS camel_leading_capitals FOR TESTING.
+    METHODS convexit_ext_no_exit   FOR TESTING.
+    METHODS cur_decimals_iso       FOR TESTING.
+    METHODS collect_skips_no_text  FOR TESTING.
+    METHODS ui5_type_lower_case    FOR TESTING.
+    METHODS cut_at_empty_sub       FOR TESTING.
+    METHODS replace_all_empty_sub  FOR TESTING.
+    METHODS csv_cell_no_separator  FOR TESTING.
+    METHODS regex_invalid_pattern  FOR TESTING.
+    METHODS regex_valid_pattern    FOR TESTING.
+    METHODS last_t100_not_bound    FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_fix_a IMPLEMENTATION.
+
+  METHOD date_surplus_digits.
+    " digits in one run are the date and nothing else - a ninth digit was
+    " dropped and the rest taken for a date
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_date_valid( val    = `202403151`
+                                                                                      format = `YYYYMMDD` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_date_valid( `202403151` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_date_valid( val    = `20240315`
+                                                                                     format = `YYYYMMDD` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_date_valid( `20240315` ) ).
+    " what stands behind a date after a separator stays a time that is not looked at
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_date_valid( `2024-03-15 10:30` ) ).
+  ENDMETHOD.
+
+  METHOD text_get_iso_langu.
+    " a two-letter ISO code reads the language it names - cut to its first
+    " letter, `ES` was `E`, English. Where T100 has no Spanish text (and in
+    " the transpiled runtime) both answer in the logon language
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_util_context=>text_get( msgid = `00`
+                                                                                   msgno = `055`
+                                                                                   langu = `S` )
+                                        act = zabaputil_cl_util_util_context=>text_get( msgid = `00`
+                                                                                   msgno = `055`
+                                                                                   langu = `ES` ) ).
+    " a code no language has: the logon language, never empty
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_util_context=>text_get( msgid = `00`
+                                                                                   msgno = `055` )
+                                        act = zabaputil_cl_util_util_context=>text_get( msgid = `00`
+                                                                                   msgno = `055`
+                                                                                   langu = `XQ` ) ).
+  ENDMETHOD.
+
+  METHOD camel_leading_capitals.
+    cl_abap_unit_assert=>assert_equals( exp = `httpRequest`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `HTTPRequest` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `xmlHttpRequestId`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `XMLHttpRequest_id` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `http2Request`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `HTTP2Request` ) ).
+    " one capital, inner capitals and PascalCase as before
+    cl_abap_unit_assert=>assert_equals( exp = `userName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `UserName` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `userID`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `userID` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `HTTPRequest`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( val         = `HTTPRequest`
+                                                                                          upper_first = abap_true ) ).
+  ENDMETHOD.
+
+  METHOD convexit_ext_no_exit.
+    " an exit that does not exist converts nothing and raises nothing. The
+    " message of an exit that refuses a value needs a system: the
+    " transpiled runtime has neither TFDIR nor a conversion exit
+    DATA ls_dfies  TYPE zabaputil_cl_util_util_context=>ty_s_dfies.
+    DATA lv_result TYPE string.
+
+    ls_dfies-convexit = `ZZ9NO`.
+    lv_result = `before`.
+    TRY.
+        zabaputil_cl_util_util_context=>convexit_ext( EXPORTING name   = ls_dfies
+                                                           val    = `1`
+                                                 CHANGING  result = lv_result ).
+      CATCH cx_root ##NO_HANDLER.
+    ENDTRY.
+    cl_abap_unit_assert=>assert_equals( exp = `before`
+                                        act = lv_result ).
+  ENDMETHOD.
+
+  METHOD cur_decimals_iso.
+    " the answer of currency_get_decimals: ISO 4217 where no table can be
+    " read, not two for every currency
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_util_context=>currency_get_decimals( `JPY` )
+                                        act = zabaputil_cl_util_util_context=>cur_get_decimals( `JPY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_util_context=>currency_get_decimals( `KWD` )
+                                        act = zabaputil_cl_util_util_context=>cur_get_decimals( `kwd` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = zabaputil_cl_util_util_context=>cur_get_decimals( `EUR` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = zabaputil_cl_util_util_context=>cur_get_decimals( `` ) ).
+  ENDMETHOD.
+
+  METHOD collect_skips_no_text.
+    " a message without a text is no line of `- ` only
+    DATA lt_msg TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    DATA ls_msg TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+
+    ls_msg-type = `E`.
+    ls_msg-text = `first`.
+    INSERT ls_msg INTO TABLE lt_msg.
+    ls_msg-type = `W`.
+    ls_msg-text = ``.
+    INSERT ls_msg INTO TABLE lt_msg.
+    ls_msg-type = `S`.
+    ls_msg-text = `third`.
+    INSERT ls_msg INTO TABLE lt_msg.
+
+    cl_abap_unit_assert=>assert_equals( exp = |- first{ zabaputil_cl_util_util_context=>cv_char_util_newline }- third|
+                                        act = zabaputil_cl_util_util_context=>msg_get_collect( lt_msg ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( zabaputil_cl_util_util_context=>msg_get_texts( lt_msg ) ) ).
+  ENDMETHOD.
+
+  METHOD ui5_type_lower_case.
+    cl_abap_unit_assert=>assert_equals( exp = `Error`
+                                        act = zabaputil_cl_util_util_context=>ui5_get_msg_type( `e` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Error`
+                                        act = zabaputil_cl_util_util_context=>ui5_get_msg_type( `a` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Warning`
+                                        act = zabaputil_cl_util_util_context=>ui5_get_msg_type( `w` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Success`
+                                        act = zabaputil_cl_util_util_context=>ui5_get_msg_type( ` s ` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Information`
+                                        act = zabaputil_cl_util_util_context=>ui5_get_msg_type( `i` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Information`
+                                        act = zabaputil_cl_util_util_context=>ui5_get_msg_type( `` ) ).
+  ENDMETHOD.
+
+  METHOD cut_at_empty_sub.
+    " nothing to cut at: val as it is, no CX_SY_STRG_PAR_VAL of find( )
+    DATA lv_blank TYPE c LENGTH 3.
+
+    cl_abap_unit_assert=>assert_equals( exp = `ZCL_X?a=1`
+                                        act = zabaputil_cl_util_util_context=>c_cut_at( val = `ZCL_X?a=1`
+                                                                                   sub = `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZCL_X?a=1`
+                                        act = zabaputil_cl_util_util_context=>c_cut_at( val = `ZCL_X?a=1`
+                                                                                   sub = lv_blank ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZCL_X`
+                                        act = zabaputil_cl_util_util_context=>c_cut_at( val = `ZCL_X?a=1`
+                                                                                   sub = `?` ) ).
+  ENDMETHOD.
+
+  METHOD replace_all_empty_sub.
+    " nothing to look for: val as it is, no CX_SY_STRG_PAR_VAL of replace( )
+    DATA lv_blank TYPE c LENGTH 3.
+
+    cl_abap_unit_assert=>assert_equals( exp = `a-b-c`
+                                        act = zabaputil_cl_util_util_context=>c_replace_all( val     = `a-b-c`
+                                                                                        sub     = ``
+                                                                                        new_val = `+` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `a-b-c`
+                                        act = zabaputil_cl_util_util_context=>c_replace_all( val     = `a-b-c`
+                                                                                        sub     = lv_blank
+                                                                                        new_val = `+` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `a+b+c`
+                                        act = zabaputil_cl_util_util_context=>c_replace_all( val     = `a-b-c`
+                                                                                        sub     = `-`
+                                                                                        new_val = `+` ) ).
+    " a string of one blank is a text to look for
+    cl_abap_unit_assert=>assert_equals( exp = `a_b`
+                                        act = zabaputil_cl_util_util_context=>c_replace_all( val     = `a b`
+                                                                                        sub     = ` `
+                                                                                        new_val = `_` ) ).
+  ENDMETHOD.
+
+  METHOD csv_cell_no_separator.
+    " no separator to look for: only a quote or a line break asks for quotes
+    cl_abap_unit_assert=>assert_equals( exp = `a;b`
+                                        act = zabaputil_cl_util_util_context=>csv_escape_cell( val       = `a;b`
+                                                                                          separator = `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `"say ""hi"""`
+                                        act = zabaputil_cl_util_util_context=>csv_escape_cell( val       = `say "hi"`
+                                                                                          separator = `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = |"a\nb"|
+                                        act = zabaputil_cl_util_util_context=>csv_escape_cell( val       = |a\nb|
+                                                                                          separator = `` ) ).
+  ENDMETHOD.
+
+  METHOD regex_invalid_pattern.
+    " an invalid pattern raises the exception of this catalog with the
+    " exception of the system as its previous one, from all three methods
+    DATA lv_raised TYPE i.
+
+    TRY.
+        zabaputil_cl_util_util_context=>regex_match( val   = `abc`
+                                                regex = `a(b` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_match).
+        lv_raised = lv_raised + 1.
+        cl_abap_unit_assert=>assert_bound( lx_match->previous ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>regex_find_all( val   = `abc`
+                                                   regex = `a(b` ).
+      CATCH zabaputil_cx_util_util_error.
+        lv_raised = lv_raised + 1.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>regex_replace_all( val     = `abc`
+                                                      regex   = `a(b`
+                                                      new_val = `x` ).
+      CATCH zabaputil_cx_util_util_error.
+        lv_raised = lv_raised + 1.
+    ENDTRY.
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lv_raised ).
+  ENDMETHOD.
+
+  METHOD regex_valid_pattern.
+    " a pattern that is one still does its work
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>regex_match( val   = `abc`
+                                                                             regex = `a.c` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>regex_match( val   = `abcd`
+                                                                              regex = `a.c` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `x-x`
+                                        act = zabaputil_cl_util_util_context=>regex_replace_all( val     = `12-345`
+                                                                                            regex   = `[0-9]+`
+                                                                                            new_val = `x` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( zabaputil_cl_util_util_context=>regex_find_all( val   = `12-345`
+                                                                                                regex = `[0-9]+` ) ) ).
+  ENDMETHOD.
+
+  METHOD last_t100_not_bound.
+    " no exception, no text - and no access to a reference that is not bound
+    DATA lx_none TYPE REF TO cx_root.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>x_get_last_t100( lx_none ) ).
+  ENDMETHOD.
+
+ENDCLASS.

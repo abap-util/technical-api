@@ -150,7 +150,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_msg_box.
 
     "! Maps a SAP message type (E, A, X, W, S, I) to the UI5 message type
-    "! @parameter val    | the SAP message type in upper case - a lower case letter is not recognized
+    "! @parameter val    | the SAP message type, upper or lower case, blanks around it ignored
     "! @parameter result | the UI5 type: Error for E, A and X, Warning for W, Success for S, Information for I and for anything else
     CLASS-METHODS ui5_get_msg_type
       IMPORTING
@@ -554,7 +554,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Reads all messages out of any data as one text, one line per message
     "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
     "! @parameter val2   | fallback, read only when val gives no message
-    "! @parameter result | one line per message, each written as - text, joined by a newline; empty when there is no message
+    "! @parameter result | one line per message that has a text, each written as - text, joined by a newline; empty when there is none
     CLASS-METHODS msg_get_collect
       IMPORTING
         VALUE(val)    TYPE any
@@ -854,8 +854,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Text (get_text) of the last exception in a chain of previous exceptions
-    "! @parameter val    | the exception - it has to be bound; its chain of previous exceptions is followed to the last one
-    "! @parameter result | get_text of the last exception of the chain - of val itself when it has no previous one
+    "! @parameter val    | the exception; its chain of previous exceptions is followed to the last one
+    "! @parameter result | get_text of the last exception of the chain - of val itself when it has no previous one; empty when val is not bound
     CLASS-METHODS x_get_last_t100
       IMPORTING
         val           TYPE REF TO cx_root
@@ -1756,7 +1756,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter val     | the text
     "! @parameter sub     | the text to look for, as it is written - no pattern, upper and lower case differ
     "! @parameter new_val | what is put in its place; empty takes the occurrences out
-    "! @parameter result  | val as it is when sub does not occur
+    "! @parameter result  | val as it is when sub does not occur or is empty
     CLASS-METHODS c_replace_all
       IMPORTING
         val           TYPE clike
@@ -1878,7 +1878,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! One CSV cell: wrapped in double quotes when it carries the separator,
     "! a quote or a line break, quotes doubled.
     "! @parameter val       | the text of the cell
-    "! @parameter separator | the separator of the file the cell goes into; default `;`
+    "! @parameter separator | the separator of the file the cell goes into; default `;`. Empty: only a quote or a line break asks for quotes
     "! @parameter result    | the cell as it is written into the file; the text unchanged when it needs no quotes
     CLASS-METHODS csv_escape_cell
       IMPORTING
@@ -2058,7 +2058,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! True if the text is a date of the calendar in the format named.
     "! Never raises: whatever cannot be read as a date in this format is
     "! abap_false.
-    "! @parameter val    | the date as text; written with separators, a day or a month may have one digit (`5.3.2024`)
+    "! @parameter val    | the date as text; with separators a day or a month may have one digit (`5.3.2024`), digits in one run are as many as the format has letters
     "! @parameter format | the pattern of Y, M and D in upper case, e.g. `DD.MM.YYYY` or `YYYYMMDD`; any other character is a separator
     "! @parameter result | abap_false for a day or a month the calendar does not have (30 February), for the year 0 and for a text that is no date
     CLASS-METHODS check_is_date_valid
@@ -4404,8 +4404,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       ty_t_dfies TYPE STANDARD TABLE OF ty_s_dfies WITH DEFAULT KEY.
 
     "! Runs the input conversion exit of a field (CONVERSION_EXIT_*_INPUT); no conversion on ABAP Cloud.
-    "! Raises when the exit refuses the value - without the message of
-    "! the exit. Reads TFDIR to see whether the exit exists.
+    "! Raises when the exit refuses the value - with the message of the
+    "! exit. Reads TFDIR to see whether the exit exists.
     "! @parameter name   | the field description; only its component convexit is read - the name of the exit, e.g. ALPHA
     "! @parameter val    | the value in the external format
     "! @parameter result | the converted value; not touched when the exit does not exist or on ABAP Cloud - val is not copied into it
@@ -5481,7 +5481,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter v2     | the second variable; cut to 50 characters
     "! @parameter v3     | the third variable; cut to 50 characters
     "! @parameter v4     | the fourth variable; cut to 50 characters
-    "! @parameter langu  | the language as the one-character key sy-langu holds (`E`, `D`); initial reads the logon language
+    "! @parameter langu  | the one-character key sy-langu holds (`E`, `D`) or the two-letter ISO code (`EN`, `de`); initial or a code that is not known reads the logon language
     "! @parameter result | the text with the variables in their places; never empty
     CLASS-METHODS text_get
       IMPORTING
@@ -6325,7 +6325,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! val up to the first occurrence of sub - val itself when sub does
     "! not occur (unlike substring_before( ), which answers empty then).
     "! @parameter val    | the text
-    "! @parameter sub    | the text to cut at, upper and lower case as written; it is not part of the result
+    "! @parameter sub    | the text to cut at, upper and lower case as written; it is not part of the result. Empty cuts nothing
     "! @parameter result | empty when val begins with sub
     CLASS-METHODS c_cut_at
       IMPORTING
@@ -6409,8 +6409,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the text matches the regular expression.
-    "! An invalid pattern raises - an exception of the system, not
-    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! Raises zabaputil_cx_util_util_error for an invalid pattern, and
     "! on ABAP Cloud when a PCRE expression cannot be created there.
     "! @parameter val    | the text; it has to match as a whole, not only a part of it
     "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
@@ -6423,8 +6422,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! All matches of a regular expression in a text.
-    "! An invalid pattern raises - an exception of the system, not
-    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! Raises zabaputil_cx_util_util_error for an invalid pattern, and
     "! on ABAP Cloud when a PCRE expression cannot be created there.
     "! @parameter val    | the text to search in
     "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
@@ -6437,12 +6435,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! Replaces every match of a regular expression.
-    "! An invalid pattern raises - an exception of the system, not
-    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! Raises zabaputil_cx_util_util_error for an invalid pattern, and
     "! on ABAP Cloud when a PCRE expression cannot be created there.
     "! @parameter val     | the text
     "! @parameter regex   | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
-    "! @parameter new_val | the replacement, put in as it is written - a reference to a group ($1) is not resolved; empty takes the matches out
+    "! @parameter new_val | the replacement, put in as it is written - a reference to a group ($1) is not resolved; empty takes the matches out. Pass a string when it ends in a blank
     "! @parameter result  | val as it is when nothing matches; a match of length zero is not replaced
     CLASS-METHODS regex_replace_all
       IMPORTING
@@ -6738,10 +6735,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_terminal_info.
 
     "! Number of decimals of a currency.
-    "! Never raises: 2 for a currency without an entry, for an empty key
-    "! and when neither table can be read.
+    "! Never raises: 2 for a currency without an entry and for an empty
+    "! key. The answer of currency_get_decimals - where the table cannot
+    "! be read, the decimals of its built-in ISO 4217 list.
     "! @parameter val    | the currency key, upper or lower case
-    "! @parameter result | the decimals of TCURX, of I_Currency where TCURX cannot be read; 2 when the currency has no entry
+    "! @parameter result | the decimals of TCURX, of I_Currency on ABAP Cloud; 2 when the currency has no entry
     CLASS-METHODS cur_get_decimals
       IMPORTING
         val           TYPE clike
@@ -8331,7 +8329,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! A name as camelCase - from snake_case, kebab-case, words or
     "! UPPER_CASE; upper_first gives PascalCase. A word in mixed case keeps
-    "! its inner capitals (`userID` stays).
+    "! its inner capitals (`userID` stays); capitals the name starts with
+    "! are lowered as one abbreviation (`HTTPRequest` is `httpRequest`).
     "! A word in capitals only is taken in lower case first:
     "! `SALES_ORDER_ID` is `salesOrderId`.
     "! @parameter val         | the name; a word ends at a blank, `-`, `_` or `.`
@@ -12201,7 +12200,18 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             error_message = 1
             OTHERS        = 2.
         IF sy-subrc <> 0.
-          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error.
+          " the message of the exit, as conv_exit passes it on: MESSAGE ...
+          " RAISING and a plain MESSAGE TYPE E both leave it in sy-msg*
+          DATA lv_message TYPE string.
+          IF sy-msgid IS NOT INITIAL.
+            MESSAGE ID sy-msgid TYPE `E` NUMBER sy-msgno
+                    WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO lv_message.
+          ELSE.
+            lv_message = |{ conex } failed|.
+          ENDIF.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = lv_message.
         ENDIF.
 
       ENDIF.
@@ -12549,6 +12559,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD x_get_last_t100.
+
+    " no exception, no text - x->previous of a reference that is not bound
+    " is a CX_SY_REF_IS_INITIAL outside any TRY
+    IF val IS NOT BOUND.
+      RETURN.
+    ENDIF.
 
     DATA(x) = val.
     DO.
@@ -13403,8 +13419,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD ui5_get_msg_type.
 
     " A (abort) and X (exit) are the two SAP message types above E - a
-    " BAPIRET2 or SYMSG row of either is an error, never an information
-    CASE val.
+    " BAPIRET2 or SYMSG row of either is an error, never an information.
+    " Upper-cased and trimmed as msg_get_type_rank does: a lower case `e`
+    " was an information
+    CASE to_upper( c_trim( CONV string( val ) ) ).
       WHEN `E` OR `A` OR `X`.
         result = cs_ui5_msg_type-e.
       WHEN `S`.
@@ -13869,9 +13887,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD msg_get_collect.
 
-    result = concat_lines_of(
-      table = VALUE string_table( FOR <r> IN msg_get_t( val = val val2 = val2 ) ( |- { <r>-text }| ) )
-      sep   = cv_char_util_newline ).
+    DATA lt_line TYPE string_table.
+
+    " a message without a text is left out, as msg_get_texts and
+    " ui5_get_msg_t leave it out - it was a line of `- ` only
+    DATA(lt_msg) = msg_get_t( val  = val
+                              val2 = val2 ).
+    LOOP AT lt_msg INTO DATA(ls_msg) WHERE text IS NOT INITIAL.
+      INSERT |- { ls_msg-text }| INTO TABLE lt_line.
+    ENDLOOP.
+    result = concat_lines_of( table = lt_line
+                              sep   = cv_char_util_newline ).
 
   ENDMETHOD.
 
@@ -15084,6 +15110,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD c_replace_all.
 
     result = val.
+    " nothing to look for: replace( ) raises CX_SY_STRG_PAR_VAL for an empty sub
+    IF strlen( sub ) = 0.
+      RETURN.
+    ENDIF.
     result = replace( val = result sub = sub with = new_val occ = 0 ).
 
   ENDMETHOD.
@@ -15806,6 +15836,25 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_month TYPE i.
     DATA lv_day   TYPE i.
     DATA lv_max   TYPE i.
+    DATA lv_fmt   TYPE string.
+
+    " digits written in one run are the date and nothing else: one digit
+    " more than the format has letters (`202403151` for YYYYMMDD) is no
+    " date. conv_string_to_date reads the first eight and drops the rest,
+    " as it does with a time behind a date
+    lv_str = condense( CONV string( val ) ).
+    IF lv_str IS NOT INITIAL AND lv_str CO `0123456789`.
+      lv_fmt = format.
+      lv_max = count( val = lv_fmt
+                      sub = `Y` )
+             + count( val = lv_fmt
+                      sub = `M` )
+             + count( val = lv_fmt
+                      sub = `D` ).
+      IF strlen( lv_str ) > lv_max.
+        RETURN.
+      ENDIF.
+    ENDIF.
 
     TRY.
         lv_date = conv_string_to_date( val    = val
@@ -21781,7 +21830,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_msgv2 = v2.
     lv_msgv3 = v3.
     lv_msgv4 = v4.
-    lv_langu = langu.
+    " a two-letter ISO code is the SAP key first: moved as it is, `ES` was
+    " cut to `E` and read the English text
+    lv_langu = sys_langu( langu ).
 
     " another language than the logon one: the text from T100, the
     " variables put in as MESSAGE does (&1..&4, or & in their order)
@@ -24070,6 +24121,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD c_cut_at.
 
     result = val.
+    " nothing to cut at: find( ) raises CX_SY_STRG_PAR_VAL for an empty sub
+    IF strlen( sub ) = 0.
+      RETURN.
+    ENDIF.
     DATA(lv_off) = find( val = result
                          sub = sub ).
     IF lv_off >= 0.
@@ -24409,6 +24464,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA lo_regex TYPE REF TO object.
     DATA lv_class TYPE string.
+    DATA lx_error TYPE REF TO cx_root.
 
     " PCRE first, by name: CREATE_PCRE exists from 7.55 on and on ABAP
     " Cloud. On-premise used to take POSIX even where PCRE was there, so a
@@ -24435,16 +24491,30 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             EXPORTING
               val = `REGEX_PCRE_NOT_AVAILABLE`.
         ENDIF.
+      CATCH cx_root INTO lx_error.
+        " an invalid pattern (CX_SY_REGEX): this method declares nothing,
+        " so it left as CX_SY_NO_HANDLER - nothing a caller catches
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
     ENDTRY.
 
     " below 7.55: POSIX
-    lv_class = `CL_ABAP_MATCHER`.
-    CALL METHOD (lv_class)=>create
-      EXPORTING
-        pattern = regex
-        text    = val
-      RECEIVING
-        matcher = result.
+    TRY.
+        lv_class = `CL_ABAP_MATCHER`.
+        CALL METHOD (lv_class)=>create
+          EXPORTING
+            pattern = regex
+            text    = val
+          RECEIVING
+            matcher = result.
+      CATCH cx_root INTO lx_error.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -25326,28 +25396,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD cur_get_decimals.
 
-    DATA lv_tab TYPE string.
-
-    DATA(lv_curr) = to_upper( c_trim( val ) ).
-    result = 2.
-
-    TRY.
-        lv_tab = `TCURX`.
-        SELECT SINGLE currdec FROM (lv_tab) WHERE currkey = @lv_curr INTO @result.
-        IF sy-subrc <> 0.
-          result = 2.
-        ENDIF.
-      CATCH cx_root.
-        TRY.
-            lv_tab = `I_CURRENCY`.
-            SELECT SINGLE decimals FROM (lv_tab) WHERE currency = @lv_curr INTO @result.
-            IF sy-subrc <> 0.
-              result = 2.
-            ENDIF.
-          CATCH cx_root.
-            result = 2.
-        ENDTRY.
-    ENDTRY.
+    " one answer to one question: this method had a read of its own that
+    " said two for every currency where the table cannot be read, while
+    " currency_get_decimals answers from ISO 4217 there (JPY 0, KWD 3)
+    result = currency_get_decimals( val ).
 
   ENDMETHOD.
 
@@ -30770,9 +30822,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD csv_escape_cell.
 
     result = val.
-    IF result NA |"\n\r| AND find( val = result
-                                   sub = separator ) < 0.
-      RETURN.
+    " no separator, none to look for: find( ) raises CX_SY_STRG_PAR_VAL for
+    " an empty sub. Quotes and line breaks still need the quotes
+    IF result NA |"\n\r|.
+      IF separator IS INITIAL.
+        RETURN.
+      ENDIF.
+      IF find( val = result
+               sub = separator ) < 0.
+        RETURN.
+      ENDIF.
     ENDIF.
     result = replace( val  = result
                       sub  = `"`
@@ -36572,6 +36631,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD c_to_camel_case.
 
+    DATA lv_caps TYPE i.
+    DATA lv_char TYPE string.
+
     DATA(lv_val) = translate( val  = c_trim( val )
                               from = `-_.`
                               to   = `   ` ).
@@ -36592,6 +36654,37 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                              off = 1 ).
       ENDIF.
       IF lv_first = abap_true AND upper_first = abap_false.
+        " capitals at the start of the name are one abbreviation and go to
+        " lower case together - `HTTPRequest` is `httpRequest`, it was
+        " `hTTPRequest`. The last of them starts the next word when a small
+        " letter follows (the R)
+        lv_caps = 0.
+        WHILE lv_caps < strlen( lv_word ).
+          lv_char = substring( val = lv_word
+                               off = lv_caps
+                               len = 1 ).
+          IF to_lower( lv_char ) = lv_char.
+            EXIT.
+          ENDIF.
+          lv_caps = lv_caps + 1.
+        ENDWHILE.
+        IF lv_caps > 1 AND lv_caps < strlen( lv_word ).
+          lv_char = substring( val = lv_word
+                               off = lv_caps
+                               len = 1 ).
+          IF to_upper( lv_char ) <> lv_char.
+            lv_caps = lv_caps - 1.
+          ENDIF.
+        ENDIF.
+        IF lv_caps > 1.
+          lv_head = substring( val = lv_word
+                               len = lv_caps ).
+          lv_tail = ``.
+          IF strlen( lv_word ) > lv_caps.
+            lv_tail = substring( val = lv_word
+                                 off = lv_caps ).
+          ENDIF.
+        ENDIF.
         result = to_lower( lv_head ) && lv_tail.
       ELSE.
         result = result && to_upper( lv_head ) && lv_tail.

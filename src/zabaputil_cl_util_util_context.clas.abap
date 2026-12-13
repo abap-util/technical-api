@@ -954,9 +954,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Serializes data together with its type description to XML (S-RTTI).
     "! Raises with the text UNSUPPORTED_FEATURE when the type cannot be
-    "! described or the data cannot be serialized, the cause as previous.
-    "! Where ZCL_SRTTI_TYPEDESCR is installed, its errors reach the
-    "! caller unchanged.
+    "! described or the data cannot be serialized, the cause as previous -
+    "! also where ZCL_SRTTI_TYPEDESCR is installed and used in place of
+    "! the class shipped here.
     "! @parameter data   | the data object to serialize; its type is described at run time
     "! @parameter result | one XML document holding the type description (srtti) and the data (dobj)
     CLASS-METHODS xml_srtti_stringify
@@ -1020,7 +1020,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Splits the query string of a URL into a table of name / value pairs.
-    "! Only the part behind the first question mark is read. Values are
+    "! Only the part behind the first question mark is read, up to the
+    "! fragment (#) behind it. Values are
     "! not percent-decoded, a segment without a name is skipped, and the
     "! parameters packed into sap-startup-params come back as rows of
     "! their own.
@@ -5756,7 +5757,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Reads through XCO and, when that fails, from the class source of
     "! the workbench (CL_OO_FACTORY). There the result has no METHOD and
     "! no ENDMETHOD line and is empty for a method the class does not
-    "! have.
+    "! have. Raises when neither of the two can read the class - a class
+    "! that does not exist, a system without CL_OO_FACTORY.
     "! @parameter iv_classname  | the name of the class, upper or lower case
     "! @parameter iv_methodname | the name of the method, upper or lower case
     "! @parameter result        | the lines of the method body; empty when the class source has no such method
@@ -5767,10 +5769,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Source of a method as one text, the first character of every line removed
+    "! Source of a method as one text, the comment character in the first column of a line removed
     "! @parameter iv_classname  | the name of the class, upper or lower case
     "! @parameter iv_methodname | the name of the method, upper or lower case
-    "! @parameter result        | every line without its first character and ended by a newline; empty when the method is not found
+    "! @parameter result        | every line ended by a newline, a comment line without its * or double quote in column 1; empty when the method is not found
     CLASS-METHODS source_get_method2
       IMPORTING
         iv_classname  TYPE clike
@@ -5780,14 +5782,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The file types a code editor control knows.
     "! Never raises: the list is fixed in the code.
-    "! @parameter result | the names, e.g. abap, json, xml; every entry but the first has a leading blank
+    "! @parameter result | the names, e.g. abap, json, xml, without blanks around them
     CLASS-METHODS source_get_file_types
       RETURNING
         VALUE(result) TYPE string_table.
 
     "! Joins source lines to one text, the leading comment column removed.
     "! Never raises.
-    "! @parameter it_source | the source lines; the first character of every line is dropped, whatever it is
+    "! @parameter it_source | the source lines; a * or a double quote as the first character of a line is dropped, any other first character stays
     "! @parameter result    | every line ended by a newline; empty for no lines
     CLASS-METHODS source_method_to_file
       IMPORTING
@@ -6386,7 +6388,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (:443, :80) dropped too - so two spellings of one authority compare
     "! equal.
     "! Never raises. Userinfo in front of the host is not removed.
-    "! @parameter val    | an Origin or Referer URL with its scheme, or a bare Host value
+    "! @parameter val    | an Origin or Referer URL with its scheme, a protocol-relative one (//host/path), or a bare Host value
     "! @parameter result | host[:port] in lower case; empty for an empty val
     CLASS-METHODS url_get_authority
       IMPORTING
@@ -6399,7 +6401,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! mod_deflate writes into a tag (see the method).
     "! Never raises.
     "! @parameter if_none_match | the header as received: one tag, a list separated by commas, or *; a W/ in front of a tag is ignored
-    "! @parameter etag          | the current ETag with its quotes and without W/ in front
+    "! @parameter etag          | the current ETag with its quotes; a W/ in front is ignored here too
     "! @parameter result        | abap_true when one tag of the header matches; abap_false also when the header or the ETag is empty
     CLASS-METHODS http_check_etag_match
       IMPORTING
@@ -6484,7 +6486,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! not convert back with uuid_conv_c22_to_c32, and the c22 of a c32 here
     "! differs from the kernel's for the same UUID - convert only between
     "! the forms of these two methods.
-    "! Raises INVALID_UUID_C32 when val is not 32 characters long.
+    "! Raises INVALID_UUID_C32 when val is not 32 characters long or
+    "! holds a character that is no hex digit.
     "! @parameter val    | the UUID as 32 hex digits, upper or lower case; blanks around it are cut off
     "! @parameter result | 22 characters
     CLASS-METHODS uuid_conv_c32_to_c22
@@ -6921,7 +6924,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! timeout is set.
     "! @parameter url          | the absolute URL, with its query string
     "! @parameter body         | the request body as text
-    "! @parameter content_type | sent as content-type unless t_header has one (spelled content-type or Content-Type); empty sends none
+    "! @parameter content_type | sent as content-type unless t_header has one, in any spelling; empty sends none
     "! @parameter t_header     | request header fields, name in n and value in v; empty sends none but the content type
     "! @parameter result       | code and reason of the status and the body as text - an error status (404, 500) comes back here too
     CLASS-METHODS http_post
@@ -8428,7 +8431,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! `UTF-16BE` (by the byte order mark), `US-ASCII`, and initial for
     "! bytes that are no UTF-8: a single-byte code page nobody can tell
     "! from another.
-    "! Never raises.
+    "! Never raises. UTF-16 without a mark is told by its zero bytes: one
+    "! in every pair of bytes, always in the same half - a text of the
+    "! Latin range.
     "! @parameter val    | the bytes of the file
     "! @parameter result | initial also for empty bytes; UTF-8 without a mark when a byte above 127 occurs and all bytes are valid UTF-8
     CLASS-METHODS file_detect_encoding
@@ -10082,6 +10087,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         t_header      TYPE ty_t_name_value
       RETURNING
         VALUE(result) TYPE ty_s_http_response.
+
+    " the header fields of a request, the content type added unless
+    " t_header names one - in any spelling, a field name has no case
+    CLASS-METHODS http_header_with_type
+      IMPORTING
+        content_type  TYPE string
+        t_header      TYPE ty_t_name_value
+      RETURNING
+        VALUE(result) TYPE ty_t_name_value.
 
     CLASS-METHODS rtti_get_classes_intf_cloud
       IMPORTING
@@ -12384,6 +12398,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       lv_search = substring_after( val = lv_search
                                    sub = `?` ).
     ENDIF.
+    " the fragment behind the query is no part of it (RFC 3986) - it stayed
+    " in the value of the last parameter. Cut behind the `?`, not in front:
+    " a launchpad intent (`#Object-action?p=v`) carries its query in the hash
+    IF lv_search CS `#`.
+      lv_search = substring_before( val = lv_search
+                                    sub = `#` ).
+    ENDIF.
 
     " The FLP packs the target's own parameters into ONE value,
     " sap-startup-params, with its `=` and `&` percent-encoded. Prepend &
@@ -12507,12 +12528,21 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       DATA srtti TYPE REF TO object.
       DATA(lv_classname) = `ZCL_SRTTI_TYPEDESCR`.
-      CALL METHOD (lv_classname)=>(`CREATE_BY_DATA_OBJECT`)
-        EXPORTING
-          data_object = data
-        RECEIVING
-          srtti       = srtti.
-      CALL TRANSFORMATION id SOURCE srtti = srtti dobj = data RESULT XML result.
+      " as the branch below: an error of the dynamic call or of the
+      " transformation left this method, which declares none, unwrapped
+      TRY.
+          CALL METHOD (lv_classname)=>(`CREATE_BY_DATA_OBJECT`)
+            EXPORTING
+              data_object = data
+            RECEIVING
+              srtti       = srtti.
+          CALL TRANSFORMATION id SOURCE srtti = srtti dobj = data RESULT XML result.
+        CATCH cx_root INTO DATA(lx_installed).
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val      = `UNSUPPORTED_FEATURE`
+              previous = lx_installed.
+      ENDTRY.
 
     ELSE.
 
@@ -22667,20 +22697,30 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       CATCH cx_root.
 
-        lv_name = `CL_OO_FACTORY`.
-        CALL METHOD (lv_name)=>(`CREATE_INSTANCE`)
-          RECEIVING
-            result = object.
+        " the class source of the workbench - an unknown class, or a system
+        " without CL_OO_FACTORY, left as the exception of the dynamic call,
+        " out of a CATCH block that no handler of the caller expects
+        TRY.
+            lv_name = `CL_OO_FACTORY`.
+            CALL METHOD (lv_name)=>(`CREATE_INSTANCE`)
+              RECEIVING
+                result = object.
 
-        CALL METHOD object->(`IF_OO_CLIF_SOURCE_FACTORY~CREATE_CLIF_SOURCE`)
-          EXPORTING
-            clif_name = lv_class
-          RECEIVING
-            result    = object.
+            CALL METHOD object->(`IF_OO_CLIF_SOURCE_FACTORY~CREATE_CLIF_SOURCE`)
+              EXPORTING
+                clif_name = lv_class
+              RECEIVING
+                result    = object.
 
-        CALL METHOD object->(`IF_OO_CLIF_SOURCE~GET_SOURCE`)
-          IMPORTING
-            source = lt_source.
+            CALL METHOD object->(`IF_OO_CLIF_SOURCE~GET_SOURCE`)
+              IMPORTING
+                source = lt_source.
+          CATCH cx_root INTO DATA(lx_source).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val      = |SOURCE_NOT_FOUND - the source of class { lv_class } cannot be read|
+                previous = lx_source.
+        ENDTRY.
 
         lv_check_method = abap_false.
 
@@ -22737,17 +22777,25 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       | sqlserver, stylus, svg, swift, swig, tcl, tex, text, textile, toml, tsx, twig, typescript, vala, vbscript, velocity, verilog, vhdl, wollok, xml, xquery, terraform, slim, redshift, red, puppet, php_laravel_blade, mixal, jssm, fsharp, edifact,| &&
       | csp, cssound_score, cssound_orchestra, cssound_document| ##NO_TEXT.
     SPLIT lv_types AT `,` INTO TABLE result.
+    " the list is written with a blank behind every comma, which stayed in
+    " front of every name but the first (` json`)
+    LOOP AT result REFERENCE INTO DATA(lr_type).
+      lr_type->* = condense( lr_type->* ).
+    ENDLOOP.
 
   ENDMETHOD.
 
   METHOD source_method_to_file.
 
     LOOP AT it_source INTO DATA(lv_source).
-      IF strlen( lv_source ) > 1.
-        result = result && lv_source+1 && cv_char_util_newline.
-      ELSE.
-        result = result && cv_char_util_newline.
+      " only the comment column is dropped: a line that is no comment
+      " starts with a character of the source, and lost it
+      IF strlen( lv_source ) > 1 AND lv_source(1) CA `*"`.
+        lv_source = lv_source+1.
+      ELSEIF lv_source = `*` OR lv_source = `"`.
+        CLEAR lv_source.
       ENDIF.
+      result = result && lv_source && cv_char_util_newline.
     ENDLOOP.
 
   ENDMETHOD.
@@ -24173,8 +24221,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     result = to_lower( val ).
 
-    " drop the scheme (e.g. `https://`)
-    IF result CS `://`.
+    " drop the two slashes of a protocol-relative value (`//host/path`, as
+    " url_get_origin reads it) - the split at the first slash below left
+    " nothing of it - or the scheme (e.g. `https://`)
+    IF strlen( result ) > 2 AND result(2) = `//`.
+      result = result+2.
+    ELSEIF result CS `://`.
       result = substring_after( val = result
                                 sub = `://` ).
     ENDIF.
@@ -24225,6 +24277,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_header) = CONV string( if_none_match ).
     IF lv_header IS INITIAL OR lv_etag IS INITIAL.
       RETURN.
+    ENDIF.
+    " the comparison is weak on both sides: a current tag that is itself
+    " weak (W/"tag") matched nothing but `*`
+    IF strlen( lv_etag ) > 2 AND substring( val = lv_etag
+                                            len = 2 ) = `W/`.
+      lv_etag = substring( val = lv_etag
+                           off = 2 ).
     ENDIF.
     DATA(lv_gzip) = substring( val = lv_etag
                                len = strlen( lv_etag ) - 1 ) && `-gzip"`.
@@ -24636,7 +24695,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lv_c32) = to_upper( c_trim( val ) ).
 
-    IF strlen( lv_c32 ) <> 32.
+    " hex digits only: any other character moved into the xstring gives
+    " bytes of its own making (or a shorter xstring), and those were encoded
+    IF strlen( lv_c32 ) <> 32 OR lv_c32 CN `0123456789ABCDEF`.
       x_raise( `INVALID_UUID_C32` ).
     ENDIF.
 
@@ -25971,19 +26032,32 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " request read into the wrong parameter
     DATA(ls_req) = VALUE zabaputil_cl_util_util_http=>ty_s_client_req( method   = method
                                                                   url      = url
-                                                                  body     = body
-                                                                  t_header = t_header ).
-    IF content_type IS NOT INITIAL
-        AND NOT line_exists( ls_req-t_header[ n = `content-type` ] )
-        AND NOT line_exists( ls_req-t_header[ n = `Content-Type` ] ).
-      INSERT VALUE #( n = `content-type`
-                      v = content_type ) INTO TABLE ls_req-t_header.
-    ENDIF.
+                                                                  body     = body ).
+    ls_req-t_header = http_header_with_type( content_type = content_type
+                                             t_header     = t_header ).
 
     DATA(ls_res) = zabaputil_cl_util_util_http=>client_request( ls_req ).
     result-code   = ls_res-status_code.
     result-reason = ls_res-status_reason.
     result-body   = ls_res-body.
+
+  ENDMETHOD.
+
+  METHOD http_header_with_type.
+
+    result = t_header.
+    IF content_type IS INITIAL.
+      RETURN.
+    ENDIF.
+    " a field name is case-insensitive (RFC 9110): looking for two spellings
+    " only sent the default as a second content type beside `CONTENT-TYPE`
+    LOOP AT result INTO DATA(ls_header).
+      IF to_lower( ls_header-n ) = `content-type`.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+    INSERT VALUE #( n = `content-type`
+                    v = content_type ) INTO TABLE result.
 
   ENDMETHOD.
 
@@ -37006,8 +37080,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD file_detect_encoding.
 
-    DATA lv_byte TYPE i.
-    DATA lv_off  TYPE i.
+    DATA lv_byte        TYPE i.
+    DATA lv_off         TYPE i.
+    DATA lv_zero_first  TYPE i.
+    DATA lv_zero_second TYPE i.
 
     DATA(lv_len) = xstrlen( val ).
     IF lv_len = 0.
@@ -37026,6 +37102,30 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     IF lv_len >= 2 AND val(2) = CONV xstring( `FEFF` ).
       result = `UTF-16BE`.
       RETURN.
+    ENDIF.
+
+    " UTF-16 without a mark: a text of the Latin range has a zero byte in
+    " every character, always in the same half. Zero bytes are below 128,
+    " so such a file passed as US-ASCII
+    IF lv_len MOD 2 = 0.
+      WHILE lv_off < lv_len.
+        lv_byte = val+lv_off(1).
+        IF lv_byte = 0 AND lv_off MOD 2 = 0.
+          lv_zero_first = lv_zero_first + 1.
+        ELSEIF lv_byte = 0.
+          lv_zero_second = lv_zero_second + 1.
+        ENDIF.
+        lv_off = lv_off + 1.
+      ENDWHILE.
+      IF lv_zero_second * 2 = lv_len AND lv_zero_first = 0.
+        result = `UTF-16LE`.
+        RETURN.
+      ENDIF.
+      IF lv_zero_first * 2 = lv_len AND lv_zero_second = 0.
+        result = `UTF-16BE`.
+        RETURN.
+      ENDIF.
+      lv_off = 0.
     ENDIF.
 
     result = `US-ASCII`.

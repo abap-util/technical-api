@@ -1,6 +1,7 @@
 {
   "title": "abap-util API",
   "repository": "https://github.com/abap-util/technical-api",
+  "page": "https://abap-util.github.io/technical-api/",
   "navStrip": "zabaputil_",
   "intro": [
     "Every public method of abap-util: a wrapper around the SAP environment - kernel classes, function modules and released APIs behind static ABAP methods that work the same on NetWeaver 7.02, Standard ABAP and ABAP Cloud.",
@@ -14,6 +15,13 @@
       "note": "the method has no implementation on ABAP Cloud and raises there." },
     { "label": "Not verified on a system", "match": "Not (yet )?verified on a system",
       "note": "the method is written against the interface of the SAP objects it calls and has not run on an SAP system yet - test it before you rely on it." }
+  ],
+  "rules": [
+    "For everything that touches the SAP system - user and system data, JSON, HTTP, files, locks, application log, transports, RFC, IDocs - use a method of abap-util instead of calling a kernel class, a function module or a table yourself.",
+    "Look the method up, never guess a name or a parameter. Read its entry in the topic file before you write the call: it has the text of every parameter, what the method does when it cannot do its work, and a call from the unit tests.",
+    "A method marked Standard ABAP only raises on ABAP Cloud - do not call it there. A method marked Not verified on a system has not run on an SAP system yet - say so when you use it.",
+    "In a project that works with a renamed, trimmed copy of the context class, call the copy. A method the copy lacks is added to it with `node .github/scripts/extract.mjs <method> --add-to <copy> --write`, run in a checkout of this repository: it brings the helpers, types and constants the method needs.",
+    "If no method fits, say so."
   ],
   "exclude": ["src/00/"],
   "groups": [ { "title": "util", "path": "src/" } ],

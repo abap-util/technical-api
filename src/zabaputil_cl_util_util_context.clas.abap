@@ -150,13 +150,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_msg_box.
 
     "! Maps a SAP message type (E, A, X, W, S, I) to the UI5 message type
+    "! @parameter val    | the SAP message type in upper case - a lower case letter is not recognized
+    "! @parameter result | the UI5 type: Error for E, A and X, Warning for W, Success for S, Information for I and for anything else
     CLASS-METHODS ui5_get_msg_type
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Renders messages of any kind as type, title and text of a message box; skip if none is a message
+    "! Renders messages of any kind as type, title and text of a message box; skip if none is a message.
+    "! Type and title come from the most severe message. One message is
+    "! the text; several give the headline `N Messages found:` as text
+    "! and an HTML list of all texts as details. A plain text counts as
+    "! one message of type information. Messages without a text are
+    "! dropped.
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter result | type error, warning, success or information, title the same capitalized; with skip = abap_true all other fields are empty
     CLASS-METHODS ui5_msg_box_format
       IMPORTING
         val           TYPE any
@@ -172,6 +181,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! one-line headline, `details` the data itself rendered as HTML.
     "! Complex data that is initial answers `skip` - a call over an empty
     "! table stays as silent as it is over an empty message table.
+    "! A character value never answers skip, not even an empty one - text
+    "! is then empty. type and title are left to the caller.
+    "! @parameter val    | any data: a text, a number, a structure, a table, an object or a data reference
+    "! @parameter result | text and details filled, type and title always empty; skip = abap_true when there is nothing to show
     CLASS-METHODS ui5_data_box_format
       IMPORTING
         val           TYPE any
@@ -181,6 +194,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A text for a UI5 property that is to be shown as written, not read
     "! by the binding parser: backslash and both braces escaped, so `{/X}`
     "! stays text and `\\server` keeps both backslashes.
+    "! @parameter val    | the text to show, any character-like value
+    "! @parameter result | the escaped text; the text as given when it holds no brace and no backslash
     CLASS-METHODS ui5_escape_binding_literal
       IMPORTING
         val           TYPE clike
@@ -190,6 +205,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A text for the body of a single-quoted string argument of a UI5 event
     "! handler expression (`press=".onPress('...')"`): backslash, quote, CR
     "! and LF escaped, so no value can close the literal.
+    "! @parameter val    | the text of the argument, without the quotes around it
+    "! @parameter result | the escaped body - CR LF and LF become \n, a single CR \r; the quotes around the literal are not added
     CLASS-METHODS ui5_escape_handler_string
       IMPORTING
         val           TYPE clike
@@ -200,6 +217,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! before it - braces inside its single- or double-quoted strings do
     "! not count. A value that does not balance breaks the parse of the
     "! whole attribute it sits in.
+    "! @parameter val    | the binding or expression as it is written into the attribute
+    "! @parameter result | abap_true also for a text without braces; abap_false also for a quote that is never closed, e.g. a text with one apostrophe
     CLASS-METHODS ui5_check_braces_balanced
       IMPORTING
         val           TYPE clike
@@ -220,6 +239,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! UnitType. Set it once on the View or on any control above the bound
     "! ones - the aliases work on UI5 1.71 and on 2.x, where the global
     "! names of the types are gone
+    "! @parameter result | an object literal in braces, alias: 'module path' for all six types - the value of the core:require attribute
     CLASS-METHODS ui5_get_type_require
       RETURNING
         VALUE(result) TYPE string.
@@ -229,6 +249,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! it is (characters, NUMC, strings, ...). check_currency / check_unit
     "! choose CurrType / UnitType for an amount or a quantity whose
     "! currency or unit is bound beside it
+    "! @parameter type_kind      | one character, a value of the cl_abap_typedescr constants typekind_*; read only when both flags are abap_false
+    "! @parameter check_currency | abap_true gives CurrType whatever type_kind is; wins over check_unit
+    "! @parameter check_unit     | abap_true gives UnitType whatever type_kind is
+    "! @parameter result         | one of DateType, TimeType, IntType (integers), FloatType (packed, float, decfloat), CurrType, UnitType - or empty
     CLASS-METHODS ui5_get_model_type
       IMPORTING
         type_kind      TYPE clike
@@ -242,6 +266,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! carries it (yyyy-MM-dd, HH:mm:ss), the decimals of a packed number,
     "! the grouping of every number, no measure for an amount or a
     "! quantity. Empty when the kind has no type
+    "! @parameter type_kind      | one character, a value of the cl_abap_typedescr constants typekind_*; read only when both flags are abap_false
+    "! @parameter decimals       | the decimals of a packed number, set as minFractionDigits and maxFractionDigits; ignored for every other kind
+    "! @parameter check_currency | abap_true gives {showMeasure: false} whatever type_kind is
+    "! @parameter check_unit     | abap_true gives {showMeasure: false} whatever type_kind is
+    "! @parameter result         | an object literal in braces, e.g. {groupingEnabled: true}; empty when the kind has no type
     CLASS-METHODS ui5_get_format_options
       IMPORTING
         type_kind      TYPE clike
@@ -256,6 +285,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! unit_path bind the currency or the unit as the second part of a
     "! Currency / Unit type. The types are the aliases of
     "! ui5_get_type_require( ), which the view has to carry
+    "! @parameter path          | the binding path, written into the binding as given - not escaped
+    "! @parameter type_kind     | one character, a value of the cl_abap_typedescr constants typekind_*; not read when currency_path or unit_path is given
+    "! @parameter decimals      | the decimals of a packed number; ignored for every other kind and when currency_path or unit_path is given
+    "! @parameter currency_path | the path of the currency code; when given the binding is a CurrType over both paths and unit_path is ignored
+    "! @parameter unit_path     | the path of the unit; when given and currency_path is empty the binding is a UnitType over both paths
+    "! @parameter result        | the binding in braces, ready as the value of a property: {path} or {path: '...', type: '...', formatOptions: {...}}
     CLASS-METHODS ui5_binding_by_kind
       IMPORTING
         path          TYPE clike
@@ -270,6 +305,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! never read: a field of the bound attribute, or of a row of the same
     "! type for a relative path in a table template. A TIMESTAMP or a
     "! TIMESTAMPL travels as an ISO text and stays {path}
+    "! @parameter path          | the binding path, written into the binding as given - not escaped
+    "! @parameter val           | a data object of the type to bind; a structure, a table or a reference gives the plain {path}
+    "! @parameter currency_path | the path of the currency code; when given the binding is a CurrType over both paths and unit_path is ignored
+    "! @parameter unit_path     | the path of the unit; when given and currency_path is empty the binding is a UnitType over both paths
+    "! @parameter result        | the binding in braces, as ui5_binding_by_kind builds it for the type kind and the decimals of val
     CLASS-METHODS ui5_binding_typed
       IMPORTING
         path          TYPE clike
@@ -283,6 +323,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the row (`PRICE`) - for a cell of a table template. An amount or a
     "! quantity whose reference field the DDIC names in the same structure
     "! is bound with it as Currency / Unit (rtti_get_ref_field)
+    "! @parameter struc  | a structure of the row type of the bound table; only its type is read, never a value
+    "! @parameter comp   | the component name, upper or lower case; a name struc does not have gives the plain {COMP} without a type
+    "! @parameter result | the binding in braces, with the component name in upper case as its path
     CLASS-METHODS ui5_binding_typed_comp
       IMPORTING
         struc         TYPE any
@@ -293,7 +336,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the reference field of the component comp of struc as the DDIC has
     "! it - empty for a type that is no DDIC structure, a reference field
     "! outside struc, and always on ABAP Cloud and in the transpiled
-    "! runtime (DDFIELDS is not released)
+    "! runtime (DDFIELDS is not released).
+    "! Never raises: the result is also empty for a component that is no
+    "! amount (CURR) and no quantity (QUAN) and for one without a
+    "! reference field.
+    "! @parameter struc  | a structure typed with a DDIC structure or table, e.g. a row of the bound table - a table itself gives an empty result
+    "! @parameter comp   | the name of the component, upper or lower case
+    "! @parameter result | name: the component with the currency or the unit; currency: abap_true for an amount (CURR), abap_false for a quantity (QUAN)
     CLASS-METHODS rtti_get_ref_field
       IMPORTING
         struc         TYPE any
@@ -301,14 +350,24 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_ref_field.
 
-    "! True if the object implements if_serializable_object (or is not bound)
+    "! True if the object implements if_serializable_object (or is not bound).
+    "! Never raises.
+    "! @parameter val    | the object reference; an unbound one answers abap_true
+    "! @parameter result | abap_false only for a bound object that cannot be cast to if_serializable_object
     CLASS-METHODS rtti_check_serializable
       IMPORTING
         val           TYPE REF TO object
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Reads the messages out of any data (exception, BAPIRET, SYMSG, BAL, T100, tables of them) as one table
+    "! Reads the messages out of any data (exception, BAPIRET, SYMSG, BAL, T100, tables of them) as one table.
+    "! A plain text becomes one message with that text and no type. A
+    "! filled structure always gives one row, also when it has no message
+    "! component - its text is then empty. A message with class and
+    "! number but no text gets its text from the message class.
+    "! @parameter val    | an exception, a message structure (BAPIRET2, SYMSG, ...), a table of them, a log object or a plain text
+    "! @parameter val2   | fallback, read only when val gives no message - e.g. a default text
+    "! @parameter result | one row per message; empty for initial data, numbers, data references and object references that are not bound
     CLASS-METHODS msg_get_t
       IMPORTING
         !val          TYPE any
@@ -316,7 +375,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_msg.
 
-    "! Long field label of a data element in the logon language
+    "! Long field label of a data element in the logon language.
+    "! Never raises. Where neither the DDIC nor XCO can be asked, the
+    "! name comes back as the label.
+    "! @parameter val    | the name of the data element, passed on as given
+    "! @parameter result | the long label; the name as given when the data element has none of its four texts; empty for a name that is no data element
     CLASS-METHODS rtti_get_data_element_text_l
       IMPORTING
         !val          TYPE any
@@ -326,7 +389,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " Extracts the DDIC data element name (`\TYPE=...` part of the absolute
     " name) from a component's elementary type, so callers do not reference
     " cl_abap_elemdescr directly.
-    "! DDIC name of an elementary type descriptor
+    "! Type name of an elementary type descriptor, from its absolute name.
+    "! Does not raise zabaputil_cx_util_util_error: a description that is
+    "! not elementary ends in cx_sy_move_cast_error.
+    "! @parameter type   | a bound description of an elementary type, e.g. the type of a component - any other description fails the cast, which is not caught
+    "! @parameter result | the part of the absolute name behind TYPE=, not checked for being a dictionary type; empty when the absolute name has no such part
     CLASS-METHODS rtti_get_ddic_type_name
       IMPORTING
         type          TYPE REF TO cl_abap_datadescr
@@ -336,7 +403,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " Thin wrappers around cl_abap_typedescr=>describe_by_data(_ref), so the
     " RTTI describe calls live in one place. Return cl_abap_typedescr, which
     " already carries type_kind / kind / absolute_name.
-    "! Type descriptor of the data a reference points to
+    "! Type descriptor of the data a reference points to.
+    "! Raises for a reference that is not bound.
+    "! @parameter val    | a bound data reference
+    "! @parameter result | the description of the data object behind the reference, not of the reference variable
     CLASS-METHODS rtti_get_typedescr_by_data_ref
       IMPORTING
         val           TYPE REF TO data
@@ -345,7 +415,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Is the data object behind the reference a STANDARD table - false for
     "! a sorted or hashed table, for anything that is no table, and for a
-    "! reference RTTI cannot describe
+    "! reference RTTI cannot describe.
+    "! Never raises.
+    "! @parameter val | the data reference; an unbound one answers abap_false
     CLASS-METHODS rtti_check_table_standard
       IMPORTING
         val           TYPE REF TO data
@@ -356,7 +428,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! below it (structure components, table lines - references are not
     "! followed), a WIDE number: one that can carry more significant digits
     "! than the 15 a double keeps (rtti_check_wide_number). A reference RTTI
-    "! cannot describe answers false
+    "! cannot describe answers false.
+    "! Never raises. The search stops 32 levels below the data object.
+    "! @parameter val    | a data reference to a scalar, a structure or an internal table; an unbound one answers abap_false
+    "! @parameter result | abap_true for a p of more than 8 bytes (but not TIMESTAMPL), a decfloat16, a decfloat34 or an int8 anywhere in the type
     CLASS-METHODS rtti_check_wide_numbers
       IMPORTING
         val           TYPE REF TO data
@@ -396,7 +471,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! included one too - is no elementary one (a nested structure, a
     "! table, a reference), or when a component has no json_kind - so a
     "! caller that gets rows can write every cell of every row as a scalar,
-    "! and one that gets none takes the general road
+    "! and one that gets none takes the general road.
+    "! Never raises.
+    "! @parameter val    | a data reference to a structure or to a standard table of structures; an unbound one gives an empty result
+    "! @parameter result | one row per component in the order of the structure: its name and its json_kind - B, N, P, S, D, T, U or L
     CLASS-METHODS rtti_get_flat_components
       IMPORTING
         val           TYPE REF TO data
@@ -408,7 +486,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! in the line of the table it is, and in every structure and table line
     "! below them (an include's components count, under the names the
     "! structure addresses them by). References are not followed, and a
-    "! reference RTTI cannot describe answers false
+    "! reference RTTI cannot describe answers false.
+    "! Never raises. The search stops 32 levels below the data object.
+    "! @parameter val    | a data reference to a structure or an internal table; an unbound one and one to a scalar answer abap_false
+    "! @parameter result | abap_true when a component name starts with a slash and is longer than that one character
     CLASS-METHODS rtti_check_namespaced
       IMPORTING
         val           TYPE REF TO data
@@ -416,6 +497,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Type descriptor of a data object
+    "! @parameter val    | any data object; a reference variable is described as a reference, not as what it points to
+    "! @parameter result | the description of val, with its kind, type_kind and absolute_name
     CLASS-METHODS rtti_get_typedescr_by_data
       IMPORTING
         val           TYPE any
@@ -440,7 +523,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " NAMED argument and cannot be edited, so renaming it there is blocked -
     " and a rename only in this catalog would show up as drift on every sync.
     " Rename it once that consumer drops the call.
-    "! Builds the type of a table like the one given, optionally with one more field for a selection flag
+    "! Builds the type of a table like the one given, optionally with one more field for a selection flag.
+    "! Only the type is built, no table is created. Raises for a
+    "! reference that is not bound, for a reference to anything but an
+    "! internal table and for a table whose line is itself a table or a
+    "! reference.
+    "! @parameter ir_tab         | a bound data reference to an internal table whose line is a structure or an elementary type
+    "! @parameter add_sel_field  | abap_true adds a component of type abap_bool named sel_field_name, unless the line already has one of that name
+    "! @parameter sel_field_name | the name of the flag component, compared as given with the component names; only read with add_sel_field = abap_true
+    "! @parameter result         | tabledescr: the new table type; check_table_line: abap_true when an elementary line was wrapped into a component TAB_LINE
     CLASS-METHODS rtti_create_sel_tab_type
       IMPORTING
         ir_tab         TYPE REF TO data
@@ -450,6 +541,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result)  TYPE ty_s_sel_tab_type.
 
     "! Reads the first message out of any data (see msg_get_t)
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter val2   | fallback, read only when val gives no message
+    "! @parameter result | the first row of msg_get_t; initial when there is no message
     CLASS-METHODS msg_get
       IMPORTING
         VALUE(val)    TYPE any
@@ -458,6 +552,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_msg.
 
     "! Reads all messages out of any data as one text, one line per message
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter val2   | fallback, read only when val gives no message
+    "! @parameter result | one line per message, each written as - text, joined by a newline; empty when there is no message
     CLASS-METHODS msg_get_collect
       IMPORTING
         VALUE(val)    TYPE any
@@ -465,7 +562,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Builds the message of a message class, number and up to four variables
+    "! Builds the message of a message class, number and up to four variables.
+    "! Does not check that the message exists: a class or a number the
+    "! system does not have still answers with a text.
+    "! @parameter id     | the message class, upper or lower case
+    "! @parameter no     | the message number
+    "! @parameter v1     | the value for placeholder 1 of the message text, an elementary value
+    "! @parameter v2     | the value for placeholder 2 of the message text, an elementary value
+    "! @parameter v3     | the value for placeholder 3 of the message text, an elementary value
+    "! @parameter v4     | the value for placeholder 4 of the message text, an elementary value
+    "! @parameter result | id in upper case, no, v1 to v4 and the text; type stays empty; no text when id or no is empty
     CLASS-METHODS msg_get_by_msg
       IMPORTING
         id            TYPE any
@@ -480,7 +586,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " depth guards the mutual recursion between these two (an include whose
     " expansion reaches itself would otherwise be an unbounded stack).
     " Optional and last in the list, so every existing caller is unaffected
-    "! Components of an included structure, includes resolved recursively
+    "! Components of an included structure, includes resolved recursively.
+    "! Raises when the type is no structure and when the includes nest
+    "! more than 16 levels deep.
+    "! @parameter type   | the description of the include: the type of a component whose as_include is abap_true
+    "! @parameter depth  | the include level reached so far - leave it at 0; more than 16 raises
+    "! @parameter result | the components of the include, its own includes replaced by their components with the RENAMING suffix added to the names
     CLASS-METHODS rtti_get_t_attri_by_include
       IMPORTING
         !type         TYPE REF TO cl_abap_datadescr
@@ -488,7 +599,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_component_tab.
 
-    "! Resolves the includes of a component table recursively, at most 16 levels deep
+    "! Resolves the includes of a component table recursively, at most 16 levels deep.
+    "! Raises when the includes go deeper than 16 levels (a cyclic
+    "! include) and for an include whose type is no structure.
+    "! @parameter val    | the component table of a structure descriptor (get_components), its includes not yet resolved
+    "! @parameter depth  | the include level reached - leave it at 0, the recursion counts it up itself
+    "! @parameter result | the components with every include replaced by its own; the suffix of an include is added to their names
     CLASS-METHODS expand_components
       IMPORTING
         val           TYPE abap_component_tab
@@ -504,7 +620,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_fix_val.
     TYPES ty_t_fix_val TYPE STANDARD TABLE OF ty_s_fix_val WITH DEFAULT KEY.
 
-    "! Fixed values of the domain of a data element with their texts
+    "! Fixed values of the domain of a data element with their texts.
+    "! Never raises: the result is empty when the name is initial or
+    "! unknown or the fixed values cannot be read.
+    "! @parameter rollname | the name of the data element, passed on as given; initial gives an empty result
+    "! @parameter langu    | the language of the texts, one character as in sy-langu
+    "! @parameter result   | low, high and descr (the text) of each fixed value; empty for an unknown name, a type that is not elementary and one without fixed values
     CLASS-METHODS rtti_get_t_ddic_fixed_values
       IMPORTING
         rollname      TYPE clike
@@ -513,6 +634,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_t_fix_val ##NEEDED.
 
     "! True if the reference is bound and the data behind it is not initial
+    "! @parameter val    | a data reference; one that is not bound gives abap_false
+    "! @parameter result | abap_true only when the reference points to data that is not initial
     CLASS-METHODS check_bound_a_not_initial
       IMPORTING
         val           TYPE REF TO data
@@ -520,6 +643,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the reference is not bound or the data behind it is initial
+    "! @parameter val    | a data reference; one that is not bound gives abap_true
+    "! @parameter result | abap_false only when the reference points to data that is not initial
     CLASS-METHODS check_unassign_initial
       IMPORTING
         val           TYPE REF TO data
@@ -527,13 +652,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Dereferences a data reference to an object reference; initial if the reference is not bound
+    "! @parameter val    | a data reference that points to an object reference
+    "! @parameter result | the object reference behind val; initial when val is not bound
     CLASS-METHODS unassign_object
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE REF TO object.
 
-    "! Dereferences a data reference to its value; initial if the reference is not bound
+    "! Dereferences a reference to a data reference; initial if it is not bound
+    "! @parameter val    | a data reference that points to another data reference
+    "! @parameter result | the data reference val points to - a reference, not a copy of a value; initial when val is not bound
     CLASS-METHODS unassign_data
       IMPORTING
         val           TYPE any
@@ -541,6 +670,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     "! Returns a reference to the data passed in
+    "! @parameter val    | any data object; no copy is made
+    "! @parameter result | a reference to the data object passed in itself, not to a copy of it
     CLASS-METHODS conv_get_as_data_ref
       IMPORTING
         val           TYPE data
@@ -548,7 +679,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     "! separator: the character between the cells, `;` as before the
-    "! parameter existed (`,` or a tab for files of other locales)
+    "! parameter existed (`,` or a tab for files of other locales).
+    "! The header cells become the component names: upper case, every
+    "! character other than A-Z, 0-9 and _ as _, C_ in front of a leading
+    "! digit, at most 30 characters, COLn for an empty or repeated name.
+    "! A row with more cells than the header loses the surplus cells.
+    "! @parameter val       | the CSV text; the first row is the header, a leading byte order mark is dropped
+    "! @parameter separator | the text between the cells; an empty separator gives an unbound result
+    "! @parameter result    | a standard table with one string component per header cell and one row per data row; unbound for a text without a row
     CLASS-METHODS itab_get_itab_by_csv
       IMPORTING
         val           TYPE string
@@ -557,7 +695,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     "! separator as in itab_get_itab_by_csv. A table of elementary lines
-    "! (string_table) is one column TABLE_LINE
+    "! (string_table) is one column TABLE_LINE.
+    "! Raises when val is no internal table. A component that is a table,
+    "! a structure or a reference gives an empty cell.
+    "! @parameter val       | an internal table of structures or of elementary lines
+    "! @parameter separator | the text between the cells; a cell that holds it is put in double quotes
+    "! @parameter result    | the header line with the component names, then one line per row, joined with CR LF; the header alone for an empty table
     CLASS-METHODS itab_get_csv_by_itab
       IMPORTING
         val           TYPE any
@@ -565,14 +708,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Deletes the rows of a table that do not match the ranges of a filter
+    "! Deletes the rows of a table that do not match the ranges of a filter.
+    "! Works as itab_filter_by_t_range: an entry with an empty range, or
+    "! with a name the rows do not have, deletes nothing.
+    "! @parameter filter | the filter: name is the component of the rows, t_range its ranges; the tokens are not read
+    "! @parameter val    | the table; a row is deleted when one of the fields is not in its range
     CLASS-METHODS filter_itab
       IMPORTING
         filter TYPE ty_t_filter_multi
       CHANGING
         val     TYPE STANDARD TABLE.
 
-    "! Builds an empty filter - one entry per component - for a structure or table
+    "! Builds an empty filter - one entry per component - for a structure or table.
+    "! Raises for a data reference that is not bound.
+    "! @parameter val    | a structure, a table of structures or a bound data reference to one of them
+    "! @parameter result | one entry per component with its name, ranges and tokens empty; the components of includes count too
     CLASS-METHODS filter_get_multi_by_data
       IMPORTING
         val           TYPE data
@@ -580,13 +730,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_t_filter_multi.
 
     "! Keeps the filter entries that have a range or a token
+    "! @parameter val    | the filter with all its entries
+    "! @parameter result | the entries with at least one row in t_range or t_token, unchanged and in their order; empty when there is none
     CLASS-METHODS filter_get_data_by_multi
       IMPORTING
         val           TYPE ty_t_filter_multi
       RETURNING
         VALUE(result) TYPE ty_t_filter_multi.
 
-    "! Renders a filter as the WHERE clause of a dynamic SELECT
+    "! Renders a filter as the WHERE clause of a dynamic SELECT.
+    "! Never raises: an entry without a range, without a name or with a
+    "! name of other characters than letters, digits, _ and / is left
+    "! out, and so is a range line with an unknown option. Quotes in the
+    "! values are doubled; an excluding line is written as its negation
+    "! and joined with AND.
+    "! @parameter val    | the filter; only name and t_range of an entry are read, the tokens are not
+    "! @parameter result | the conditions without the word WHERE, e.g. ( A = '1' OR A = '2' ) AND ( B LIKE 'X%' ESCAPE '#' ); empty when no entry has a range
     CLASS-METHODS filter_get_sql_where
       IMPORTING
         val           TYPE ty_t_filter_multi
@@ -599,20 +758,36 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! [NOT] BETWEEN, [NOT] LIKE [ESCAPE], [NOT] IN ( list ). Anything a
     "! filter cannot say - an OR across fields, IS NULL, NOT in front, a
     "! subquery - raises zabaputil_cx_util_util_error instead of being dropped.
+    "! Raises also for a value that is no single literal and for a field
+    "! name with other characters than letters, digits, _ and /. NOT IN
+    "! and the excluding conditions come back as lines with sign E.
+    "! @parameter val    | the conditions without the word WHERE; a value is a literal in single quotes or a single word
+    "! @parameter result | one entry per group of conditions, with the field name as written and its t_range, no tokens; empty for an empty text
     CLASS-METHODS filter_get_multi_by_sql_where
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE ty_t_filter_multi.
 
-    "! Parses a SELECT statement given as text into table name, fields and filter
+    "! Parses a SELECT statement given as text into table name, WHERE and filter.
+    "! Raises when the WHERE holds what a filter cannot say - see
+    "! filter_get_multi_by_sql_where. Without a WHERE, where and t_filter
+    "! stay empty; ORDER BY, GROUP BY, HAVING, UP TO, INTO and what
+    "! follows them are cut off.
+    "! @parameter val    | the statement as text, e.g. SELECT FROM tab FIELDS a, b WHERE a = '1'
+    "! @parameter result | tabname (upper case), where (the conditions as text) and t_filter are filled, the other components stay initial
     CLASS-METHODS filter_get_sql_by_sql_string
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE ty_s_sql.
 
-    "! Reads one parameter out of the query string of a URL
+    "! Reads one parameter out of the query string of a URL.
+    "! Parameters the launchpad packs into sap-startup-params are found
+    "! as well.
+    "! @parameter val    | the name of the parameter, upper or lower case
+    "! @parameter url    | a full URL, a request URI or a bare query string, with or without the question mark
+    "! @parameter result | the value as written in the URL, not percent-decoded; empty when the parameter is not there
     CLASS-METHODS url_param_get
       IMPORTING
         val           TYPE clike
@@ -621,13 +796,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Builds a query string from a table of name / value pairs
+    "! @parameter t_params | one row per parameter, name in n and value in v - written as they are, not percent-encoded
+    "! @parameter result   | n=v pairs joined by ampersands, without a leading question mark; empty for an empty table
     CLASS-METHODS url_param_create_url
       IMPORTING
         t_params      TYPE ty_t_name_value
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Sets one parameter in the query string of a URL
+    "! Sets one parameter in the query string of a URL; returns the query only.
+    "! A parameter the URL does not have yet is added at the end. The
+    "! result is the query string alone - the part of the URL in front of
+    "! it is not returned.
+    "! @parameter url    | a full URL or a bare query string - only the part behind the first question mark is used
+    "! @parameter name   | the name of the parameter; trimmed and lower-cased
+    "! @parameter value  | the new value; trimmed, written as it is, not percent-encoded
+    "! @parameter result | the query string only: n=v pairs joined by ampersands, names lower case - no host, no path, no question mark
     CLASS-METHODS url_param_set
       IMPORTING
         url           TYPE string
@@ -636,14 +820,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Class name of an object reference
+    "! Class name of an object reference.
+    "! Never raises.
+    "! @parameter val    | the object reference; an unbound one gives an empty name
+    "! @parameter result | the class name without the CLASS= prefix of the absolute name
     CLASS-METHODS rtti_get_classname_by_ref
       IMPORTING
         val           TYPE REF TO object
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Interface name of the static type of a reference
+    "! Interface name of the static type of a reference.
+    "! Does not raise zabaputil_cx_util_util_error: a value that is no
+    "! reference ends in cx_sy_move_cast_error.
+    "! @parameter in     | a reference variable typed with an interface - a value that is no reference fails the cast, which is not caught
+    "! @parameter result | the part of the absolute name of the static type behind INTERFACE=; empty when the reference is not typed with an interface
     CLASS-METHODS rtti_get_intfname_by_ref
       IMPORTING
         !in           TYPE any
@@ -654,13 +845,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! type is a dictionary type (the data element of a component, as
     "! rtti_get_data_element_texts takes it), empty for a type declared in a
     "! program or a class and for a description that is not bound.
+    "! Never raises.
+    "! @parameter type | the type description, e.g. the type of a component from rtti_get_t_attri_by_any; may be unbound
     CLASS-METHODS rtti_get_ddic_name
       IMPORTING
         type          TYPE REF TO cl_abap_typedescr
       RETURNING
         VALUE(result) TYPE string.
 
-    "! T100 message text of the last exception in a chain of previous exceptions
+    "! Text (get_text) of the last exception in a chain of previous exceptions
+    "! @parameter val    | the exception - it has to be bound; its chain of previous exceptions is followed to the last one
+    "! @parameter result | get_text of the last exception of the chain - of val itself when it has no previous one
     CLASS-METHODS x_get_last_t100
       IMPORTING
         val           TYPE REF TO cx_root
@@ -668,31 +863,46 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Raises zabaputil_cx_util_util_error if the condition is true
+    "! @parameter v    | the text of the exception; default CX_SY_SUBRC
+    "! @parameter when | abap_true raises, abap_false returns without doing anything
     CLASS-METHODS x_check_raise
       IMPORTING
         v     TYPE clike DEFAULT `CX_SY_SUBRC`
         !when TYPE abap_bool.
 
     "! Raises zabaputil_cx_util_util_error with the given text
+    "! @parameter v | the text of the exception; default CX_SY_SUBRC
     CLASS-METHODS x_raise
       IMPORTING
         v TYPE clike DEFAULT `CX_SY_SUBRC`.
 
-    "! Serializes any ABAP data to JSON (ajson)
+    "! Serializes any ABAP data to JSON (ajson).
+    "! Raises when the data cannot be serialized.
+    "! @parameter any    | a structure, an internal table or a single value; component names become member names in lower case
+    "! @parameter result | the JSON text; an empty string for an initial value - an empty table, an initial structure
     CLASS-METHODS json_stringify
       IMPORTING
         !any          TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Deserializes asXML into ABAP data (transformation ID)
+    "! Deserializes asXML into ABAP data (transformation ID).
+    "! Raises when the XML is broken or does not fit the target
+    "! (XML_PARSE_ERROR).
+    "! @parameter xml | the asXML text as xml_stringify writes it, the data under the name DATA; empty clears the target
+    "! @parameter any | the target variable, typed like the data that was serialized
     CLASS-METHODS xml_parse
       IMPORTING
         !xml TYPE clike
       EXPORTING
         !any TYPE any.
 
-    "! Serializes any ABAP data to asXML (transformation ID)
+    "! Serializes any ABAP data to asXML (transformation ID).
+    "! Raises cx_xslt_serialization_error, not
+    "! zabaputil_cx_util_util_error - the exception is passed on as the
+    "! transformation raises it.
+    "! @parameter any    | any data object, written under the name DATA; data references go along (data_refs = heap-or-create)
+    "! @parameter result | the asXML text
     CLASS-METHODS xml_stringify
       IMPORTING
         !any          TYPE any
@@ -701,7 +911,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RAISING
         cx_xslt_serialization_error.
 
-    "! True if the data object is typed with one of the boolean DDIC types (abap_bool, xfeld, flag, ...)
+    "! True if the data object is typed with one of the boolean DDIC types (abap_bool, xfeld, flag, ...).
+    "! Never raises: abap_false when the type cannot be described. The
+    "! names checked are ABAP_BOOL, ABAP_BOOLEAN, XSDBOOLEAN, FLAG,
+    "! XFLAG, XFELD, BOOLE_D, WDY_BOOLEAN and OS_BOOLEAN.
+    "! @parameter val    | any data object; only a character field typed with one of the boolean type names counts
+    "! @parameter result | abap_false for every other type, also for a plain character field without such a type name
     CLASS-METHODS boolean_check_by_data
       IMPORTING
         val           TYPE any
@@ -709,34 +924,52 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Renders abap_true / abap_false as the JSON literals true / false
+    "! @parameter val    | a field of a boolean type (see boolean_check_by_data); a value of any other type is not translated
+    "! @parameter result | true or false; for a value of another type the value itself as text
     CLASS-METHODS boolean_abap_2_json
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Deserializes JSON into ABAP data (ajson)
+    "! Deserializes JSON into ABAP data (ajson).
+    "! Raises when the text is no valid JSON or a value does not fit the
+    "! target.
+    "! @parameter val  | the JSON text
+    "! @parameter data | the target, typed to fit the JSON; cleared first, members go by name, one without a component is ignored
     CLASS-METHODS json_parse
       IMPORTING
         val   TYPE any
       CHANGING
         !data TYPE any.
 
-    "! Removes leading and trailing whitespace and converts to upper case
+    "! Removes leading and trailing blanks and tabs and converts to upper case
+    "! @parameter val    | the text; blanks and tabs at both ends are removed, a line break stays
+    "! @parameter result | the trimmed text in upper case; empty for a text of blanks and tabs only
     CLASS-METHODS c_trim_upper
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Serializes data together with its type description to XML (S-RTTI)
+    "! Serializes data together with its type description to XML (S-RTTI).
+    "! Raises with the text UNSUPPORTED_FEATURE when the type cannot be
+    "! described or the data cannot be serialized, the cause as previous.
+    "! Where ZCL_SRTTI_TYPEDESCR is installed, its errors reach the
+    "! caller unchanged.
+    "! @parameter data   | the data object to serialize; its type is described at run time
+    "! @parameter result | one XML document holding the type description (srtti) and the data (dobj)
     CLASS-METHODS xml_srtti_stringify
       IMPORTING
         !data         TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Creates data from XML that carries its own type description (S-RTTI)
+    "! Creates data from XML that carries its own type description (S-RTTI).
+    "! Raises when the type or the data of the document does not fit
+    "! (XML_PARSE_ERROR).
+    "! @parameter rtti_data | the one document of xml_srtti_stringify, with the type and the data
+    "! @parameter result    | a reference to new data of the type the document describes, filled with its data
     CLASS-METHODS xml_srtti_parse
       IMPORTING
         rtti_data     TYPE clike
@@ -744,6 +977,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     "! Current UTC timestamp, long form
+    "! @parameter result | the current moment in UTC, as YYYYMMDDhhmmss with seven decimals
     CLASS-METHODS time_get_timestampl
       RETURNING
         VALUE(result) TYPE timestampl.
@@ -751,11 +985,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The current time stamp in whole seconds, as GET TIME STAMP fills a
     "! TIMESTAMP: truncated. time_get_timestampl assigned to a TIMESTAMP
     "! field rounds instead, and can land a second in the future.
+    "! @parameter result | the current moment in UTC, as YYYYMMDDhhmmss
     CLASS-METHODS time_get_timestamp
       RETURNING
         VALUE(result) TYPE timestamp.
 
     "! Subtracts seconds from a timestamp
+    "! @parameter time    | the time stamp to go back from, e.g. of time_get_timestampl
+    "! @parameter seconds | the number of whole seconds to go back
+    "! @parameter result  | the time stamp that many seconds earlier
     CLASS-METHODS time_subtract_seconds
       IMPORTING
         !time         TYPE timestampl
@@ -763,49 +1001,76 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE timestampl.
 
-    "! Removes leading and trailing whitespace including tabs and line breaks
+    "! Removes leading and trailing blanks and tabs - line breaks stay
+    "! @parameter val    | the text, or any value that converts to a string; a string keeps its trailing blanks until here
+    "! @parameter result | val without the blanks and tabs at both ends; the ones inside stay, a line break stays too
     CLASS-METHODS c_trim
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Removes leading and trailing whitespace and converts to lower case
+    "! Removes leading and trailing blanks and tabs and converts to lower case
+    "! @parameter val    | the text; blanks and tabs at both ends are removed, a line break stays
+    "! @parameter result | the trimmed text in lower case; empty for a text of blanks and tabs only
     CLASS-METHODS c_trim_lower
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Splits the query string of a URL into a table of name / value pairs
+    "! Splits the query string of a URL into a table of name / value pairs.
+    "! Only the part behind the first question mark is read. Values are
+    "! not percent-decoded, a segment without a name is skipped, and the
+    "! parameters packed into sap-startup-params come back as rows of
+    "! their own.
+    "! @parameter val    | a full URL, a request URI or a bare query string, with or without the question mark
+    "! @parameter result | one row per parameter in the order of the URL: n the name in lower case, v the value as written; empty without parameters
     CLASS-METHODS url_param_get_tab
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE ty_t_name_value.
 
-    "! Public attributes of an object with their type descriptions
+    "! All attributes of an object, public or not, with their type descriptions.
+    "! Raises for a reference that is not bound.
+    "! @parameter val    | a bound object reference
+    "! @parameter result | the attributes table of the class description as RTTI holds it, not filtered by visibility here
     CLASS-METHODS rtti_get_t_attri_by_oref
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE abap_attrdescr_tab.
 
-    "! Components of a structure, a table line or a reference to one, includes resolved
+    "! Components of a structure, a table line or a reference to one, includes resolved.
+    "! Raises for a reference that is not bound and for includes nested
+    "! more than 16 levels deep. A value that is no structure and no
+    "! table of structures ends in cx_sy_move_cast_error, which is not
+    "! caught. The result is cached per type.
+    "! @parameter val    | a structure, an internal table with a structured line, or a bound data reference to one of the two
+    "! @parameter result | the components, each include replaced by its components with the RENAMING suffix added to the names
     CLASS-METHODS rtti_get_t_attri_by_any
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE cl_abap_structdescr=>component_table.
 
-    "! Components of a DDIC table or structure given by name
+    "! Components of a DDIC table or structure given by name.
+    "! Raises for an initial name. Does not raise for an unknown one: the
+    "! result is empty then, as for a type that has no columns.
+    "! @parameter table_name | the name of a table, a structure or a table type, passed on as given to describe_by_name
+    "! @parameter result     | the components, includes replaced by their components; empty for an unknown name and for a type that is no structure and no table of them
     CLASS-METHODS rtti_get_t_attri_by_table_name
       IMPORTING
         table_name    TYPE any
       RETURNING
         VALUE(result) TYPE cl_abap_structdescr=>component_table.
 
-    "! Relative type name of a data object
+    "! Relative type name of an elementary data object.
+    "! Never raises: the name is empty for a data object that is not
+    "! elementary.
+    "! @parameter val    | a data object of an elementary type
+    "! @parameter result | the relative name of the type; empty for a structure, an internal table and a reference
     CLASS-METHODS rtti_get_type_name
       IMPORTING
         val           TYPE any
@@ -814,20 +1079,30 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The type of the name - raises zabaputil_cx_util_util_error where there is
     "! none, where describe_by_name ends the program
+    "! @parameter val    | the name of the type, upper or lower case
+    "! @parameter result | the type description, always bound
     CLASS-METHODS rtti_describe_by_name
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE REF TO cl_abap_typedescr.
 
-    "! True if a class of that name exists and can be loaded
+    "! True if a class of that name exists and can be loaded.
+    "! Never raises. The answer is cached per name, so a class created
+    "! after a negative answer stays abap_false in the same session.
+    "! @parameter val    | the name of the class, upper or lower case
+    "! @parameter result | abap_false for an unknown name and for the name of another type - an interface, a table, a structure, a data element
     CLASS-METHODS rtti_check_class_exists
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Creates an internal table with the line type of a DDIC table given by name
+    "! Creates an internal table with the line type of a data type given by name.
+    "! Does not raise for an unknown name: the reference is unbound then,
+    "! as for a name that is no data type.
+    "! @parameter val    | the name of a data type - a table, a structure, a data element - passed on as given to describe_by_name
+    "! @parameter result | a reference to the new, empty table; unbound for an unknown name and for the name of a class or an interface
     CLASS-METHODS rtti_create_tab_by_name
       IMPORTING
         val           TYPE clike
@@ -875,10 +1150,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! - or of a class (ZCL_X=>TY_S_ROW) as nodes. The components of an
     "! include are components of the structure; a reference is left out.
     "! Empty where the system has no such data type, as a runtime without a
-    "! dictionary has none
-    "! @parameter val   | the name of the type
-    "! @parameter depth | the levels of structures and tables read below the
-    "!                    type itself
+    "! dictionary has none.
+    "! Never raises.
+    "! @parameter val    | the name of the type
+    "! @parameter depth  | the levels of structures and tables read below the
+    "! type itself
+    "! @parameter result | the nodes, the type itself first with id 1 and parent 0; empty for an empty or unknown name and for a class or an interface
     CLASS-METHODS rtti_get_t_type_node_by_name
       IMPORTING
         val           TYPE clike
@@ -892,7 +1169,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! type without a length gets the default of the language, P 8 with its
     "! decimals. A structure without a component, a D the system does not
     "! know and an elementary type it cannot create are a STRING. Unbound
-    "! without a node of parent 0
+    "! without a node of parent 0.
+    "! A component without a name or with a name used before is left out,
+    "! a table without a row node is a table of strings.
+    "! cx_sy_struct_creation and cx_sy_table_creation reach the caller.
+    "! @parameter val    | the nodes; a kind other than S, T and D is read as elementary; INT1, INT2 and INT8 become I, the decfloats and UTCLONG a STRING
+    "! @parameter result | a reference to new, initial data of the type; unbound when no node has parent 0 or that node has id 0
     CLASS-METHODS rtti_create_data_by_nodes
       IMPORTING
         val           TYPE ty_t_type_node
@@ -902,6 +1184,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A standard table whose line has one string component per name - the
     "! table for a file whose columns are only known when it is read (CSV,
     "! XLSX). The names have to be valid and unique component names.
+    "! The names are taken as given. cx_sy_struct_creation and
+    "! cx_sy_table_creation reach the caller, as in
+    "! rtti_create_tab_by_comps.
     "! @parameter val    | the component names, in the order of the columns
     "! @parameter result | a reference to the new, empty table
     CLASS-METHODS rtti_create_tab_by_names
@@ -912,6 +1197,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Whether a type of that name exists - a DDIC object, a class, an
     "! interface. Never raises.
+    "! @parameter val    | the name of the type, passed on as given to describe_by_name; initial answers abap_false
+    "! @parameter result | abap_false for an initial and for an unknown name
     CLASS-METHODS rtti_check_type_exists
       IMPORTING
         val           TYPE clike
@@ -919,6 +1206,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the data object is a data reference
+    "! @parameter val    | any data object; only its type is looked at, a reference is not followed
+    "! @parameter result | abap_true when the type kind of val is typekind_dref; abap_false for every other kind
     CLASS-METHODS rtti_check_type_kind_dref
       IMPORTING
         val           TYPE any
@@ -926,13 +1215,19 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Type kind of a data object (cl_abap_typedescr=>typekind_*)
+    "! @parameter val    | any data object; only its type is looked at, a reference is not followed
+    "! @parameter result | the type kind as cl_abap_datadescr - get_data_type_kind gives it for val
     CLASS-METHODS rtti_get_type_kind
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! True if the value is a reference to data, not to an object
+    "! True if the value is a reference to data, not to an object.
+    "! Never raises. Decided by the type of val alone: the reference is
+    "! not checked for being bound.
+    "! @parameter val    | any data object
+    "! @parameter result | abap_false for a value that is no reference and for a reference to a class or an interface
     CLASS-METHODS rtti_check_ref_data
       IMPORTING
         val           TYPE any
@@ -940,13 +1235,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the type name is one of the boolean DDIC types
+    "! @parameter val    | the type name in upper case, without a path - ABAP_BOOL, XFELD, FLAG and the like
+    "! @parameter result | abap_false for every other name, also for one of the names in lower case
     CLASS-METHODS boolean_check_by_name
       IMPORTING
         val           TYPE string
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Applies the added and removed tokens of one filter entry to its token list
+    "! Applies the added and removed tokens of one filter entry to its token list.
+    "! Removed tokens are matched by their key; an added token is
+    "! appended as visible and editable. A name that is not in val ends
+    "! in CX_SY_ITAB_LINE_NOT_FOUND, not in zabaputil_cx_util_util_error.
+    "! @parameter val    | the filter; the entry name carries the changes in t_token_added and t_token_removed
+    "! @parameter name   | the name of the entry to update; it has to be in val
+    "! @parameter result | a copy of val; in the entry t_token is updated, t_range rebuilt from the token texts, added and removed are cleared
     CLASS-METHODS filter_update_tokens
       IMPORTING
         val           TYPE ty_t_filter_multi
@@ -955,13 +1258,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_t_filter_multi.
 
     "! Converts a table of tokens to a range table
+    "! @parameter val    | the tokens; only their text is read, in the notation of filter_get_range_by_token
+    "! @parameter result | one range row per token, in the same order; a token with an empty text gives an initial row
     CLASS-METHODS filter_get_range_t_by_token_t
       IMPORTING
         val           TYPE ty_t_token
       RETURNING
         VALUE(result) TYPE ty_t_range.
 
-    "! Converts one token (=A, A...B, *A*, >A, ...) to a range row
+    "! Converts one token (=A, A...B, *A*, >A, ...) to a range row.
+    "! Never raises. A text with a * is CP with the whole text as low,
+    "! A...B is BT, and the token of the empty value gives EQ with an
+    "! empty low.
+    "! @parameter val    | the token text in a notation of filter_get_token_range_mapping; a text without one is taken as EQ
+    "! @parameter result | sign I - E for a token wrapped in !( ) - with option, low and high; initial for an empty text
     CLASS-METHODS filter_get_range_by_token
       IMPORTING
         val           TYPE string
@@ -989,26 +1299,42 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_range.
 
-    "! Converts a range table to a table of tokens
+    "! Converts a range table to a table of tokens.
+    "! A row with an empty or unknown option is written as EQ, a row with
+    "! sign E is wrapped in !( ).
+    "! @parameter val    | a range table - rows with SIGN, OPTION, LOW and HIGH, of any value type
+    "! @parameter result | one token per row, key and text the same notation, visible and editable; empty for an empty range
     CLASS-METHODS filter_get_token_t_by_range_t
       IMPORTING
         val           TYPE ANY TABLE
       RETURNING
         VALUE(result) TYPE ty_t_token ##NEEDED.
 
-    "! The table of token notations and the range options they stand for
+    "! The table of token notations and the range options they stand for.
+    "! The last two rows are no range options: they stand for the
+    "! non-empty and the empty value.
+    "! @parameter result | n the range option (EQ, LT, LE, GT, GE, CP, BT, NB, NE, NP), v the token text with {LOW} and {HIGH} as placeholders
     CLASS-METHODS filter_get_token_range_mapping
       RETURNING
         VALUE(result) TYPE ty_t_name_value.
 
     "! Appends the rows of one table to another with MOVE-CORRESPONDING
+    "! @parameter val | the source rows - an internal table of structures
+    "! @parameter tab | the target; one row per row of val is appended behind the rows it already has, components matched by name
     CLASS-METHODS itab_corresponding
       IMPORTING
         val  TYPE STANDARD TABLE
       CHANGING
         !tab TYPE STANDARD TABLE.
 
-    "! Deletes the rows in which no field, or none of the fields named, contains the search text
+    "! Deletes the rows in which no field, or none of the fields named, contains the search text.
+    "! Components that are tables, structures or references are not
+    "! searched. A name in fields that the rows do not have is ignored -
+    "! when none of the names is a component, every row is deleted.
+    "! @parameter val         | the search text; empty leaves the table as it is
+    "! @parameter fields      | the component names to search, as the line type has them; empty: every component that holds text
+    "! @parameter ignore_case | abap_true finds the text whatever its case; the default needs the exact case
+    "! @parameter tab         | the table; a row stays when one of the fields contains the text - a number is searched as its text
     CLASS-METHODS itab_filter_by_val
       IMPORTING
         val         TYPE clike
@@ -1017,28 +1343,45 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       CHANGING
         !tab        TYPE STANDARD TABLE.
 
-    "! Turns a structure into a table of name / value rows, one per elementary component
+    "! Turns a structure into a table of name / value rows, one per elementary component.
+    "! The components of an include come as rows of their own.
+    "! @parameter val    | a structure - not a table and not a reference
+    "! @parameter result | n the component name, v its value as text; components that are tables, structures or references are left out
     CLASS-METHODS itab_get_by_struc
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE ty_t_name_value.
 
-    "! Deletes the rows of a table that do not match a filter of ranges per field
+    "! Deletes the rows of a table that do not match a filter of ranges per field.
+    "! An entry with an empty range, or with a name the rows do not have,
+    "! deletes nothing.
+    "! @parameter val | the filter: name is the component of the rows, t_range its ranges; the tokens are not read
+    "! @parameter tab | the table; a row is deleted when one of the fields is not in its range
     CLASS-METHODS itab_filter_by_t_range
       IMPORTING
         val  TYPE ty_t_filter_multi
       CHANGING
         !tab TYPE STANDARD TABLE.
 
-    "! Time of a timestamp in the time zone of the user
+    "! Time of a timestamp in the time zone of the user.
+    "! Never raises: the return code of the conversion is not checked.
+    "! time_stampl_to_tz raises instead and takes the zone as a
+    "! parameter.
+    "! @parameter val    | the UTC time stamp; an initial one, or one that is no valid point in time, gives an initial time
+    "! @parameter result | the time of day in the zone of the user: SY-ZONLO, on ABAP Cloud the time zone of the user
     CLASS-METHODS time_get_time_by_stampl
       IMPORTING
         val           TYPE timestampl
       RETURNING
         VALUE(result) TYPE t.
 
-    "! Date of a timestamp in the time zone of the user
+    "! Date of a timestamp in the time zone of the user.
+    "! Never raises: the return code of the conversion is not checked.
+    "! time_stampl_to_tz raises instead and takes the zone as a
+    "! parameter.
+    "! @parameter val    | the UTC time stamp; an initial one, or one that is no valid point in time, gives an initial date
+    "! @parameter result | the date in the zone of the user: SY-ZONLO, on ABAP Cloud the time zone of the user
     CLASS-METHODS time_get_date_by_stampl
       IMPORTING
         val           TYPE timestampl
@@ -1047,6 +1390,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! A time stamp as readable ISO text: `2026-11-23 14:05:09`, the fraction
     "! only when it is not zero (`2026-11-23 14:05:09,1234567`).
+    "! Raises for a time_zone of more than six characters, which is no
+    "! SAP time zone key (TTZZ) - an IANA name like Europe/Berlin.
     "! @parameter val       | the time stamp - a short TIMESTAMP is passed as CONV timestampl( )
     "! @parameter time_zone | the zone to show it in; empty: UTC, as stored
     "! @parameter result    | the text
@@ -1058,6 +1403,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Creates a copy of the data behind a reference and returns a reference to it
+    "! @parameter from   | a data reference, or a data object itself - that is copied as well
+    "! @parameter result | a new reference to the copy; initial when from is an unbound data reference
     CLASS-METHODS conv_copy_ref_data
       IMPORTING
         !from         TYPE any
@@ -1067,6 +1414,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The content of a data URI (data:[mime][;base64],payload) - see
     "! conv_get_file_by_data_uri. A bare base64 payload without the
     "! `data:...,` prefix is decoded as base64.
+    "! A payload that is no valid base64 does not raise. Raises only when
+    "! a percent-encoded payload cannot be converted because the system
+    "! has no code page conversion class.
+    "! @parameter val    | the data URI as text, or a bare base64 text
+    "! @parameter result | the decoded bytes of the payload, without the MIME type
     CLASS-METHODS conv_get_xstring_by_data_uri
       IMPORTING
         val           TYPE clike
@@ -1085,7 +1437,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the escapes as UTF-8). The MIME type is lower case; when the URI
     "! names none, or only application/octet-stream, it is taken from
     "! file_name (file_get_mimetype) if one is given. A bare base64 payload
-    "! without the `data:...,` prefix is decoded as base64.
+    "! without the `data:...,` prefix is decoded as base64 and gets no MIME
+    "! type, not from file_name either.
+    "! A payload that is no valid base64 does not raise. Raises only when
+    "! a percent-encoded payload cannot be converted because the system
+    "! has no code page conversion class.
+    "! @parameter val       | the data URI as text; its header ends at the first comma
+    "! @parameter file_name | a file name with extension, used for the MIME type only; not used for a bare base64 payload
+    "! @parameter result    | components mime_type and content; mime_type is empty for a bare base64 payload
     CLASS-METHODS conv_get_file_by_data_uri
       IMPORTING
         val           TYPE clike
@@ -1093,7 +1452,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_data_uri.
 
-    "! Name of the line type of a table, or of the table a reference points to
+    "! Name of the line type of a table, or of the table a reference points to.
+    "! Never raises: the name is empty for a table of scalars and for a
+    "! value that is neither a table nor a reference to one.
+    "! @parameter table  | an internal table with a structured line, or a bound data reference to one
+    "! @parameter result | the relative name of the line type; empty for a table whose line is no structure and for anything that is no table
     CLASS-METHODS rtti_tab_get_relative_name
       IMPORTING
         !table        TYPE any
@@ -1126,13 +1489,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         value    TYPE data.
 
     "! True if the data object is character-like
+    "! @parameter val    | any data object; only its type is looked at
+    "! @parameter result | abap_true for the type kinds c, string, n, d and t; abap_false for every other kind
     CLASS-METHODS rtti_check_clike
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the text contains the substring
+    "! True if the text contains the substring.
+    "! Upper and lower case are not distinguished: `Hello World` contains
+    "! `hello`.
+    "! @parameter val    | the text to search in
+    "! @parameter sub    | the text to look for; an empty one is always found
+    "! @parameter result | abap_true when sub occurs anywhere in val
     CLASS-METHODS c_contains
       IMPORTING
         val           TYPE clike
@@ -1141,6 +1511,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the text starts with the prefix
+    "! @parameter val    | the text; a c field counts without its trailing blanks
+    "! @parameter prefix | the beginning to compare, upper and lower case as written; an empty prefix gives abap_true
+    "! @parameter result | abap_false also when val is shorter than prefix
     CLASS-METHODS c_starts_with
       IMPORTING
         val           TYPE clike
@@ -1149,6 +1522,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the text ends with the suffix
+    "! @parameter val    | the text; a c field counts without its trailing blanks
+    "! @parameter suffix | the end to compare, upper and lower case as written; an empty suffix gives abap_true
+    "! @parameter result | abap_false also when val is shorter than suffix
     CLASS-METHODS c_ends_with
       IMPORTING
         val           TYPE clike
@@ -1157,6 +1533,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Splits a text at a separator into a table of strings
+    "! @parameter val    | the text to split; an empty text gives an empty table
+    "! @parameter sep    | the separator, one or more characters taken as a whole (`::`)
+    "! @parameter result | the parts in their order, empty parts included; one row with val when sep does not occur
     CLASS-METHODS c_split
       IMPORTING
         val           TYPE clike
@@ -1169,6 +1548,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! breaks (CR LF, LF, CR), tab, blank, comma and semicolon - a list typed
     "! or pasted in any of these forms: `A1, A2;A3` is A1, A2 and A3. A longer
     "! separator wins over a shorter one at the same place
+    "! @parameter val    | the text to split
+    "! @parameter t_sep  | the separators, each of one or more characters; empty: the default list. Empty rows are ignored
+    "! @parameter result | the parts in their order, without blanks and tabs at their ends; empty when val holds nothing but separators
     CLASS-METHODS c_split_any
       IMPORTING
         val           TYPE clike
@@ -1177,6 +1559,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! Concatenates a table of strings with a separator
+    "! @parameter tab    | the texts, joined in the order of the rows; an empty row is joined like any other
+    "! @parameter sep    | put between two rows, not at the ends; default: nothing. Pass a string when it ends in a blank (`, `)
+    "! @parameter result | empty for an empty table
     CLASS-METHODS c_join
       IMPORTING
         tab           TYPE string_table
@@ -1185,20 +1570,27 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! True if the data object is an internal table
+    "! @parameter val    | any data object; a data reference to a table is not followed and answers abap_false
+    "! @parameter result | abap_true when the type kind of val is typekind_table
     CLASS-METHODS rtti_check_table
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the data object is a structure
+    "! True if the data object is a structure.
+    "! Never raises.
+    "! @parameter val    | any data object; a table of structures and a reference to a structure answer abap_false
+    "! @parameter result | abap_true when val itself is of the kind structure
     CLASS-METHODS rtti_check_structure
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the data object has a numeric type
+    "! True if the data object has a numeric type or is numeric text (n)
+    "! @parameter val    | any data object; only its type is looked at
+    "! @parameter result | abap_true for i, int1, int2, int8, p, f, the decfloats and numeric text (n); abap_false for every other kind
     CLASS-METHODS rtti_check_numeric
       IMPORTING
         val           TYPE any
@@ -1209,6 +1601,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! decfloat16, decfloat34 - the one list the number checks share. int8
     "! by its value `8`, a constant lower releases do not have. Public for
     "! a caller that holds the type kind of a component, not its value
+    "! @parameter val    | the type kind, as rtti_get_type_kind or the type_kind of a type description gives it
+    "! @parameter result | abap_false for every other kind - numeric text (n) and the generic decfloat kind are no numbers here
     CLASS-METHODS rtti_check_typekind_number
       IMPORTING
         val           TYPE clike
@@ -1216,6 +1610,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Adds seconds to a timestamp
+    "! @parameter time    | the time stamp to start from, e.g. of time_get_timestampl
+    "! @parameter seconds | the number of whole seconds to add
+    "! @parameter result  | the time stamp that many seconds later
     CLASS-METHODS time_add_seconds
       IMPORTING
         !time         TYPE timestampl
@@ -1223,7 +1620,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE timestampl.
 
-    "! Builds a timestamp from a date and a time in the time zone of the user
+    "! Builds a timestamp from a date and a time in the time zone of the user.
+    "! Never raises: the return code of the conversion is not checked, so
+    "! an invalid date or time is not reported. time_stampl_from_tz
+    "! raises instead and takes the zone as a parameter.
+    "! @parameter date   | the date as the user sees it: in SY-ZONLO, on ABAP Cloud in the time zone of the user
+    "! @parameter time   | the time of day in the same zone
+    "! @parameter result | the UTC time stamp of that moment
     CLASS-METHODS time_get_stampl_by_date_time
       IMPORTING
         !date         TYPE d
@@ -1231,7 +1634,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE timestampl.
 
-    "! Seconds between two timestamps
+    "! Seconds between two timestamps.
+    "! For an interval below a second use time_diff_milliseconds.
+    "! @parameter time_from | the time stamp to count from
+    "! @parameter time_to   | the time stamp to count to
+    "! @parameter result    | time_to minus time_from in whole seconds; negative when time_to lies before time_from
     CLASS-METHODS time_diff_seconds
       IMPORTING
         !time_from    TYPE timestampl
@@ -1239,7 +1646,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE i.
 
-    "! Parses a date given as text in the format named (default YYYY-MM-DD)
+    "! Parses a date given as text in the format named (default YYYY-MM-DD).
+    "! Never raises. The result is not checked for a date that exists:
+    "! day 31 of month 02 comes back as it was written.
+    "! @parameter val    | the date as text; with separators it is read part by part (5.3.2024), a time behind it is ignored
+    "! @parameter format | the letters Y, M and D in upper case give the order and the lengths; every other character is ignored
+    "! @parameter result | initial when the text has fewer digits than the format or a part longer than the format allows
     CLASS-METHODS conv_string_to_date
       IMPORTING
         val           TYPE clike
@@ -1248,6 +1660,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE d.
 
     "! Renders a date as text in the format named (default YYYY-MM-DD)
+    "! @parameter val    | the date; an initial date gives zeros in place of year, month and day
+    "! @parameter format | a pattern with YYYY, MM and DD in upper case; the first of each is replaced, everything else stays
     CLASS-METHODS conv_date_to_string
       IMPORTING
         val           TYPE d
@@ -1255,7 +1669,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! URL that starts an abap2UI5 app class, built from the parts of the current browser location
+    "! URL that starts an abap2UI5 app class, built from the parts of the current browser location.
+    "! Never raises - the class is not checked to exist.
+    "! @parameter classname | the app class, upper or lower case - written in lower case into the parameter app_start
+    "! @parameter origin    | scheme, host and port of the page, put first as given
+    "! @parameter pathname  | the path of the page, put behind the origin as given
+    "! @parameter search    | the query string of the page, with or without the question mark - its parameters are kept, app_start is replaced
+    "! @parameter hash      | the hash of the page - a launchpad shell part is kept, the route or app state of the current app is dropped
+    "! @parameter result    | origin, pathname, a question mark, the parameters with app_start last, then the kept part of the hash
     CLASS-METHODS app_get_url
       IMPORTING
         VALUE(classname) TYPE clike
@@ -1267,6 +1688,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result)    TYPE string.
 
     "! ADT URL of the source code of a class
+    "! @parameter classname | the name of the class, put into the URL as given - no case change, no check
+    "! @parameter origin    | scheme, host and port of the system, without a slash at the end
+    "! @parameter result    | origin, then /sap/bc/adt/oo/classes/, the class name and /source/main
     CLASS-METHODS app_get_url_source_code
       IMPORTING
         !classname    TYPE clike
@@ -1277,6 +1701,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " ========== String Extras ==========
 
     "! Fills a text on the left up to a length (default pad character 0)
+    "! @parameter val    | the text; one that is already len characters or longer comes back as it is, not cut
+    "! @parameter len    | the length of the result in characters
+    "! @parameter pad    | the fill; a blank fills with blanks, several characters are repeated and cut to the missing length
+    "! @parameter result | val with the fill in front of it
     CLASS-METHODS c_pad_left
       IMPORTING
         val           TYPE clike
@@ -1286,6 +1714,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Fills a text on the right up to a length
+    "! @parameter val    | the text; one that is already len characters or longer comes back as it is, not cut
+    "! @parameter len    | the length of the result in characters
+    "! @parameter pad    | the fill, default a blank; several characters are repeated and cut to the missing length
+    "! @parameter result | val with the fill behind it
     CLASS-METHODS c_pad_right
       IMPORTING
         val           TYPE clike
@@ -1295,6 +1727,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Cuts a text to a maximum length and ends it with an ellipsis
+    "! @parameter val      | the text; one of at most max characters comes back unchanged
+    "! @parameter max      | the length of the result in characters, the ellipsis included; 0 or less gives an empty text
+    "! @parameter ellipsis | put at the end of a text that was cut; left out when max is not longer than the ellipsis itself
+    "! @parameter result   | never longer than max
     CLASS-METHODS c_truncate
       IMPORTING
         val           TYPE clike
@@ -1304,6 +1740,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Substring by offset and length that never dumps when either is out of range
+    "! @parameter val    | the text
+    "! @parameter off    | the position of the first character, counted from 0; a negative one counts as 0
+    "! @parameter len    | the number of characters; negative (the default) or more than what is left: up to the end of the text
+    "! @parameter result | empty when off is at or behind the end of the text
     CLASS-METHODS c_substring_safe
       IMPORTING
         val           TYPE clike
@@ -1313,6 +1753,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Replaces every occurrence of a substring
+    "! @parameter val     | the text
+    "! @parameter sub     | the text to look for, as it is written - no pattern, upper and lower case differ
+    "! @parameter new_val | what is put in its place; empty takes the occurrences out
+    "! @parameter result  | val as it is when sub does not occur
     CLASS-METHODS c_replace_all
       IMPORTING
         val           TYPE clike
@@ -1321,7 +1765,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! True if the text is empty or whitespace only
+    "! True if the text is empty or holds blanks and tabs only
+    "! @parameter val    | the text, or any value that converts to a string
+    "! @parameter result | abap_true for an empty text and for blanks and tabs only; a line break counts as text
     CLASS-METHODS c_is_blank
       IMPORTING
         val           TYPE any
@@ -1333,6 +1779,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Renders a number as text with a number of decimals and an optional thousands separator.
     "! sep_decimal is the decimal separator (a dot when it is initial): with
     "! sep_thousands = `.` and sep_decimal = `,` 1234.5 is `1.234,5`
+    "! @parameter decimals      | the number of decimals, rounded half up and filled with zeros; negative (default -1): the number as it is
+    "! @parameter sep_thousands | one character between the groups of three digits; initial (default): none
+    "! @parameter sep_decimal   | one character; initial gives a dot
     CLASS-METHODS conv_number_to_string
       IMPORTING
         val           TYPE numeric
@@ -1342,7 +1791,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Parses a number given as text, with either decimal separator
+    "! Parses a number given as text, with either decimal separator.
+    "! Never raises: the result is 0 for a text that is no number. A
+    "! single dot or comma is the decimal separator (1,000 is 1); with
+    "! both kinds the last one is; one kind several times is read as
+    "! thousands separators.
+    "! @parameter val    | the number as text; thousands separators and a minus in front or behind are accepted
+    "! @parameter result | 0 for a text without a digit or with two decimal points
     CLASS-METHODS conv_string_to_number
       IMPORTING
         val           TYPE clike
@@ -1353,7 +1808,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== Itab Extras ==========
 
-    "! Sorts a table by a field given by name; the sort is stable
+    "! Sorts a table by a field given by name; the sort is stable.
+    "! The table stays as it is when the rows do not have the field.
+    "! @parameter fieldname  | the component name, upper or lower case
+    "! @parameter descending | abap_true sorts from high to low; the default is ascending
+    "! @parameter tab        | the table, sorted in place; numbers by their value, every other type by its text
     CLASS-METHODS itab_sort_by
       IMPORTING
         fieldname  TYPE clike
@@ -1382,6 +1841,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! tab sorted by several fields, each ascending or descending - stable,
     "! see itab_sort_index.
+    "! An empty order leaves the table as it is; a field the rows do not
+    "! have is skipped.
+    "! @parameter order | the sort fields, the first one first: name (upper or lower case) and descending; astext is not read
+    "! @parameter tab   | the table, sorted in place
     CLASS-METHODS itab_sort_by_order
       IMPORTING
         order TYPE abap_sortorder_tab
@@ -1399,7 +1862,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! last line end too - is left out; a leading byte order mark is dropped.
     "! Rows keep the number of cells they were written with - a separator
     "! behind the last cell is one more, empty cell.
-    "! separator: the character between the cells, `;` by default
+    "! separator: the character between the cells, `;` by default.
+    "! Never raises: a quote that is never closed takes the rest of the
+    "! text into its cell.
+    "! @parameter val       | the CSV text, already decoded
+    "! @parameter separator | one or more characters; empty gives an empty result
+    "! @parameter result    | one string_table per row; empty for an empty text
     CLASS-METHODS csv_get_cells
       IMPORTING
         val           TYPE string
@@ -1409,6 +1877,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! One CSV cell: wrapped in double quotes when it carries the separator,
     "! a quote or a line break, quotes doubled.
+    "! @parameter val       | the text of the cell
+    "! @parameter separator | the separator of the file the cell goes into; default `;`
+    "! @parameter result    | the cell as it is written into the file; the text unchanged when it needs no quotes
     CLASS-METHODS csv_escape_cell
       IMPORTING
         val           TYPE string
@@ -1419,6 +1890,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A time as a user types it - HH:MM:SS, HH:MM, with AM / PM, or the six
     "! digits HHMMSS - as a time. Initial for a text that is none (and for
     "! midnight: check the text when the two have to be told apart).
+    "! Never raises.
+    "! @parameter val    | the time as text; any separator between the parts, AM or PM in upper or lower case
+    "! @parameter result | initial also for an hour above 23, a minute or second above 59, and for digits without separator that are not six
     CLASS-METHODS conv_string_to_time
       IMPORTING
         val           TYPE clike
@@ -1431,6 +1905,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! left (the default), `RR` from the right; `==ALPHA` takes the leading
     "! zeros away, any other conversion exit (`==XXXXX`) leaves the value as
     "! it is. Blanks at both ends of the result are cut.
+    "! @parameter val    | the value; any elementary value, taken as text the way a string template writes it
+    "! @parameter mask   | the mask, e.g. `__-__-__` or `RR__-__-__`; LL, RR and ==ALPHA in upper or lower case
+    "! @parameter result | characters of val that find no `_` are left out, a `_` without a character is a blank
     CLASS-METHODS text_edit_mask
       IMPORTING
         val           TYPE any
@@ -1442,6 +1919,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! a break and at the end of a paragraph, a block, a heading, a table row
     "! or a list item, any other tag is a blank; `&nbsp;` is a blank. The
     "! other entities stay as they are written.
+    "! Never raises: a tag that is opened and never closed ends the text
+    "! there, what follows it is left out. The content of an element
+    "! stays text whatever the element is, a script or a style included.
+    "! @parameter val    | the HTML; tag names in upper or lower case
+    "! @parameter result | the text, its lines ended by a line feed; blanks at the ends are not trimmed, empty for an empty val
     CLASS-METHODS c_html_to_text
       IMPORTING
         val           TYPE clike
@@ -1449,6 +1931,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Rows from index to index of a table
+    "! @parameter tab    | the source table; it is not changed
+    "! @parameter from   | index of the first row, counted from 1; a value below 1 counts as 1
+    "! @parameter to     | index of the last row; 0, a negative value or one behind the end means the last row
+    "! @parameter result | a new table of the type of tab, always bound; empty when from lies behind to or behind the last row
     CLASS-METHODS itab_slice
       IMPORTING
         tab           TYPE STANDARD TABLE
@@ -1458,6 +1944,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     "! One page of a table, with the total number of rows and pages
+    "! @parameter tab         | the whole table; it is not changed
+    "! @parameter page        | the page number, counted from 1; 0 or a negative page returns all rows
+    "! @parameter page_size   | rows per page; 0 or a negative value puts all rows on one page
+    "! @parameter result      | a new table of the type of tab with the rows of the page; empty for a page behind the last one
+    "! @parameter total_count | the number of rows of tab
+    "! @parameter total_pages | the number of pages, the last one may be shorter; 0 for an empty table
     CLASS-METHODS itab_paginate
       IMPORTING
         tab           TYPE STANDARD TABLE
@@ -1468,14 +1960,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         total_count   TYPE i
         total_pages   TYPE i.
 
-    "! Serializes an internal table to a JSON array
+    "! Serializes an internal table to a JSON array.
+    "! Raises when the serializer fails.
+    "! @parameter val | the internal table; any other data object is serialized the same way
     CLASS-METHODS itab_to_json
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Deserializes a JSON array into an internal table
+    "! Deserializes a JSON array into an internal table.
+    "! Raises when the JSON cannot be parsed or cannot be moved into
+    "! data.
+    "! @parameter val  | the JSON text, an array
+    "! @parameter data | the internal table to fill; the JSON members are mapped to its components by name (corresponding)
     CLASS-METHODS itab_from_json
       IMPORTING
         val  TYPE clike
@@ -1483,6 +1981,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         data TYPE any.
 
     "! Number of rows per value of a field
+    "! @parameter tab       | an internal table of structures
+    "! @parameter fieldname | the component name as the line type has it - it is not converted to upper case
+    "! @parameter result    | n the value as text, v the number of rows with it, in the order the values first appear; empty for an unknown field
     CLASS-METHODS itab_count_by
       IMPORTING
         tab           TYPE STANDARD TABLE
@@ -1492,14 +1993,25 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== Validation Helpers ==========
 
-    "! True if the text has the form of an e-mail address
+    "! True if the text has the form of an e-mail address.
+    "! A check of the form only - which characters the parts are made of
+    "! and whether the address exists is not checked. Never raises: an
+    "! empty text is abap_false.
+    "! @parameter val    | the address; blanks and tabs around it are ignored
+    "! @parameter result | abap_true for exactly one @ with text on both sides and a dot inside the domain, no blank and no two dots in a row
     CLASS-METHODS check_is_email
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the text is a number
+    "! True if the text is a number.
+    "! No thousands separator, no blank between the digits and no
+    "! exponent: `1.234,56`, `1 000` and `1e3` are no number here -
+    "! check_is_number_text reads the first two. Never raises: an empty
+    "! text is abap_false.
+    "! @parameter val    | the text; blanks and tabs around it are ignored
+    "! @parameter result | abap_true for digits with at most one dot or comma and one sign: + or - in front, or - behind
     CLASS-METHODS check_is_numeric_string
       IMPORTING
         val           TYPE clike
@@ -1507,12 +2019,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Does conv_string_to_number read val as a number, without leaving
-    "! anything out: digits, one sign in front or behind, dots and commas as
-    "! conv_string_to_number reads them (`1.234,56`, `1,000,000`, `3,14`), and
-    "! blanks or apostrophes between the digits as thousands separators.
+    "! anything out: digits, one minus sign in front or behind, dots and
+    "! commas as conv_string_to_number reads them (`1.234,56`, `1,000,000`,
+    "! `3,14`), and blanks or apostrophes anywhere as thousands separators.
     "! A letter, a second decimal separator (`1,234.5.6`) or no digit at all
     "! is no number - conv_string_to_number answers 0 or skips the letter
     "! there, so an input from a user is checked here first.
+    "! @parameter val    | the text; blanks and tabs around it are ignored
+    "! @parameter result | abap_false also for an empty text and for a plus sign - the only sign it reads is the minus
     CLASS-METHODS check_is_number_text
       IMPORTING
         val           TYPE clike
@@ -1522,7 +2036,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The date format of the user as the pattern conv_string_to_date,
     "! conv_date_to_string and check_is_date_valid take (`DD.MM.YYYY`,
     "! `MM/DD/YYYY`, ...) - read from how a date is written for the user; `YYYY-MM-DD` where the
-    "! format is none of the six Gregorian ones
+    "! format is none of the six Gregorian ones.
+    "! Never raises.
+    "! @parameter result | one of DD.MM.YYYY, MM/DD/YYYY, MM-DD-YYYY, YYYY.MM.DD, YYYY/MM/DD, YYYY-MM-DD; never empty
     CLASS-METHODS user_format_date_pattern
       RETURNING
         VALUE(result) TYPE string.
@@ -1531,13 +2047,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! converts into an i without rounding (`1.5`), a sign (`+1`, `-1`), an
     "! exponent (`1e3`) or an overflow. For a number that comes from outside
     "! (a browser, a request) and must never end it with a dump.
+    "! @parameter val    | the text
+    "! @parameter result | abap_false also for an empty text, a blank between the digits and ten digits or more
     CLASS-METHODS check_int_digits
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the text is a date of the calendar in the format named
+    "! True if the text is a date of the calendar in the format named.
+    "! Never raises: whatever cannot be read as a date in this format is
+    "! abap_false.
+    "! @parameter val    | the date as text; written with separators, a day or a month may have one digit (`5.3.2024`)
+    "! @parameter format | the pattern of Y, M and D in upper case, e.g. `DD.MM.YYYY` or `YYYYMMDD`; any other character is a separator
+    "! @parameter result | abap_false for a day or a month the calendar does not have (30 February), for the year 0 and for a text that is no date
     CLASS-METHODS check_is_date_valid
       IMPORTING
         val           TYPE clike
@@ -1545,7 +2068,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the text is a UUID with 32 or 36 characters
+    "! True if the text is a UUID: 32 hex digits, hyphens anywhere not counted
+    "! @parameter val    | the UUID; upper or lower case, with or without hyphens, blanks and tabs around it ignored
+    "! @parameter result | abap_true for 32 hex digits once the hyphens are taken out
     CLASS-METHODS check_is_guid
       IMPORTING
         val           TYPE clike
@@ -1553,6 +2078,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the text is not longer than the maximum
+    "! @parameter val    | the text; a c field counts without its trailing blanks
+    "! @parameter max    | the longest length allowed, in characters
+    "! @parameter result | abap_true also when the text is exactly max characters long
     CLASS-METHODS check_max_length
       IMPORTING
         val           TYPE clike
@@ -1585,10 +2113,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises zabaputil_cx_util_util_error for an unknown AI, a field that is too
     "! short or too long, non-digits in a numeric field, an invalid date or
     "! (check_digit = abap_true) a wrong check digit in SSCC, GTIN and GLN.
-    "! @parameter separator | additional group separator a scanner sends
-    "!                        instead of GS, e.g. `|` or `~`
-    "! @parameter ref_date  | reference date for the century of YYMMDD dates
-    "!                        (GS1 sliding window), default today
+    "! Also raises for an AI without a value and, in the form with
+    "! brackets, for a missing closing bracket. A date with day 00 comes
+    "! back as the last day of its month.
+    "! @parameter val         | the scan as received, or the form with the AIs in brackets; CR/LF and blanks around it are dropped
+    "! @parameter separator   | additional group separator a scanner sends
+    "! instead of GS, e.g. `|` or `~`
+    "! @parameter check_digit | abap_false accepts a wrong check digit in the GS1 keys
+    "! @parameter ref_date    | reference date for the century of YYMMDD dates
+    "! (GS1 sliding window), default today
+    "! @parameter result      | one row per element string, in the order of the barcode; empty for an empty val
     CLASS-METHODS barcode_gs1_parse
       IMPORTING
         val           TYPE clike
@@ -1601,12 +2135,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Builds a GS1 element string from AI/value pairs - the inverse of
     "! barcode_gs1_parse. A group separator is inserted after every
     "! variable-length field that is followed by another field.
+    "! Raises for an unknown AI - except with human_readable = abap_true,
+    "! where every AI is written as given. The values are not checked,
+    "! neither their length nor their characters.
+    "! @parameter t_gs1          | the elements in the order to write them; only ai and value are read
     "! @parameter separator      | separator instead of GS (ASCII 29)
     "! @parameter human_readable | abap_true: `(01)...(10)...` for the label text
     "! @parameter check_digit    | abap_true: the value of a GS1 key that ends
-    "!                             with a check digit (SSCC, GTIN, GLN, GSRN),
-    "!                             given as its digits one short, gets the check
-    "!                             digit; a value of the full length stays as it is
+    "! with a check digit (SSCC, GTIN, GLN, GSRN),
+    "! given as its digits one short, gets the check
+    "! digit; a value of the full length stays as it is
+    "! @parameter result         | the element string; empty for an empty table
     CLASS-METHODS barcode_gs1_build
       IMPORTING
         t_gs1          TYPE ty_t_gs1
@@ -1619,6 +2158,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The value of an AI in a parsed barcode, initial if it is missing.
     "! A three-digit AI matches the four-digit measure AIs, so `310` finds
     "! `3103` whatever the decimal places are.
+    "! @parameter t_gs1  | the parsed barcode, the result of barcode_gs1_parse
+    "! @parameter ai     | the AI as digits without brackets; an exact match wins, else the first AI that starts with it
+    "! @parameter result | the value of the first matching element as scanned; initial when no element matches
     CLASS-METHODS barcode_gs1_get_value
       IMPORTING
         t_gs1         TYPE ty_t_gs1
@@ -1628,7 +2170,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The digits of a measure or amount AI with its implied decimals as a
     "! number text with a dot: `001250` with three decimals is `1.250`, with
-    "! none `1250`. Pass value and decimals of a parsed element (ty_s_gs1)
+    "! none `1250`. Pass value and decimals of a parsed element (ty_s_gs1).
+    "! Never raises - the value is not checked for digits.
+    "! @parameter value    | the digits of the element (ty_s_gs1-value); blanks around them are dropped, the content is not checked
+    "! @parameter decimals | the implied decimals (ty_s_gs1-decimals); 0 or less gives a whole number
+    "! @parameter result   | the number without leading zeros, at least one 0 before the dot; 0 for an empty value
     CLASS-METHODS barcode_gs1_get_number
       IMPORTING
         !value        TYPE clike
@@ -1638,13 +2184,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The GS1 check digit (modulo 10, weights 3-1 from the right) for the
     "! digits of a GTIN-8/12/13/14, GLN, SSCC etc. without the check digit.
+    "! Raises for an empty value and for one that holds anything but
+    "! digits.
+    "! @parameter val    | the digits without the check digit; blanks around them are dropped, the number of digits is not checked
+    "! @parameter result | the check digit, one character 0 to 9
     CLASS-METHODS barcode_gs1_calc_check_digit
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! abap_true if the last digit of val is the correct GS1 check digit
+    "! abap_true if the last digit of val is the correct GS1 check digit.
+    "! Never raises: a text of fewer than two characters or with anything
+    "! but digits is abap_false.
+    "! @parameter val    | the whole number with its check digit at the end (GTIN, GLN, SSCC); blanks and tabs around it are ignored
+    "! @parameter result | abap_false for a wrong check digit
     CLASS-METHODS check_is_gs1_check_digit
       IMPORTING
         val           TYPE clike
@@ -1687,7 +2241,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! scanner in keyboard mode is dropped.
     "! Raises zabaputil_cx_util_util_error for more parts than fields, a missing
     "! field that is not optional and a value longer than len.
-    "! @parameter result | one row per field of t_field that has a value
+    "! Raises for an empty separator too. An empty part counts as a
+    "! missing field: it raises when the field is not optional and is
+    "! left out of the result when it is.
+    "! @parameter val       | the scan as received
+    "! @parameter separator | the text that stands between the fields; it must not be empty
+    "! @parameter t_field   | the fields in the order of the parts; name, len (0 = any length) and optional are read
+    "! @parameter result    | one row per field of t_field that has a value
     CLASS-METHODS barcode_split_separator
       IMPORTING
         val           TYPE clike
@@ -1702,7 +2262,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises zabaputil_cx_util_util_error for a field without pos and for a field
     "! that is not optional and lies beyond the end of the barcode or is
     "! empty.
-    "! @parameter result | one row per field of t_field that has a value
+    "! Raises for a negative len too. len is where a field ends, not a
+    "! check: a barcode that ends inside a field gives the shorter value.
+    "! @parameter val     | the scan as received; CR/LF is dropped before the positions are counted
+    "! @parameter t_field | the fields by pos and len; name and optional are read too, prefix is not
+    "! @parameter result  | one row per field of t_field that has a value
     CLASS-METHODS barcode_split_position
       IMPORTING
         val           TYPE clike
@@ -1718,6 +2282,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises zabaputil_cx_util_util_error for a part that starts with no known
     "! prefix, a field that comes twice, a missing field that is not
     "! optional and a value longer than len.
+    "! The prefix is cut off the value. A part that holds only its prefix
+    "! counts as a missing field.
+    "! @parameter val       | the scan as received; CR/LF is dropped, empty parts between two separators are skipped
+    "! @parameter t_field   | the fields by prefix, case-sensitive; a field without a prefix is ignored, also when it is not optional
     "! @parameter separator | separator a scanner sends instead of GS
     "! @parameter result    | one row per field found, in the order of t_field
     CLASS-METHODS barcode_split_prefix
@@ -1732,7 +2300,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The bytes of a binary table (SOLIX, BAPICONTEN, W3MIME, TLINE holding
     "! raw bytes, ...) as one xstring - the inverse of conv_get_bintab_by_xstring.
+    "! @parameter val    | the internal table with the raw bytes; every line is taken in its full width
     "! @parameter length | number of bytes to keep, default all lines in full
+    "! @parameter result | all bytes in one piece; empty for an empty table
     CLASS-METHODS conv_get_xstring_by_bintab
       IMPORTING
         val           TYPE STANDARD TABLE
@@ -1761,10 +2331,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Uses CL_ABAP_PARALLEL (ABAP Cloud and newer Standard ABAP releases).
     "! Where that class is missing, or with sequential = abap_true (debugging),
     "! the tasks run one after the other in this session by calling `method`.
+    "! A task that fails does not raise - its error text stands in
+    "! message. In sequential mode nothing raises. In parallel mode it
+    "! raises when CL_ABAP_PARALLEL itself fails, e.g. for a task that
+    "! does not implement IF_ABAP_PARALLEL.
+    "! @parameter t_task     | one object per task; in parallel mode each has to implement IF_ABAP_PARALLEL
     "! @parameter tasks      | maximum number of parallel tasks, default by the system
     "! @parameter timeout    | timeout in seconds, default by the system
     "! @parameter sequential | abap_true: run in this session, one after the other
     "! @parameter method     | the method called in sequential mode
+    "! @parameter result     | one row per task: index, its position in t_task, task, the object after the run, and message, the error text
     CLASS-METHODS parallel_run
       IMPORTING
         t_task        TYPE ty_t_object
@@ -1788,10 +2364,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! A long text (READ_TEXT) as one string, lines separated by newline.
     "! Raises zabaputil_cx_util_util_error if the text does not exist. Standard ABAP only.
+    "! Also raises when READ_TEXT fails for another reason. object, id
+    "! and name are passed as given, without conversion to upper case.
     "! @parameter object | text object, e.g. `VBBK`, `MATERIAL`
     "! @parameter id     | text id, e.g. `0001`, `GRUN`
     "! @parameter name   | text name, usually the object key
     "! @parameter langu  | SAP or ISO language
+    "! @parameter result | `=` lines are appended directly, lines of initial format with a blank, all others after a newline; empty for a text without lines
     CLASS-METHODS longtext_read
       IMPORTING
         object        TYPE clike
@@ -1804,6 +2383,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Saves a long text (SAVE_TEXT), creating or replacing it. Newlines start
     "! a new paragraph, longer lines are split at 132 characters. The text is
     "! written with the next COMMIT WORK. Standard ABAP only.
+    "! Raises when SAVE_TEXT fails.
+    "! @parameter object | text object, e.g. `VBBK`, `MATERIAL`; passed as given, no conversion to upper case
+    "! @parameter id     | text id, e.g. `0001`, `GRUN`; passed as given
+    "! @parameter name   | text name, usually the object key; passed as given
+    "! @parameter val    | the text; newline or CR LF separates the paragraphs
+    "! @parameter langu  | the language, SAP key or ISO code (two letters)
     CLASS-METHODS longtext_save
       IMPORTING
         object TYPE clike
@@ -1813,6 +2398,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         langu  TYPE clike DEFAULT sy-langu.
 
     "! Deletes a long text (DELETE_TEXT); a missing text is no error. Standard ABAP only.
+    "! Raises when DELETE_TEXT fails for any other reason.
+    "! @parameter object | text object, e.g. `VBBK`, `MATERIAL`; passed as given, no conversion to upper case
+    "! @parameter id     | text id, e.g. `0001`, `GRUN`; passed as given
+    "! @parameter name   | text name, usually the object key; passed as given
+    "! @parameter langu  | the language, SAP key or ISO code (two letters)
     CLASS-METHODS longtext_delete
       IMPORTING
         object TYPE clike
@@ -1821,14 +2411,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         langu  TYPE clike DEFAULT sy-langu.
 
     "! A string as SAPscript lines: every newline starts a paragraph (`*`),
-    "! lines longer than 132 characters continue with format `=`
+    "! lines longer than 132 characters continue with format `=`.
+    "! Never raises: an empty text gives no lines. A long line is cut
+    "! before the blanks at the 132 character limit, so that they open
+    "! the next line and are not lost.
+    "! @parameter val    | the text; CR LF counts as one newline
+    "! @parameter result | format `*` for the first line of a paragraph, `=` for its further lines; an empty paragraph is a `*` line without text
     CLASS-METHODS longtext_to_lines
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE ty_t_longtext_line.
 
-    "! SAPscript lines as a string - the inverse of longtext_to_lines
+    "! SAPscript lines as a string - the inverse of longtext_to_lines.
+    "! Never raises.
+    "! @parameter val    | format `=` appends the line directly, initial format with a blank, any other starts a new line; the first line is taken as it is
+    "! @parameter result | the text, paragraphs separated by newline; empty for an empty table
     CLASS-METHODS longtext_from_lines
       IMPORTING
         val           TYPE ty_t_longtext_line
@@ -1839,13 +2437,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! lines joined as longtext_read joins them; SAPscript tags and
     "! symbols stay in the text. Empty when there is none in that language.
     "! Standard ABAP only.
+    "! Never raises for a document that is missing or cannot be read:
+    "! every error of DOCU_GET gives an empty result.
     "! @parameter id     | document class: `DE` data element, `NA` message
-    "!                     (object: message class padded to 20 characters,
-    "!                     then the number - see docu_get_msg_object),
-    "!                     `CL` class or interface, `RE` report, `FU`
-    "!                     function module, `DT` table
+    "! (object: message class padded to 20 characters,
+    "! then the number - see docu_get_msg_object),
+    "! `CL` class or interface, `RE` report, `FU`
+    "! function module, `DT` table
     "! @parameter object | the object name
     "! @parameter langu  | SAP or ISO language
+    "! @parameter result | the text; empty too for an initial id or object and when DOCU_GET reports an error
     CLASS-METHODS docu_read
       IMPORTING
         id            TYPE clike
@@ -1856,6 +2457,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The DOCU_GET object name of a message long text: the message class
     "! padded to 20 characters, then the three-digit number.
+    "! @parameter msgid  | the message class, upper or lower case
+    "! @parameter msgno  | the message number, with or without leading zeros
+    "! @parameter result | always 23 characters: the class in upper case, blanks up to position 20, the number with leading zeros
     CLASS-METHODS docu_get_msg_object
       IMPORTING
         msgid         TYPE clike
@@ -1871,8 +2475,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! their default. Returns the exporting, changing and tables parameters as
     "! JSON. A classic exception raises zabaputil_cx_util_util_error with its name.
     "! The parameter types must exist in this system. Standard ABAP only.
+    "! Raises on ABAP Cloud, for a function module that does not exist,
+    "! for a system or communication failure of the destination and, in a
+    "! local call, for an error message of the module.
+    "! @parameter function    | the name of the function module, upper or lower case
     "! @parameter params      | importing, changing and tables parameters as JSON object
     "! @parameter destination | RFC destination, initial: call in this session
+    "! @parameter result      | a JSON object with one member per exporting, changing and tables parameter, the names in upper case
     CLASS-METHODS rfc_call_dynamic
       IMPORTING
         function      TYPE clike
@@ -1884,11 +2493,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Pings an RFC destination (RFC_PING) and raises zabaputil_cx_util_util_error
     "! with the communication or system failure text if it cannot be reached.
     "! On ABAP Cloud `destination` is the name of a BTP destination.
+    "! On ABAP Cloud it also raises when the BTP destination cannot be
+    "! resolved.
+    "! @parameter destination | the name of the RFC destination, 32 characters at most; on ABAP Cloud the name of the BTP destination
     CLASS-METHODS rfc_ping
       IMPORTING
         destination TYPE clike.
 
-    "! abap_true if the RFC destination can be reached - see rfc_ping
+    "! abap_true if the RFC destination can be reached - see rfc_ping.
+    "! Never raises.
+    "! @parameter destination | the name of the RFC destination; on ABAP Cloud the name of the BTP destination
+    "! @parameter result      | abap_true when rfc_ping went through; abap_false for every failure
     CLASS-METHODS rfc_check_destination
       IMPORTING
         destination   TYPE clike
@@ -1912,8 +2527,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The qRFC inbound queues with their status and number of entries
     "! (TRFC_QIN_OVERVIEW, the list of SMQ2). Standard ABAP only.
+    "! An initial qname reads all queues. Raises on ABAP Cloud and when
+    "! the module is missing or refuses.
     "! @parameter qname  | queue name, generic with `*`
     "! @parameter client | initial: the current client
+    "! @parameter result | one row per queue with client, qname, dest, qstate, qdeep and errmess; a field the release lacks stays initial
     CLASS-METHODS qrfc_in_get_overview
       IMPORTING
         qname         TYPE clike DEFAULT `*`
@@ -1925,6 +2543,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! stands in SYSFAIL, CPICERR or RETRY. Raises zabaputil_cx_util_util_error
     "! with the name of the classic exception if the module refuses.
     "! Standard ABAP only.
+    "! Also raises on ABAP Cloud and for an empty queue name.
+    "! @parameter qname | the name of the inbound queue; blanks around it are cut, an empty name raises
     CLASS-METHODS qrfc_in_restart
       IMPORTING
         qname TYPE clike.
@@ -1932,6 +2552,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Sets the name of the inbound queue for the next qRFC call of this
     "! LUW (TRFC_SET_QIN_PROPERTIES) - call it in front of
     "! CALL FUNCTION ... IN BACKGROUND TASK. Standard ABAP only.
+    "! Raises on ABAP Cloud, for an empty name, for a name with a * in it
+    "! and, with the name of the classic exception, when the module
+    "! refuses.
+    "! @parameter qname | the name of one queue - no * pattern; blanks around it are cut
     CLASS-METHODS qrfc_in_set_name
       IMPORTING
         qname TYPE clike.
@@ -1939,9 +2563,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The qRFC outbound queues with their status and number of entries
     "! (TRFC_QOUT_OVERVIEW, the list of SMQ1) - the counterpart of
     "! qrfc_in_get_overview. Standard ABAP only.
+    "! An initial qname reads all queues. Raises on ABAP Cloud and when
+    "! the module is missing or refuses.
     "! @parameter qname  | queue name, generic with `*`
     "! @parameter dest   | destination, generic with `*`; initial: all
     "! @parameter client | initial: the current client
+    "! @parameter result | one row per queue with client, qname, dest, qstate, qdeep and errmess; a field the release lacks stays initial
     CLASS-METHODS qrfc_out_get_overview
       IMPORTING
         qname         TYPE clike DEFAULT `*`
@@ -1982,6 +2609,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! ranges select as select-options do; date_from / date_to limit the
     "! date of the call. max_rows 0 reads all. Read-only. Standard ABAP
     "! only.
+    "! Raises on ABAP Cloud and when ARFCSSTATE cannot be read. A range
+    "! row without an option adds no condition.
+    "! @parameter t_dest     | select-option rows (sign, option, low, high) on the destination; empty selects all
+    "! @parameter t_function | select-option rows on the name of the function module called; empty selects all
+    "! @parameter t_status   | select-option rows on the status - CPICERR, SYSFAIL, RECORDED, ...; empty selects all
+    "! @parameter t_user     | select-option rows on the user who made the call; empty selects all
+    "! @parameter date_from  | the earliest date of the call; initial: no lower limit
+    "! @parameter date_to    | the latest date of the call; initial: no upper limit
+    "! @parameter max_rows   | at most this many rows, newest first; 0 reads all
+    "! @parameter result     | one row per call; empty when nothing matches
     CLASS-METHODS trfc_search
       IMPORTING
         t_dest        TYPE ty_t_range OPTIONAL
@@ -2026,6 +2663,18 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! sender or its receiver partner number; date_from / date_to limit the
     "! date the IDoc was created. max_rows 0 reads all. Read-only. Standard
     "! ABAP only.
+    "! Raises on ABAP Cloud and when EDIDC cannot be read. A range row
+    "! without an option adds no condition.
+    "! @parameter t_docnum       | select-option rows (sign, option, low, high) on the IDoc number; digits are padded to 16; empty selects all
+    "! @parameter t_status       | select-option rows on the status, two digits - 51, 53, 64, ...; empty selects all
+    "! @parameter t_direction    | select-option rows on the direction - 1 outbound, 2 inbound; empty selects all
+    "! @parameter t_message_type | select-option rows on the message type (EDIDC-MESTYP); empty selects all
+    "! @parameter t_basic_type   | select-option rows on the basic type (EDIDC-IDOCTP); empty selects all
+    "! @parameter t_partner      | select-option rows on the partner number - sender (SNDPRN) or receiver (RCVPRN); empty selects all
+    "! @parameter date_from      | the earliest creation date; initial: no lower limit
+    "! @parameter date_to        | the latest creation date; initial: no upper limit
+    "! @parameter max_rows       | at most this many rows, newest first; 0 reads all
+    "! @parameter result         | one row per IDoc; empty when nothing matches
     CLASS-METHODS idoc_search
       IMPORTING
         t_docnum       TYPE ty_t_range OPTIONAL
@@ -2071,6 +2720,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! placeholders filled. docnum: with or without leading zeros. An IDoc
     "! that does not exist gives an empty table. Read-only. Standard ABAP
     "! only.
+    "! Raises on ABAP Cloud and when EDIDS cannot be read. A status
+    "! without a description in the logon language has an empty
+    "! status_text.
+    "! @parameter docnum | the IDoc number - digits are padded to 16 with leading zeros; initial gives an empty table
+    "! @parameter result | one row per status record, oldest first; empty for an IDoc without status records
     CLASS-METHODS idoc_get_status
       IMPORTING
         docnum        TYPE clike
@@ -2104,6 +2758,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! t_user selects as a select-option, date_from / date_to limit the
     "! date - without either it is today. max_rows 0 reads all. Dumps of
     "! all clients are listed, as in ST22. Read-only. Standard ABAP only.
+    "! Raises on ABAP Cloud and when SNAP cannot be read.
+    "! @parameter t_user    | ranges on the user of the dump (sign, option, low, high), compared as given; empty selects every user
+    "! @parameter date_from | the first day; initial with date_to given: no lower limit; both initial: today only
+    "! @parameter date_to   | the last day, included; initial with date_from given: no upper limit
+    "! @parameter max_rows  | the most dumps to read; 0 or less reads all
+    "! @parameter result    | one row per dump, newest first; empty when none matches
     CLASS-METHODS dump_search
       IMPORTING
         t_user        TYPE ty_t_range OPTIONAL
@@ -2156,6 +2816,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! max_rows 0 lists all. is_decision is set for the generic decision
     "! task TS00008267; a decision task of a customer's own is recognized
     "! by wf_get_detail, which reads the alternatives. Standard ABAP only.
+    "! Raises on ABAP Cloud and, with the messages of the module, when
+    "! SAP_WAPI_CREATE_WORKLIST answers with a return code other than 0.
+    "! @parameter user      | the user whose inbox is read; upper case is set, initial: the current user
+    "! @parameter t_task    | select-option rows (sign, option, low, high) on the task id; empty selects all
+    "! @parameter only_open | abap_true: READY, SELECTED and STARTED only; abap_false: every item of the worklist
+    "! @parameter max_rows  | at most this many items, the newest, counted after only_open and t_task; 0 lists all
+    "! @parameter result    | one row per work item; empty when the inbox has none that match
     CLASS-METHODS wf_get_worklist
       IMPORTING
         user          TYPE clike OPTIONAL
@@ -2210,6 +2877,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! answer for is no decision). Raises zabaputil_cx_util_util_error for
     "! an id that is no work item id; a part that cannot be read stays
     "! empty. Standard ABAP only.
+    "! Also raises on ABAP Cloud. A well-formed id of a work item that
+    "! does not exist does not raise: all parts stay empty and
+    "! is_decision is abap_false.
+    "! @parameter workitem_id | the work item id - digits only, 12 at most, with or without leading zeros
+    "! @parameter result      | workitem_id comes back with 12 digits; every other part is empty where its module does not answer
     CLASS-METHODS wf_get_detail
       IMPORTING
         workitem_id   TYPE clike
@@ -2223,6 +2895,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! attached the decision is not made. Raises
     "! zabaputil_cx_util_util_error with the messages of the module if it
     "! refuses. Standard ABAP only.
+    "! Also raises on ABAP Cloud, for an id that is no work item id and
+    "! for an empty decision_key. The note is attached - and with
+    "! with_commit committed - before the decision, so it stays when the
+    "! decision then raises.
+    "! @parameter workitem_id  | the work item id - digits only, 12 at most, with or without leading zeros
+    "! @parameter decision_key | the key of the alternative chosen; blanks around it are cut, an empty key raises
+    "! @parameter note         | the text of the note; initial or blank: no attachment is added
+    "! @parameter with_commit  | abap_true: the modules commit (DO_COMMIT) - abap_false for a caller that must not commit
     CLASS-METHODS wf_decide
       IMPORTING
         workitem_id  TYPE clike
@@ -2235,6 +2915,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! set with the completion - n the element, v the value. Raises
     "! zabaputil_cx_util_util_error with the messages of the module if it
     "! refuses. Standard ABAP only.
+    "! Also raises on ABAP Cloud and for an id that is no work item id.
+    "! @parameter workitem_id | the work item id - digits only, 12 at most, with or without leading zeros
+    "! @parameter t_container | n the name of the element (upper case is set), v its value; empty sets no element
+    "! @parameter with_commit | abap_true: the module commits (DO_COMMIT) - abap_false for a caller that must not commit
     CLASS-METHODS wf_complete
       IMPORTING
         workitem_id TYPE clike
@@ -2243,6 +2927,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Reserves a work item for the current user (SAP_WAPI_RESERVE_WORKITEM)
     "! - it leaves the inboxes of the other recipients. Standard ABAP only.
+    "! Raises on ABAP Cloud, for an id that is no work item id and, with
+    "! the messages of the module, when it answers with a return code
+    "! other than 0.
+    "! @parameter workitem_id | the work item id - digits only, 12 at most, with or without leading zeros
+    "! @parameter with_commit | abap_true: the module commits (DO_COMMIT) - abap_false for a caller that must not commit
     CLASS-METHODS wf_reserve
       IMPORTING
         workitem_id TYPE clike
@@ -2250,6 +2939,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Puts a reserved work item back (SAP_WAPI_PUT_BACK_WORKITEM) - every
     "! recipient sees it again. Standard ABAP only.
+    "! Raises on ABAP Cloud, for an id that is no work item id and, with
+    "! the messages of the module, when it answers with a return code
+    "! other than 0.
+    "! @parameter workitem_id | the work item id - digits only, 12 at most, with or without leading zeros
+    "! @parameter with_commit | abap_true: the module commits (DO_COMMIT) - abap_false for a caller that must not commit
     CLASS-METHODS wf_release
       IMPORTING
         workitem_id TYPE clike
@@ -2257,6 +2951,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Forwards a work item to another user (SAP_WAPI_FORWARD_WORKITEM).
     "! Standard ABAP only.
+    "! Raises on ABAP Cloud, for an id that is no work item id, for an
+    "! empty user and, with the messages of the module, when it answers
+    "! with a return code other than 0.
+    "! @parameter workitem_id | the work item id - digits only, 12 at most, with or without leading zeros
+    "! @parameter user        | the user who gets the work item; upper case is set, an empty user raises
+    "! @parameter with_commit | abap_true: the module commits (DO_COMMIT) - abap_false for a caller that must not commit
     CLASS-METHODS wf_forward
       IMPORTING
         workitem_id TYPE clike
@@ -2303,6 +3003,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! owns the LUW and nothing is committed. cv_is_error is only ever set,
     "! never cleared - an error flagged before survives success messages.
     "! A commit that cannot be called (ABAP Cloud) is added as error.
+    "! Never raises: an exception of the commit or the rollback call ends
+    "! as an error message in ct_bapiret. An error message the commit
+    "! itself returns is added too and sets cv_is_error.
+    "! @parameter iv_commit   | abap_true commits on success and rolls back on error; abap_false (default) only sets cv_is_error
+    "! @parameter ct_bapiret  | the messages of the call, rows with a component TYPE or MSGTY; a commit that fails adds its message here
+    "! @parameter cv_is_error | set to abap_true on an error, never cleared - pass the flag as the calls before left it
     CLASS-METHODS bapi_finish
       IMPORTING
         iv_commit   TYPE abap_bool DEFAULT abap_false
@@ -2311,6 +3017,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         cv_is_error TYPE abap_bool.
 
     "! abap_true if the message table holds a message of type E, A or X
+    "! @parameter it_bapiret | any message table whose rows have a component TYPE or MSGTY, the type in upper case
+    "! @parameter rv_error   | abap_false for an empty table and for rows that have neither TYPE nor MSGTY
     CLASS-METHODS bapi_check_is_error
       IMPORTING
         it_bapiret      TYPE ANY TABLE
@@ -2320,13 +3028,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Adds the message in sy-msgid/sy-msgno/sy-msgv1..4, as left by a function
     "! module call with EXCEPTIONS error_message - as an error whatever its
     "! type, A and X kept. Without one, an error naming iv_context.
+    "! @parameter iv_context | the name of what was called - only used for the text `iv_context failed` when sy-msgid is empty
+    "! @parameter ct_bapiret | the table to add the row to; filled by name: TYPE or MSGTY, ID or MSGID, NUMBER or MSGNO, MESSAGE, MESSAGE_V1..4 or MSGV1..4
     CLASS-METHODS bapi_msg_add_sy
       IMPORTING
         iv_context TYPE clike OPTIONAL
       CHANGING
         ct_bapiret TYPE ANY TABLE.
 
-    "! Adds a message with a free text
+    "! Adds a message with a free text.
+    "! The row gets the type and the text only - no message class and no
+    "! number.
+    "! @parameter iv_text    | the message text, written into the component MESSAGE
+    "! @parameter iv_type    | the message type, stored in upper case; default E
+    "! @parameter ct_bapiret | the table to add the row to; filled by name: TYPE or MSGTY and MESSAGE
     CLASS-METHODS bapi_msg_add_text
       IMPORTING
         iv_text    TYPE clike
@@ -2334,7 +3049,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       CHANGING
         ct_bapiret TYPE ANY TABLE.
 
-    "! Adds an exception as error message, with the texts of its previous chain
+    "! Adds an exception as one error message with its text.
+    "! Adds one row of type E with get_text of the exception. Public
+    "! attributes of the exception that are named like message parts
+    "! (MSGID, MSGNO, MSGV1, ...) fill class, number and variables.
+    "! @parameter ix_error   | the exception; a reference that is not bound adds nothing
+    "! @parameter ct_bapiret | the table to add the row to; filled by name: TYPE or MSGTY, ID or MSGID, NUMBER or MSGNO, MESSAGE, MESSAGE_V1..4 or MSGV1..4
     CLASS-METHODS bapi_msg_add_exception
       IMPORTING
         ix_error   TYPE REF TO cx_root
@@ -2342,7 +3062,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         ct_bapiret TYPE ANY TABLE.
 
     "! Adds a single return structure (a BAPI's RETURN parameter), if it is
-    "! filled - its components move by name into a new row
+    "! filled - its components move by name into a new row.
+    "! Unlike bapi_msg_add_table no other names are mapped: MSGTY of
+    "! is_return does not fill TYPE of the row.
+    "! @parameter is_return  | a structure, e.g. BAPIRET2; initial adds nothing; only components named as in the row of ct_bapiret are taken
+    "! @parameter ct_bapiret | the table to add the row to; its row type has to be a structure
     CLASS-METHODS bapi_msg_add_bapiret2
       IMPORTING
         is_return  TYPE any
@@ -2352,7 +3076,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Adds the rows of any message table: BAPIRET1/2, BAPI_CORU_RETURN,
     "! BAPI_MATRETURN2, PROTT, MESG and the like - the fields are found by
     "! name (TYPE/MSGTY, ID/MSGID/ARBGB, NUMBER/MSGNO/TXTNR, MESSAGE_V1/MSGV1, ...)
-    "! by msg_get_t
+    "! by msg_get_t.
+    "! The rows are added, ct_bapiret is not cleared. A row that would
+    "! stay initial - nothing in it is a message part - is not added.
+    "! @parameter it_table   | any table of message rows, read by msg_get_t; each message keeps its type, in upper case
+    "! @parameter ct_bapiret | the table to add the rows to; filled by name: TYPE or MSGTY, ID or MSGID, NUMBER or MSGNO, MESSAGE, MESSAGE_V1..4 or MSGV1..4
     CLASS-METHODS bapi_msg_add_table
       IMPORTING
         it_table   TYPE ANY TABLE
@@ -2363,6 +3091,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! whose types are not in every system (EWM). A classic exception is
     "! added as message from sy-msg, a runtime error (unknown module or
     "! parameter) as exception text.
+    "! Never raises: a call that fails ends as an error message in
+    "! ct_bapiret. Does not commit and does not roll back - bapi_finish
+    "! does.
+    "! @parameter iv_name    | the name of the function module, upper or lower case
+    "! @parameter it_param   | the parameters as CALL FUNCTION ... PARAMETER-TABLE takes them: name, kind (abap_func_exporting, ...), value as data reference
+    "! @parameter ct_bapiret | gets a row only when the call fails; messages the module returns in its own parameters are not added
     CLASS-METHODS bapi_call_function
       IMPORTING
         iv_name    TYPE clike
@@ -2371,9 +3105,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         ct_bapiret TYPE ANY TABLE.
 
     "! A document or object number in the internal format: a number padded
-    "! with leading zeros to iv_length, anything else unchanged - the
+    "! with leading zeros to iv_length, anything else only condensed - the
     "! conversion exit ALPHA (input) with a variable length, without the
     "! module (7.02 takes no ALPHA = IN WIDTH with a variable width)
+    "! @parameter iv_value  | the number as text; blanks around it are removed, also from a value that is no number
+    "! @parameter iv_length | the length to pad to; a number that is already longer is not cut
+    "! @parameter rv_result | the padded number, or the value without blanks around it; empty for an empty value
     CLASS-METHODS conv_alpha_in
       IMPORTING
         iv_value         TYPE clike
@@ -2384,6 +3121,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A range with its numbers in the internal format: low and high of every
     "! line through conv_alpha_in, except a pattern (CP, NP) - what a user
     "! typed into a select-option for a document or object number
+    "! @parameter val    | the range as the user typed it
+    "! @parameter length | the length the numbers are padded to with leading zeros; a longer number is not cut
+    "! @parameter result | a copy of val; a value that is not digits only is not padded, an empty one stays empty
     CLASS-METHODS range_alpha_in
       IMPORTING
         val           TYPE ty_t_range
@@ -2392,9 +3132,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_t_range.
 
     "! A document or object number as a user reads it: a number without its
-    "! leading zeros, anything else unchanged - the conversion exit ALPHA
-    "! (output) without the module, the counterpart of conv_alpha_in.
+    "! leading zeros, anything else only condensed - the conversion exit
+    "! ALPHA (output) without the module, the counterpart of conv_alpha_in.
     "! A number of zeros only is `0`.
+    "! @parameter iv_value  | the number as text; blanks around it are removed, also from a value that is no number
+    "! @parameter rv_result | the number without leading zeros, or the value without blanks around it; empty for an empty value
     CLASS-METHODS conv_alpha_out
       IMPORTING
         iv_value         TYPE clike
@@ -2406,6 +3148,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! becomes `12,5`, 120.000 becomes `120`, -0.250 becomes `-0,25`
     "! @parameter sep_decimal   | the decimal separator written
     "! @parameter zero_as_blank | abap_true: 0 is an empty text
+    "! @parameter result        | the text; `0` for 0 unless zero_as_blank is set
     CLASS-METHODS conv_number_to_string_short
       IMPORTING
         val           TYPE numeric
@@ -2418,6 +3161,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! trailing blanks - empty when the structure has no such component or
     "! the component is a table or structure. For rows whose type is only
     "! known at runtime (BAPI tables, dynamic selects).
+    "! Never raises: numbers and hex values come as text, a component
+    "! that is not printable - a reference and an xstring included -
+    "! gives an empty text.
+    "! @parameter val    | the structure to read from, e.g. one row of a table whose type is only known at runtime
+    "! @parameter comp   | the name of the component; passed on as given, not converted to upper case
+    "! @parameter result | the value as text, runs of blanks inside it reduced to one blank (condense)
     CLASS-METHODS rtti_get_comp_as_string
       IMPORTING
         val           TYPE any
@@ -2429,6 +3178,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Reads a file of the MIME repository, e.g. `/SAP/PUBLIC/ZMY/logo.png`.
     "! Standard ABAP only.
+    "! Raises when the file is not found, the user is not authorized for
+    "! it or it cannot be read.
+    "! @parameter url    | the full path of the file in the MIME repository, as in the example
+    "! @parameter result | the bytes of the file
     CLASS-METHODS mime_read
       IMPORTING
         url           TYPE clike
@@ -2436,6 +3189,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE xstring.
 
     "! Creates or replaces a file in the MIME repository. Standard ABAP only.
+    "! Raises when the MIME repository does not save the file. Runs
+    "! without dialogs.
+    "! @parameter url       | the full path of the file in the MIME repository, e.g. `/SAP/PUBLIC/ZMY/logo.png`
+    "! @parameter content   | the bytes of the file
     "! @parameter package   | package of a new file, default `$TMP`
     "! @parameter transport | transport request, needed outside local packages
     CLASS-METHODS mime_save
@@ -2452,6 +3209,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! a caller that takes it from a user checks that the user may see it,
     "! or passes owner_only to accept only the current user's requests
     "! (TSP01-RQOWNER).
+    "! Raises when the spool request does not exist, belongs to another
+    "! user with owner_only, or cannot be read or converted to PDF.
+    "! @parameter spool_id   | the number of the spool request (TSP01-RQIDENT)
+    "! @parameter owner_only | abap_true raises for a request that belongs to another user
+    "! @parameter result     | the PDF bytes; of an Adobe form request (document type ADSP) its first part
     CLASS-METHODS spool_get_pdf
       IMPORTING
         spool_id      TYPE i
@@ -2476,7 +3238,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The output devices of the system (TSP03D) that are not locked in SPAD,
     "! sorted by long name - the list behind the printer field of the SAP GUI
     "! print dialog. t_name selects them by long name as a select-option.
-    "! max_rows 0 reads all. Not on ABAP Cloud.
+    "! max_rows 0 or less reads all. Not on ABAP Cloud.
+    "! No device is an empty result. Raises only when TSP03D cannot be
+    "! read.
+    "! @parameter t_name   | range on the long name, values taken as given; empty: all devices
+    "! @parameter max_rows | the most rows to read; 0 or less: all
+    "! @parameter result   | one row per device; empty when none matches
     CLASS-METHODS print_get_printers
       IMPORTING
         t_name        TYPE ty_t_range OPTIONAL
@@ -2486,6 +3253,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The default output device of a user (USR01-SPLD, maintained in SU3),
     "! as its long name; empty when the user has none. Not on ABAP Cloud.
+    "! Never raises for an unknown user: the result is empty.
+    "! @parameter user   | the user name, upper or lower case
+    "! @parameter result | the long name; the short name when the device is not in TSP03D; empty also for a user that does not exist
     CLASS-METHODS print_get_default_printer
       IMPORTING
         user          TYPE clike DEFAULT sy-uname
@@ -2498,6 +3268,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! RSPO_SR_CLOSE). A text is passed as conv_get_xstring_by_string( ).
     "! Raises if the device does not exist or the spool refuses the request.
     "! Not on ABAP Cloud.
+    "! Raises also for empty content. A short name is found in upper or
+    "! lower case, a long name only as TSP03D stores it. copies below 1
+    "! prints one copy.
     "! @parameter printer     | output device, short name (4 characters) or long name
     "! @parameter content     | the bytes to print
     "! @parameter title       | title of the request in the spool list (SP01)
@@ -2521,9 +3294,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Renders an Adobe form (PDF-based print form, SFP) to PDF. The components
     "! of `data` are passed to the form interface parameters of the same name.
     "! Standard ABAP only.
+    "! Raises when the function module of the form cannot be determined,
+    "! the form job cannot be opened, data is not a structure or the form
+    "! cannot be rendered.
     "! @parameter form_name | name of the form
     "! @parameter data      | structure with one component per interface parameter
     "! @parameter langu     | form language
+    "! @parameter result    | the PDF bytes
     CLASS-METHODS form_get_pdf
       IMPORTING
         form_name     TYPE clike
@@ -2554,6 +3331,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     TYPES ty_t_variant_value TYPE STANDARD TABLE OF ty_s_variant_value WITH EMPTY KEY.
 
     "! The variants of a report with their texts in langu. Standard ABAP only.
+    "! Never raises for a report that does not exist: the result is
+    "! empty.
+    "! @parameter report | the name of the report, upper or lower case
+    "! @parameter langu  | the language of the texts, SAP key or ISO code (two letters)
+    "! @parameter result | sorted by variant; text is empty for a variant without a text in langu; empty when the report has no variant
     CLASS-METHODS variant_list
       IMPORTING
         report        TYPE clike
@@ -2562,6 +3344,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_t_variant.
 
     "! The values of a report variant (RS_VARIANT_CONTENTS). Standard ABAP only.
+    "! Raises when the variant does not exist, is obsolete or cannot be
+    "! read.
+    "! @parameter report  | the name of the report, upper or lower case
+    "! @parameter variant | the name of the variant, upper or lower case
+    "! @parameter result  | one row per entry of RS_VARIANT_CONTENTS, in its order; selname, option, low and high are trimmed
     CLASS-METHODS variant_read
       IMPORTING
         report        TYPE clike
@@ -2573,8 +3360,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Sends a text message to an ABAP Messaging Channel - subscribers (e.g.
     "! a WebSocket via ABAP Push Channel) get it at once. Standard ABAP only.
+    "! Raises on ABAP Cloud and when the message producer of the channel
+    "! cannot be created or the send fails.
     "! @parameter application_id       | AMC application, e.g. `ZMY_AMC`
     "! @parameter channel_id           | channel, e.g. `/updates`
+    "! @parameter message              | the text of the message, sent as a string as it is
     "! @parameter channel_extension_id | optional extension, e.g. a document number
     CLASS-METHODS amc_send
       IMPORTING
@@ -2600,6 +3390,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Attaches a file to a business object (GOS attachment list), e.g.
     "! object_type `BUS2012` with a purchase order number. Commits the
     "! relationship (BINARY_RELATION_CREATE_COMMIT). Standard ABAP only.
+    "! Raises when the document cannot be stored or cannot be linked to
+    "! the object. The document is stored in the SAPoffice root folder
+    "! that SO_FOLDER_ROOT_ID_GET returns for region B.
+    "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
+    "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
+    "! @parameter file_name   | the name with its extension; the first three characters of the extension become the document type, none: BIN
+    "! @parameter content     | the bytes of the file
+    "! @parameter description | the title of the attachment; initial: the file name without its extension
+    "! @parameter result      | the id of the new SAPoffice document - the doc_id of gos_list, gos_read and gos_delete
     CLASS-METHODS gos_attach
       IMPORTING
         object_type   TYPE clike
@@ -2611,6 +3410,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! The GOS attachments of a business object. Standard ABAP only.
+    "! Never raises for an object without attachments: any error while
+    "! its links are read gives an empty result.
+    "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
+    "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
+    "! @parameter result      | one row per attachment; a document that cannot be read comes with its doc_id only; empty when there is none
     CLASS-METHODS gos_list
       IMPORTING
         object_type   TYPE clike
@@ -2622,6 +3426,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! only. Any SAPoffice document is read, with no authorization check - a
     "! caller that takes doc_id from a user checks that the user may see the
     "! business object it belongs to.
+    "! Raises when SO_DOCUMENT_READ_API1 does not return the document.
+    "! @parameter doc_id | the id from gos_list or gos_attach
+    "! @parameter result | the bytes of the file; for a text document (a note) its lines joined by newline, as bytes
     CLASS-METHODS gos_read
       IMPORTING
         doc_id        TYPE clike
@@ -2633,6 +3440,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! this object is touched - a doc_id from a user cannot name any other
     "! SAPoffice document. Commits (BINARY_RELATION_DELETE_COMMIT). Standard
     "! ABAP only.
+    "! Raises when doc_id is not attached to the object or the
+    "! relationship cannot be removed. A document that cannot be deleted
+    "! stays - its attachment is removed all the same.
+    "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
+    "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
+    "! @parameter doc_id      | the id from gos_list; initial raises
     CLASS-METHODS gos_delete
       IMPORTING
         object_type TYPE clike
@@ -2675,9 +3488,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The documents of a BDS object (CL_BDS_DOCUMENT_SET=>GET_INFO) - what
     "! transaction OAOR shows for classname / classtype / object_key. No
     "! document is an empty result. Standard ABAP only.
+    "! Raises for an initial classname, without authorization for the
+    "! documents and when BDS cannot read them.
     "! @parameter classname  | e.g. `ZMY_SIGNATURES`
     "! @parameter classtype  | `OT` (other objects), `BO` (business object) or `CL` (class)
     "! @parameter object_key | the key of the object, e.g. a document number
+    "! @parameter result     | one row per document in the order BDS returns them; file name and MIME type are those of its first file, size is the sum of its files
     CLASS-METHODS bds_list
       IMPORTING
         classname     TYPE clike
@@ -2690,6 +3506,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! CL_BDS_DOCUMENT_SET=>GET_WITH_TABLE). Only a document of this object
     "! is read - a doc_id from a user cannot name any other one; BDS checks
     "! the authorization (S_BDS_DS). Standard ABAP only.
+    "! Raises when doc_id is not a document of the object, the user is
+    "! not authorized or the content cannot be read.
+    "! @parameter classname  | the BDS class, e.g. `ZMY_SIGNATURES`; upper or lower case
+    "! @parameter classtype  | `OT` (other objects), `BO` (business object) or `CL` (class)
+    "! @parameter object_key | the key of the object, e.g. a document number
+    "! @parameter doc_id     | the id from bds_list or bds_save; initial raises
+    "! @parameter result     | the bytes of the document, in the size BDS reports for it
     CLASS-METHODS bds_read
       IMPORTING
         classname     TYPE clike
@@ -2702,15 +3525,26 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Stores a file as a BDS document of an object
     "! (CL_BDS_DOCUMENT_SET=>CREATE_WITH_TABLE) and returns its doc_id.
     "! Standard ABAP only.
+    "! Raises for an initial file name or classname, without
+    "! authorization, when BDS does not store the file and, with
+    "! register, when the template is missing. The document language is
+    "! the logon language.
+    "! @parameter classname         | the BDS class, e.g. `ZMY_SIGNATURES`; upper or lower case
+    "! @parameter classtype         | `OT` (other objects), `BO` (business object) or `CL` (class)
+    "! @parameter object_key        | the key of the object, e.g. a document number
+    "! @parameter file_name         | the name with its extension, which becomes the document class (none: BIN); initial raises
+    "! @parameter content           | the bytes of the file
+    "! @parameter description       | the description of the document; initial: the file name without its extension
     "! @parameter mime_type         | initial: from the extension (file_get_mimetype)
     "! @parameter doc_type          | BDS document type, initial: `BDS_IMAGE` for an image, `BDS_ATTACH` otherwise
     "! @parameter replace_pattern   | documents of the object whose file name matches this pattern
-    "!                                (CP, e.g. `SIGNATURE_*`) are deleted once the new one is stored
+    "! (CP, e.g. `SIGNATURE_*`) are deleted once the new one is stored
     "! @parameter register          | abap_true: a class that is not in BDS_LOCL is registered first,
-    "!                                as a copy of the entry of register_template
+    "! as a copy of the entry of register_template
     "! @parameter register_template | the class whose BDS_LOCL entry (content repository, document
-    "!                                classes, link table) a new class takes over
+    "! classes, link table) a new class takes over
     "! @parameter with_commit       | COMMIT WORK at the end - abap_false for a caller that must not commit
+    "! @parameter result            | the doc_id of the new document; initial when BDS hands none back and no new document of this name is found
     CLASS-METHODS bds_save
       IMPORTING
         classname         TYPE clike
@@ -2732,6 +3566,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (CL_BDS_DOCUMENT_SET=>DELETE). Only a document of this object is
     "! touched - a doc_id from a user cannot name any other one. Standard
     "! ABAP only.
+    "! Raises when doc_id is not a document of the object, the user is
+    "! not authorized or BDS does not delete it.
+    "! @parameter classname   | the BDS class, e.g. `ZMY_SIGNATURES`; upper or lower case
+    "! @parameter classtype   | `OT` (other objects), `BO` (business object) or `CL` (class)
+    "! @parameter object_key  | the key of the object, e.g. a document number
+    "! @parameter doc_id      | the id from bds_list or bds_save; initial raises
     "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
     CLASS-METHODS bds_delete
       IMPORTING
@@ -2743,7 +3583,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The classes registered for BDS (table BDS_LOCL), for a value help.
     "! Standard ABAP only.
+    "! Never raises for a pattern without a match: the result is empty.
     "! @parameter classname | CP pattern on the class name, initial: all
+    "! @parameter result    | sorted by class name and type; link_table is BDS_CONN00 for a class without one of its own; empty when no class matches
     CLASS-METHODS bds_list_classes
       IMPORTING
         classname     TYPE clike OPTIONAL
@@ -2753,7 +3595,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The keys of the objects of a BDS class that have documents: read from
     "! the link table of the class (BDS_LOCL, BDS_CONN00 by default), sorted.
     "! Standard ABAP only.
-    "! @parameter max_rows | 0: all
+    "! Raises for a class that is not registered for BDS (BDS_LOCL) and
+    "! when its link table cannot be read.
+    "! @parameter classname | the BDS class, e.g. `ZMY_SIGNATURES`; upper or lower case
+    "! @parameter classtype | `OT` (other objects), `BO` (business object) or `CL` (class)
+    "! @parameter max_rows  | 0 or less: all
+    "! @parameter result    | the object keys, sorted, each one once; empty when no object of the class has a document
     CLASS-METHODS bds_list_keys
       IMPORTING
         classname     TYPE clike
@@ -2767,6 +3614,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! True if two data objects have the same content, compared component by component.
     "! Never ends in a runtime error: a text that is no number is not equal to a
     "! number, and a structure, a table or a reference only to one of its own kind
+    "! @parameter a      | any data object - elementary, structure, internal table or reference
+    "! @parameter b      | the data object to compare with; a text is compared with a number as a number
+    "! @parameter result | abap_true when equal; abap_false also when the two cannot be compared
     CLASS-METHODS data_equals
       IMPORTING
         a             TYPE any
@@ -2783,6 +3633,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     TYPES ty_t_field_diff TYPE STANDARD TABLE OF ty_s_field_diff WITH EMPTY KEY.
 
     "! Components of two structures whose values differ, with the old and the new value
+    "! @parameter old    | the structure before; its components are the ones compared
+    "! @parameter new    | the structure after; a component it does not have is skipped
+    "! @parameter result | one row per differing component - fieldname, old_value and new_value as text; empty when none differs
     CLASS-METHODS data_diff
       IMPORTING
         old           TYPE any
@@ -2793,11 +3646,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " ========== Stopwatch ==========
 
     "! Timestamp to hand to time_measure_stop
+    "! @parameter result | the current UTC time stamp, the same as time_get_timestampl
     CLASS-METHODS time_measure_start
       RETURNING
         VALUE(result) TYPE timestampl.
 
-    "! Milliseconds since time_measure_start
+    "! Milliseconds since time_measure_start.
+    "! Computed by time_diff_milliseconds: a start more than the integer
+    "! range of milliseconds ago (about 24 days) raises a conversion
+    "! overflow.
+    "! @parameter start_time | the result of time_measure_start; initial gives 0
+    "! @parameter result     | the milliseconds from start_time until now; 0 for an initial start_time
     CLASS-METHODS time_measure_stop
       IMPORTING
         start_time    TYPE timestampl
@@ -2808,7 +3667,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== Enum/Domain Helpers ==========
 
-    "! Text of one fixed value of a domain
+    "! Text of one fixed value of the domain of a data element.
+    "! Never raises: empty for an unknown name, a type without fixed
+    "! values and a value that is none of them.
+    "! @parameter domain | the name of an elementary DDIC type (a data element) whose domain has the fixed values - resolved by describe_by_name
+    "! @parameter value  | the fixed value, compared exactly with the single values (low) of the domain
+    "! @parameter langu  | the language key of the text, one character; default: the logon language
+    "! @parameter result | the text of the value; empty when the value or the type is not found
     CLASS-METHODS enum_to_text
       IMPORTING
         domain        TYPE clike
@@ -2817,7 +3682,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! All fixed values of a domain with their texts
+    "! All fixed values of the domain of a data element with their texts.
+    "! Never raises: every error gives an empty result. The upper limit
+    "! of an interval (high) is not returned.
+    "! @parameter domain | the name of an elementary DDIC type (a data element) whose domain has the fixed values - resolved by describe_by_name
+    "! @parameter langu  | the language key of the texts, one character; default: the logon language
+    "! @parameter result | n is the fixed value (low), v its text; empty for an unknown name or a type without fixed values
     CLASS-METHODS enum_get_all
       IMPORTING
         domain        TYPE clike
@@ -2828,6 +3698,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " ========== Deep Field Access ==========
 
     "! Reads a value out of nested data by a path of component names (A-B-C)
+    "! @parameter data   | the structure the path starts in
+    "! @parameter path   | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY; it has to end at an elementary value
+    "! @parameter result | the value as text; empty when a name of the path is no component
     CLASS-METHODS data_get_by_path
       IMPORTING
         data          TYPE any
@@ -2835,7 +3708,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Sets a value in nested data by a path of component names (A-B-C)
+    "! Sets a value in nested data by a path of component names (A-B-C).
+    "! Does nothing, and reports nothing, when a name of the path is no
+    "! component.
+    "! @parameter path  | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY
+    "! @parameter value | the new value as text; it is moved into the component with the usual conversion
+    "! @parameter data  | the structure to change
     CLASS-METHODS data_set_by_path
       IMPORTING
         path  TYPE clike
@@ -3052,13 +3930,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_stack.
     TYPES ty_t_stack TYPE STANDARD TABLE OF ty_s_stack WITH DEFAULT KEY.
 
-    "! The ABAP call stack of the current position
+    "! The ABAP call stack of the current position.
+    "! On-premise class is the main program up to its first = (the class
+    "! of a class pool) and method the event of the frame. Raises when
+    "! the call stack cannot be read (SYSTEM_CALLSTACK, on ABAP Cloud the
+    "! XCO call stack).
+    "! @parameter result | one row per frame, the caller of this method first - the method itself is taken out; line is empty on ABAP Cloud
     CLASS-METHODS context_get_callstack
       RETURNING
         VALUE(result) TYPE ty_t_stack.
 
     "! The id of the tenant (ABAP Cloud) - empty on a system without
-    "! tenants
+    "! tenants.
+    "! Never raises.
+    "! @parameter result | the id of the tenant; empty off ABAP Cloud and where the tenant cannot be read
     CLASS-METHODS context_get_tenant
       RETURNING
         VALUE(result) TYPE string.
@@ -3074,17 +3959,23 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The tenant of the system (ABAP Cloud): id, GUID (36 characters),
     "! subaccount and global account and the URL of its launchpad - empty
-    "! on a system without tenants
+    "! on a system without tenants.
+    "! Never raises.
+    "! @parameter result | a field the tenant does not answer stays empty; ui_url is protocol://host, with :port when the URL has one
     CLASS-METHODS context_get_tenant_info
       RETURNING
         VALUE(result) TYPE ty_s_tenant.
 
-    "! The system fields (sy) as a structure
+    "! The system fields (sy) as a structure.
+    "! Never raises.
+    "! @parameter result | every field of sy that ty_syst has, copied by name - datum, uzeit, uname, mandt, langu, sysid, tcode, cprog, ...
     CLASS-METHODS context_get_sy
       RETURNING
         VALUE(result) TYPE ty_syst.
 
-    "! True if the system is ABAP Cloud - decided once by whether the classic DDIC can be described
+    "! True if the system is ABAP Cloud - decided once by whether the classic DDIC can be described.
+    "! Never raises.
+    "! @parameter result | abap_true on ABAP Cloud, abap_false on a system with the classic DDIC
     CLASS-METHODS check_abap_cloud
       RETURNING
         VALUE(result) TYPE abap_bool.
@@ -3108,27 +3999,42 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " has to come from another API, it changes here and nowhere else.
     " Not meant: sy-subrc, sy-tabix and sy-index - those are the result of
     " the statement before them and have to be read where it stands
-    "! Date, time, user, system id and release of the current session
+    "! Date, time, user, system id and release of the current session.
+    "! Never raises.
+    "! @parameter result | datum, uzeit, uname, sysid and saprl as sy has them at the call
     CLASS-METHODS sy_get
       RETURNING
         VALUE(result) TYPE ty_s_sy.
 
-    "! Technical name of the current user
+    "! Technical name of the current user.
+    "! Raises when the name cannot be read on ABAP Cloud.
+    "! @parameter result | the user name as in sy-uname; on ABAP Cloud the technical name CL_ABAP_CONTEXT_INFO answers
     CLASS-METHODS context_get_user_tech
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Creates a UUID, 32 characters (cl_system_uuid, then GUID_CREATE)
+    "! Creates a UUID, 32 characters (cl_system_uuid, then GUID_CREATE).
+    "! Raises when neither CL_SYSTEM_UUID nor GUID_CREATE gives a UUID.
+    "! @parameter result | the UUID as 32 characters without hyphens
     CLASS-METHODS uuid_get_c32
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Creates a UUID, 22 characters (base64)
+    "! Creates a UUID, 22 characters (the c22 form of the kernel, not base64).
+    "! Raises when neither CL_SYSTEM_UUID nor GUID_CREATE gives a UUID.
+    "! The result does not convert to c32 with uuid_conv_c22_to_c32, see
+    "! there.
+    "! @parameter result | 22 characters; curly brackets and quote marks of the kernel form are replaced by 0
     CLASS-METHODS uuid_get_c22
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Short, medium and long field label and heading of a data element
+    "! Short, medium and long field label and heading of a data element.
+    "! Never raises: a name that is no data element gives an empty
+    "! result, a data element without any text gives its own name in all
+    "! four fields.
+    "! @parameter val    | the name of the data element; passed on as given, not converted to upper case
+    "! @parameter result | header, short, medium and long; all four hold the name itself when the data element has no texts
     CLASS-METHODS rtti_get_data_element_texts
       IMPORTING
         val           TYPE clike
@@ -3136,6 +4042,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_data_element_text.
 
     "! One text of a data element, picked from rtti_get_data_element_texts.
+    "! Never raises: empty for a name that is no data element, the name
+    "! itself for a data element without any text.
     "! @parameter val    | data element name
     "! @parameter type   | H header, S short, M medium, L long; anything else is short
     "! @parameter result | the text
@@ -3146,28 +4054,43 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Decodes base64 text to binary
+    "! Decodes base64 text to binary.
+    "! Never raises: where the system has no base64 class the text is
+    "! decoded in plain ABAP, up to the first character that is no
+    "! base64.
+    "! @parameter val    | the base64 text; line breaks and blanks in it are ignored
+    "! @parameter result | the decoded bytes
     CLASS-METHODS conv_decode_x_base64
       IMPORTING
         val           TYPE string
       RETURNING
         VALUE(result) TYPE xstring.
 
-    "! Encodes binary as base64 text
+    "! Encodes binary as base64 text.
+    "! Never raises: where the system has no base64 class the text is
+    "! built in plain ABAP.
+    "! @parameter result | the base64 text, filled with = to full groups of four characters
     CLASS-METHODS conv_encode_x_base64
       IMPORTING
         val           TYPE xstring
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Converts UTF-8 binary to text
+    "! Converts UTF-8 binary to text.
+    "! Raises when the bytes are no valid UTF-8 (INVALID_UTF8) and when
+    "! the system has no code page conversion class
+    "! (UNSUPPORTED_CODEPAGE_API).
+    "! @parameter val | the bytes of a text in UTF-8
     CLASS-METHODS conv_get_string_by_xstring
       IMPORTING
         val           TYPE xstring
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Converts text to UTF-8 binary
+    "! Converts text to UTF-8 binary.
+    "! Raises only when neither CL_ABAP_CONV_CODEPAGE nor
+    "! CL_ABAP_CONV_OUT_CE can convert on the system
+    "! (UNSUPPORTED_CODEPAGE_API).
     CLASS-METHODS conv_get_xstring_by_string
       IMPORTING
         val           TYPE string
@@ -3180,6 +4103,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! of one byte field (x255, SOLIX) or a structure whose first component
     "! is one (BAPICONTEN-LINE, x1022). The last line is padded with zero
     "! bytes; xstrlen( val ) is the real length.
+    "! The table is cleared first and stays empty when val is empty.
     "! @parameter val    | the bytes
     "! @parameter result | the binary table, any of the two line shapes
     CLASS-METHODS conv_get_bintab_by_xstring
@@ -3192,7 +4116,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " read PER implementing class (SEO_CLASS_READ / XCO), and the common
     " caller - interface implementer discovery - only ever reads the
     " classname. Optional and last in the list, so it is additive
-    "! Classes that implement an interface, optionally with their descriptions
+    "! Classes that implement an interface, optionally with their descriptions.
+    "! On standard ABAP it never raises: the result is empty when the
+    "! repository lookup fails, and a class whose description cannot be
+    "! read keeps its row with an empty description.
+    "! @parameter val              | the name of the interface; passed on as given, not converted to upper case
+    "! @parameter read_description | abap_true also reads the description of each class - one repository read per class; abap_false leaves it empty
+    "! @parameter result           | one row per class: classname and description; empty when no class implements the interface
     CLASS-METHODS rtti_get_classes_impl_intf
       IMPORTING
         val              TYPE clike
@@ -3203,7 +4133,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The one class that implements an interface - initial when there is
     "! none. More than one raises zabaputil_cx_util_util_error (naming them):
     "! which one a lookup lists first differs between systems, so none is
-    "! picked. A repository that cannot be read raises as well
+    "! picked. A repository that cannot be read does not raise on Standard
+    "! ABAP: the result is initial then, as for no class
+    "! @parameter val    | the name of the interface; passed on as given, not converted to upper case
+    "! @parameter result | the name of the class in upper case; initial when no class implements the interface
     CLASS-METHODS rtti_get_class_impl_intf
       IMPORTING
         val           TYPE clike
@@ -3214,6 +4147,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! rtti_get_class_impl_intf) - unbound when there is none. Raises when
     "! there is more than one or the class cannot be instantiated; cast the
     "! result to the interface
+    "! @parameter val    | the name of the interface; passed on as given, not converted to upper case
+    "! @parameter result | the new instance, created without constructor parameters; unbound when no class implements the interface
     CLASS-METHODS rtti_create_by_intf
       IMPORTING
         val           TYPE clike
@@ -3223,7 +4158,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " abap_true for values that can be rendered into a text without a
     " conversion dump - the elementary types. Anything structured (struct,
     " table, reference) must be excluded before a generic `|{ val }|`.
-    "! True if the value can go into a string template - character-like, hex or numeric
+    "! True if the value can go into a string template - character-like, hex or numeric.
+    "! Never raises.
+    "! @parameter val    | any data object; only its type is looked at, not its content
+    "! @parameter result | abap_true for c, n, d, t, string, x and the numeric types; abap_false for xstring, structures, tables and references
     CLASS-METHODS rtti_check_printable
       IMPORTING
         val           TYPE any
@@ -3237,7 +4175,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " the failing method for exceptions that carry no text of their own -
     " a CX_SY_MOVE_CAST_ERROR only says which types did not match, the
     " position says where.
-    "! Program, include and line where an exception was raised
+    "! Program, include and line where an exception was raised.
+    "! Never raises: the result is empty for a reference that is not
+    "! bound, when the runtime supplies no position and in the transpiled
+    "! runtime (sy-saprl OPEN).
+    "! @parameter val    | the exception; a reference that is not bound gives an empty result
+    "! @parameter result | program / include / line n - the include only when it differs from the program; empty when no position is known
     CLASS-METHODS error_get_source_position
       IMPORTING
         val           TYPE REF TO cx_root
@@ -3250,14 +4193,26 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " conversion error, DB object of an SQL error, ...). The general cx_root
     " attributes (PREVIOUS, TEXTID, IS_RESUMABLE, KERNEL_ERRID) are skipped -
     " the caller renders them itself or they carry no information.
-    "! Public attributes of an exception object as name / value rows
+    "! Public attributes of an exception object as name / value rows.
+    "! Lists only instance attributes with a non-initial character-like,
+    "! numeric or hex value; PREVIOUS, TEXTID, IS_RESUMABLE and
+    "! KERNEL_ERRID are left out. Never raises: the result is empty for a
+    "! reference that is not bound and for a class that cannot be
+    "! described.
+    "! @parameter val    | the exception; a reference that is not bound gives an empty result
+    "! @parameter result | n the attribute name, v its value as trimmed text; empty when no attribute has a value
     CLASS-METHODS error_get_attributes
       IMPORTING
         val           TYPE REF TO cx_root
       RETURNING
         VALUE(result) TYPE ty_t_name_value.
 
-    "! Fixed values of the domain behind an elementary type descriptor
+    "! Fixed values of the domain behind an elementary type descriptor.
+    "! Does not raise for a type that is no DDIC type or has no fixed
+    "! values: the result is empty then.
+    "! @parameter elemdescr | the descriptor of an elementary DDIC type; must be bound - it is not checked
+    "! @parameter langu     | the language key of the texts, one character (as sy-langu)
+    "! @parameter result    | low, high and the text (descr) of each fixed value; empty for a type without fixed values or no DDIC type
     CLASS-METHODS rtti_get_t_fixvalues
       IMPORTING
         elemdescr     TYPE REF TO cl_abap_elemdescr
@@ -3265,7 +4220,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_fix_val.
 
-    "! Short description of a DDIC table; the table name on ABAP Cloud
+    "! Short description of a DDIC table; the table name on ABAP Cloud.
+    "! Never raises: the table name comes back when no text is found.
+    "! @parameter tabname | the name of the table; compared with DD02T as given, not converted to upper case
+    "! @parameter langu   | the language key of the text, one character; not supplied: the logon language
+    "! @parameter result  | the short text; the table name itself when there is no text in that language or DD02T cannot be read
     CLASS-METHODS rtti_get_table_desrc
       IMPORTING
         tabname       TYPE clike
@@ -3275,6 +4234,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
 
     "! Text of the first message in any data (see msg_get_t)
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter val2   | fallback, read only when val gives no message
+    "! @parameter result | the text of the first row of msg_get_t; empty when there is no message or that row has no text
     CLASS-METHODS msg_get_text
       IMPORTING
         val           TYPE any
@@ -3284,6 +4246,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The texts of all messages in any data (see msg_get_t), one line
     "! each - messages without a text are left out
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter val2   | fallback, read only when val gives no message
+    "! @parameter result | one row per message that has a text, in the order of msg_get_t; empty when there is none
     CLASS-METHODS msg_get_texts
       IMPORTING
         val           TYPE any
@@ -3293,6 +4258,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The rank of a message type, the worse the higher: E, A and X 4, W 3,
     "! S 2, I 1, anything else 0
+    "! @parameter val    | the message type, upper or lower case, blanks around it ignored
+    "! @parameter result | the rank, 0 to 4; 0 also for an empty value
     CLASS-METHODS msg_get_type_rank
       IMPORTING
         val           TYPE clike
@@ -3301,6 +4268,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The worse of two message types (see msg_get_type_rank), in upper case;
     "! an abort (A) or a dump (X) is returned as the error it is for a user (E)
+    "! @parameter type1  | a message type, upper or lower case; it is the answer when both rank the same
+    "! @parameter type2  | a message type, upper or lower case
+    "! @parameter result | the worse type, E, W, S or I; type1 in upper case as given when neither of the two is a message type
     CLASS-METHODS msg_get_type_worst
       IMPORTING
         type1         TYPE clike
@@ -3310,6 +4280,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The worst message type of the messages in any data (see msg_get_t and
     "! msg_get_type_worst): E, W, S or I - initial when there is no message
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter val2   | fallback, read only when val gives no message
+    "! @parameter result | the type, E, W, S or I; initial when there is no message or none has one of the known types
     CLASS-METHODS msg_get_worst_type
       IMPORTING
         val           TYPE any
@@ -3320,6 +4293,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The messages in any data (see msg_get_t) with their UI5 message type
     "! (Error, Warning, Success, Information) - for a MessageStrip, a
     "! MessageView or a list; messages without a text are left out
+    "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
+    "! @parameter val2   | fallback, read only when val gives no message
+    "! @parameter result | type and text per message - Information also for a message without a known type; empty when no message has a text
     CLASS-METHODS ui5_get_msg_t
       IMPORTING
         val           TYPE any
@@ -3327,12 +4303,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_ui5_msg.
 
-    "! The message in sy-msgid, sy-msgno, sy-msgty and sy-msgv1 to 4
+    "! The message in sy-msgid, sy-msgno, sy-msgty and sy-msgv1 to 4.
+    "! Answers one row also when the system fields hold no message -
+    "! check its id or its text.
+    "! @parameter result | one row with id, no, type, v1 to v4 and the text of the message; the text is empty when sy-msgid is empty
     CLASS-METHODS msg_get_by_sy
       RETURNING
         VALUE(result) TYPE ty_t_msg.
 
-    "! Sets one message component (id, no, type, text, v1..4, ...) by its name in any message structure
+    "! Sets one message component (id, no, type, text, v1..4, ...) by its name in a ty_s_msg message.
+    "! Also maps ARBGB, TXTNR, NO, M_SEVERITY and TIME_STMP. Never
+    "! raises: a TIME_STMP value that is no number leaves the timestamp
+    "! empty.
+    "! @parameter name   | the component name in upper case: ID, MSGID, NUMBER, MSGNO, TYPE, MSGTY, MESSAGE, TEXT, MESSAGE_V1, MSGV1, V1 and the like
+    "! @parameter val    | the value of that component; a table, a structure or a reference is ignored
+    "! @parameter msg    | the message built so far; it comes back with the one component set
+    "! @parameter result | msg with the component set; msg unchanged for a name that is no message component
     CLASS-METHODS msg_map
       IMPORTING
         name          TYPE clike
@@ -3417,7 +4403,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_dfies,
       ty_t_dfies TYPE STANDARD TABLE OF ty_s_dfies WITH DEFAULT KEY.
 
-    "! Runs the input conversion exit of a field (CONVERSION_EXIT_*_INPUT); no conversion on ABAP Cloud
+    "! Runs the input conversion exit of a field (CONVERSION_EXIT_*_INPUT); no conversion on ABAP Cloud.
+    "! Raises when the exit refuses the value - without the message of
+    "! the exit. Reads TFDIR to see whether the exit exists.
+    "! @parameter name   | the field description; only its component convexit is read - the name of the exit, e.g. ALPHA
+    "! @parameter val    | the value in the external format
+    "! @parameter result | the converted value; not touched when the exit does not exist or on ABAP Cloud - val is not copied into it
     CLASS-METHODS convexit_ext
       IMPORTING
         name   TYPE ty_s_dfies
@@ -3425,7 +4416,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       CHANGING
         result TYPE data.
 
-    "! DDIC field list (DFIES) of a table given by name
+    "! DDIC field list (DFIES) of a table given by name.
+    "! On standard ABAP it never raises: an unknown or initial name gives
+    "! an empty result. On ABAP Cloud an initial name raises, and
+    "! rollname and the three labels of a row hold the field name, the
+    "! other fields but keyflag stay empty.
+    "! @parameter table_name | the name of a DDIC table or structure - upper or lower case on standard ABAP, passed on as given on ABAP Cloud
+    "! @parameter result     | one row per field; empty for an unknown name. On ABAP Cloud a row has only fieldname, rollname, the labels and keyflag
     CLASS-METHODS rtti_get_t_dfies_by_table_name
       IMPORTING
         table_name    TYPE string
@@ -3435,6 +4432,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The DDIC field description of a data element - length, type,
     "! conversion exit, texts. Empty on ABAP Cloud, which has no DFIES,
     "! and for a name that is no DDIC data element.
+    "! Never raises: any error while the dictionary is read leaves the
+    "! result empty.
     "! @parameter val    | data element name
     "! @parameter result | the description
     CLASS-METHODS rtti_get_s_dfies_by_rollname
@@ -3443,7 +4442,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_dfies.
 
-    "! Builds a WHERE clause from the key fields of a row, for the read of its check table
+    "! Builds a WHERE clause from the key fields and one more field of a row, to read its check table.
+    "! Each condition is ( FIELD LIKE '%value%' ESCAPE '#' ) - contains,
+    "! not equals - with the wildcards and quotes of the value escaped. A
+    "! field that is initial in the row, or that the row does not have,
+    "! is left out.
+    "! @parameter mv_check_tab_field | the name of one more field to take besides the key fields, written as in it_dfies (upper case)
+    "! @parameter ms_data_row        | a bound reference to the row, a structure, the values are read from
+    "! @parameter it_dfies           | the field list of the table, as rtti_get_t_dfies_by_table_name returns it; keyflag marks the key fields
+    "! @parameter result             | the conditions joined with AND, without the word WHERE; empty when none of the fields has a value in the row
     CLASS-METHODS tab_get_where_by_dfies
       IMPORTING
         mv_check_tab_field TYPE string
@@ -3601,12 +4608,25 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         textsearch TYPE ty_ddshtextsearch,
       END OF ty_shlp_descr.
 
-    "! Modifiable customizing requests and tasks of the current user
+    "! Modifiable customizing requests and tasks of the current user.
+    "! Only customizing tasks (type Q, status D) owned by the current
+    "! user are listed; selkz and locl stay initial. Standard ABAP never
+    "! raises - a read that fails gives an empty table. ABAP Cloud raises
+    "! when the transport API fails.
+    "! @parameter mt_data | per task: task, transport (its request) and the short_description of the request; empty when the user has none
     CLASS-METHODS bus_tr_read
       RETURNING
         VALUE(mt_data) TYPE ty_t_data.
 
-    "! Records the rows of a customizing table in a transport task
+    "! Records the rows of a customizing table in a transport task.
+    "! The key of a row is built from its key fields; a key field that is
+    "! not of type C, N, D or T ends it with a generic *. Raises when the
+    "! task refuses the entries. A table without rows records nothing,
+    "! and on ABAP Cloud the method does nothing.
+    "! @parameter ir_data      | reference to a standard table with the rows of the table; MANDT of these rows is set to the current client
+    "! @parameter iv_tabname   | the name of the table as it is written to E071 and E071K - it is not converted, so give it in upper case
+    "! @parameter is_transport | only task is read: the task the keys are recorded on, e.g. a row of bus_tr_read
+    "! @parameter iv_commit    | COMMIT WORK AND WAIT at the end - abap_false for a caller that must not commit
     CLASS-METHODS bus_tr_add
       IMPORTING
         ir_data      TYPE REF TO data
@@ -3616,7 +4636,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Resolves the default of a search help parameter (DDSHFPROP-DEFAULTVAL) as the SAP F4 does.
     "! 'literal' as it is, SY-field from the system field, anything else is a
-    "! parameter ID: the user's value of it (USR05) - empty if there is none
+    "! parameter ID: the user's value of it (USR05) - empty if there is none.
+    "! Empty as well where USR05 cannot be read by a dynamic select. All
+    "! single quotes are removed from a literal, also those inside it.
+    "! @parameter iv_default | the default as the search help has it: a literal in single quotes, SY-field or a parameter ID; blanks around it are ignored
+    "! @parameter result     | the resolved value; empty for an initial default, an unknown SY field or a parameter ID the user has no value for
     CLASS-METHODS bus_search_help_default
       IMPORTING
         iv_default    TYPE clike
@@ -3625,7 +4649,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Reads the values a search help offers for a field, as the F4 help would list them.
     "! iv_max_rows - at most this many rows (F4IF_SELECT_VALUES-MAXROWS);
-    "! 0 reads all of them, as before the parameter existed
+    "! 0 reads all of them, as before the parameter existed.
+    "! Raises when no search help is found for the field
+    "! (F4IF_DETERMINE_SEARCHHELP) and when F4IF_SELECT_VALUES fails. Of
+    "! a collective search help the first elementary one is read. A bound
+    "! mt_data is cleared and filled again.
+    "! @parameter iv_max_rows    | the most rows to read; 0 reads all
+    "! @parameter ms_shlp        | the search help description; initial: determined from mv_table and mv_fname and returned, with the selections that were used
+    "! @parameter mv_fname       | the name of the field the value help is for
+    "! @parameter mv_table       | the DDIC table or structure of the field; only read when ms_shlp is initial
+    "! @parameter mr_data        | reference to a structure of the caller - its components fill the empty interface values of the help; unbound: none
+    "! @parameter mt_result_desc | comes back: the field descriptions of the hit list, as F4IF_SELECT_VALUES returns them
+    "! @parameter mv_shlpfield   | comes back: the search help parameter assigned to mv_fname; unchanged when the interface has none
+    "! @parameter mt_data        | comes back: reference to a standard table of the hits - the list fields plus ROW_ID, the row number; created when unbound
+    "! @parameter ms_data_row    | reference to one row of that structure, created when unbound; the interface values of the help are written into it
     CLASS-METHODS bus_search_help_read
       IMPORTING
         iv_max_rows    TYPE i DEFAULT 0
@@ -3679,6 +4716,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! transaction, program, log mode, problem class and the message counts
     "! of each type. A handle without a header has no row; no handle reads
     "! nothing. Standard ABAP only - BALHDR is not released on ABAP Cloud.
+    "! Raises on ABAP Cloud and when BALHDR cannot be read.
+    "! @parameter t_handle | the handles of the logs, as bal_search returns them in log_handle; cut at 22 characters
+    "! @parameter result   | one row per handle that has a header, in no fixed order; empty for no handle
     CLASS-METHODS bal_get_headers
       IMPORTING
         t_handle      TYPE string_table
@@ -3690,11 +4730,23 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! handle and keeps none. Never raises: a log that is not in memory is
     "! what this asks for. Nothing to do on ABAP Cloud, where a log is an
     "! object of the caller.
+    "! @parameter t_handle | the handles of the logs, as bal_search returns them in log_handle; empty does nothing
     CLASS-METHODS bal_refresh
       IMPORTING
         t_handle TYPE string_table.
 
-    "! Application logs by object, subobject, external id, date and user
+    "! Application logs by object, subobject, external id, date and user.
+    "! On-premise an error of BAL_DB_SEARCH gives an empty result, as no
+    "! log does; on ABAP Cloud a failed search raises. There the days are
+    "! days in UTC, and a log whose header names no user passes the user
+    "! filter.
+    "! @parameter object    | the log object, compared exactly - no pattern; initial does not restrict (on-premise)
+    "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
+    "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
+    "! @parameter date_from | the first day of the log date; initial with date_to given: 1900-01-01
+    "! @parameter date_to   | the last day, included; initial with date_from given: today on-premise, no end on ABAP Cloud
+    "! @parameter user      | the user who wrote the log; initial: every user; on ABAP Cloud compared after the read, upper and lower case alike
+    "! @parameter result    | one row per log with its handle, not sorted by age; empty when no log matches
     CLASS-METHODS bal_search
       IMPORTING
         object        TYPE clike OPTIONAL
@@ -3706,7 +4758,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_bal_header.
 
-    "! Messages of the newest application log of an object, subobject and external id
+    "! The newest message of the application logs of an object, subobject and external id.
+    "! Reads every log of the key through bal_read and raises where
+    "! bal_read does.
+    "! @parameter object    | the log object, compared exactly; initial does not restrict (on-premise)
+    "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
+    "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
+    "! @parameter result    | one message: the one with the latest time stamp of all logs found; initial when there is no message
     CLASS-METHODS bal_read_latest
       IMPORTING
         object        TYPE clike
@@ -3715,11 +4773,18 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_msg.
 
+    "! Deletes the logs of the object that are days old or older,
+    "! whatever their external id. Raises when the delete fails; no log
+    "! that old is no error.
     "! with_commit: COMMIT WORK after the delete (the default, as before
     "! the parameter existed) - that commits the caller's open work too.
     "! abap_false leaves the commit to the caller: a RAP handler must not
     "! commit, a program that may still roll back should not.
     "! An initial object deletes nothing.
+    "! @parameter object      | the log object, compared exactly; initial deletes nothing
+    "! @parameter subobject   | the subobject, compared exactly; initial: the logs of every subobject (on-premise)
+    "! @parameter days        | logs dated today minus days or earlier are deleted; 0 includes the logs of today
+    "! @parameter with_commit | COMMIT WORK AND WAIT after the delete - abap_false for a caller that must not commit
     CLASS-METHODS bal_delete_before
       IMPORTING
         object      TYPE clike
@@ -3727,7 +4792,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         !days       TYPE i DEFAULT 30
         with_commit TYPE abap_bool DEFAULT abap_true.
 
-    "! Messages of an application log, restricted to one message type
+    "! Messages of an application log, restricted to one message type.
+    "! Reads every log through bal_read and filters afterwards; raises
+    "! where bal_read does.
+    "! @parameter object    | the log object, compared exactly; initial does not restrict (on-premise)
+    "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
+    "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
+    "! @parameter msg_type  | one message type in upper case (E, W, ...), compared exactly with the type of the message
+    "! @parameter result    | the messages of that type of all logs found; empty when there is none
     CLASS-METHODS bal_read_by_type
       IMPORTING
         object        TYPE clike
@@ -3737,7 +4809,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_msg.
 
-    "! Number of messages in the application logs of an object, subobject and external id
+    "! Number of messages in the application logs of an object, subobject and external id.
+    "! Reads the messages through bal_read to count them; raises where
+    "! bal_read does.
+    "! @parameter object    | the log object, compared exactly; initial does not restrict (on-premise)
+    "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
+    "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
+    "! @parameter result    | the number of messages of all logs found, not of the logs; 0 when there is none
     CLASS-METHODS bal_count
       IMPORTING
         object        TYPE clike
@@ -3746,7 +4824,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE i.
 
-    "! Messages of the application logs of an object, subobject and external id
+    "! Messages of the application logs of an object, subobject and external id.
+    "! Raises when the logs cannot be loaded. On-premise a message that
+    "! cannot be read is left out, and the logs this call loaded are
+    "! taken out of the memory of the session again.
+    "! @parameter object    | the log object, compared exactly; initial does not restrict (on-premise)
+    "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
+    "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
+    "! @parameter result    | the messages of every log found, one log after the other; empty when no log matches
     CLASS-METHODS bal_read
       IMPORTING
         object        TYPE clike
@@ -3758,6 +4843,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The messages of one log, by the handle bal_search returned
     "! (log_handle) - bal_read reads every log of an object, subobject and
     "! external number. An unknown handle raises.
+    "! An initial handle raises too.
+    "! @parameter log_handle | the handle as bal_search, bal_create or bal_update return it; surrounding blanks are removed
+    "! @parameter result     | the messages of the log; empty for a log without messages
     CLASS-METHODS bal_read_by_handle
       IMPORTING
         log_handle    TYPE clike
@@ -3776,6 +4864,18 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! shows in its log (ABAP Cloud; on-premise without effect).
     "! expiry_date: the day the log may be deleted from; keep_until_expiry:
     "! not before. result: the handle of the log.
+    "! Raises when the log cannot be created, a message cannot be added
+    "! or the save fails.
+    "! @parameter object               | the log object, passed as given - not converted to upper case
+    "! @parameter subobject            | the subobject of the log object, passed as given
+    "! @parameter id                   | the external id of the log, a text of the caller - what bal_read and bal_search find it by
+    "! @parameter t_log                | a row with id and no is a message with v1 to v4, any other its text (200 characters on-premise); type initial is I
+    "! @parameter with_commit          | COMMIT WORK AND WAIT after the save - abap_false for a caller that must not commit; not used with second_db_connection
+    "! @parameter second_db_connection | abap_true saves and commits the log on a database connection of its own; the work of the caller stays open
+    "! @parameter assign_to_job        | abap_true assigns the log to the running application job on ABAP Cloud; not used on-premise
+    "! @parameter expiry_date          | the day the log may be deleted from; initial sets no expiry, keep_until_expiry is then not used
+    "! @parameter keep_until_expiry    | abap_true: the log is not to be deleted before expiry_date; only used together with expiry_date
+    "! @parameter result               | the handle of the new log
     CLASS-METHODS bal_create
       IMPORTING
         object               TYPE clike
@@ -3794,6 +4894,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! on ABAP Cloud the first one the log API returns), or creates one.
     "! with_commit, second_db_connection and assign_to_job as in
     "! bal_create. result: the handle of the log.
+    "! Raises when the search, adding a message or the save fails. A log
+    "! created here has no expiry date.
+    "! @parameter object               | the log object, compared exactly; initial does not restrict the search (on-premise)
+    "! @parameter subobject            | the subobject, compared exactly; initial does not restrict the search (on-premise)
+    "! @parameter id                   | the external id of the log, compared exactly; initial does not restrict the search (on-premise)
+    "! @parameter t_log                | a row with id and no is a message with v1 to v4, any other its text (200 characters on-premise); type initial is I
+    "! @parameter with_commit          | COMMIT WORK AND WAIT after the save - abap_false for a caller that must not commit; not used with second_db_connection
+    "! @parameter second_db_connection | abap_true saves and commits the log on a database connection of its own; the work of the caller stays open
+    "! @parameter assign_to_job        | abap_true assigns the log to the running application job on ABAP Cloud; not used on-premise
+    "! @parameter result               | the handle of the log the messages went to - the one found or the new one
     CLASS-METHODS bal_update
       IMPORTING
         object               TYPE clike
@@ -3809,6 +4919,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Deletes the logs of object, subobject and id - all three initial
     "! deletes nothing, never every log of the client. with_commit as in
     "! bal_create.
+    "! On-premise one or two initial values do not restrict: an object
+    "! alone deletes every log of the object. Raises when the delete
+    "! fails; no matching log is no error.
+    "! @parameter object      | the log object, compared exactly; initial does not restrict (on-premise)
+    "! @parameter subobject   | the subobject, compared exactly; initial does not restrict (on-premise)
+    "! @parameter id          | the external id of the log, compared exactly; initial does not restrict (on-premise)
+    "! @parameter with_commit | COMMIT WORK AND WAIT after the delete - abap_false for a caller that must not commit
     CLASS-METHODS bal_delete
       IMPORTING
         object      TYPE clike
@@ -3836,14 +4953,27 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_tr_request.
     TYPES ty_t_tr_request TYPE STANDARD TABLE OF ty_s_tr_request WITH EMPTY KEY.
 
-    "! Object list of a transport request
+    "! Object list of a transport request.
+    "! Standard ABAP never raises: a request that does not exist or
+    "! cannot be read gives an empty table. ABAP Cloud raises when the
+    "! transport API fails.
+    "! @parameter trkorr | the number of the request
+    "! @parameter result | pgmid, object and obj_name per entry, as in E071; empty for a request without objects
     CLASS-METHODS tr_get_objects
       IMPORTING
         trkorr        TYPE clike
       RETURNING
         VALUE(result) TYPE ty_t_tr_object.
 
-    "! Transport requests of a user, optionally of one request type
+    "! Transport requests of a user, optionally of one request type.
+    "! Only requests that are not released: status D or L on Standard
+    "! ABAP, where the tasks of the user are listed too; modifiable
+    "! requests on ABAP Cloud. Standard ABAP never raises - a failed read
+    "! gives what was read so far. ABAP Cloud raises when the transport
+    "! API fails.
+    "! @parameter user         | the owner, compared as given; initial reads the current user on ABAP Cloud and nothing on Standard ABAP
+    "! @parameter request_type | on Standard ABAP the one letter of E070-TRFUNCTION (K, W, T, ...); initial: every type
+    "! @parameter result       | trkorr, description (logon language on Standard ABAP), owner, status and type; empty when there is none
     CLASS-METHODS tr_get_user_requests
       IMPORTING
         !user         TYPE clike DEFAULT sy-uname
@@ -3851,21 +4981,36 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_tr_request.
 
-    "! Short text of a transport request
+    "! Short text of a transport request.
+    "! Standard ABAP never raises. ABAP Cloud raises when the request
+    "! cannot be read.
+    "! @parameter trkorr | the number of the request or task
+    "! @parameter result | the text; on Standard ABAP the one of the logon language - empty when it has none there or does not exist
     CLASS-METHODS tr_get_description
       IMPORTING
         trkorr        TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! True if the transport request is released
+    "! True if the transport request is released.
+    "! Standard ABAP never raises. ABAP Cloud raises when the status
+    "! cannot be read.
+    "! @parameter trkorr | the number of the request or task
+    "! @parameter result | abap_true for status R on Standard ABAP; abap_false for every other status and for a request that does not exist
     CLASS-METHODS tr_is_released
       IMPORTING
         trkorr        TYPE clike
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Adds an object (PGMID, object type, name) to a transport request
+    "! Adds an object (PGMID, object type, name) to a transport request.
+    "! Raises when TR_OBJECT_INSERT refuses the object; it runs without a
+    "! dialog, so the text carries the sy-subrc only. The method itself
+    "! does not commit.
+    "! @parameter trkorr   | the request or task the object goes into
+    "! @parameter pgmid    | the program id of the entry, R3TR by default; upper case is set
+    "! @parameter object   | the object type of the entry (E071-OBJECT); upper case is set
+    "! @parameter obj_name | the object name, passed as given - it is not converted to upper case
     CLASS-METHODS tr_add_object
       IMPORTING
         trkorr  TYPE clike
@@ -3887,12 +5032,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! TR_SORT_AND_COMPRESS_COMM. No COMMIT WORK - the caller commits, or
     "! rolls back. No row records nothing. Raises zabaputil_cx_util_util_error
     "! when the request refuses the entries. Standard ABAP only.
+    "! Also raises on ABAP Cloud and when the request cannot be sorted
+    "! afterwards.
+    "! @parameter task  | the number of the task the entries are recorded on
+    "! @parameter t_key | per row tabname, the table, and tabkey, the key of the entries (E071K-TABKEY), generic with *
     CLASS-METHODS tr_add_table_keys
       IMPORTING
         task  TYPE clike
         t_key TYPE ty_t_tr_table_key.
 
-    "! Creates a transport request and returns its number
+    "! Creates a transport request and returns its number.
+    "! Uses CL_ADT_CTS_MANAGEMENT - CREATE_EMPTY_REQUEST. Raises when
+    "! that class is missing in the release or refuses the request.
+    "! @parameter text   | the short text of the request
+    "! @parameter target | the transport target of the request
+    "! @parameter type   | the request type, one letter; the default T is a transport of copies
+    "! @parameter result | the number of the new request
     CLASS-METHODS tr_create
       IMPORTING
         text          TYPE clike
@@ -3901,7 +5056,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Releases a transport request or task
+    "! Releases a transport request or task.
+    "! Uses CL_CTS_REST_API_FACTORY - RELEASE. Raises when that class is
+    "! missing or the release fails.
+    "! @parameter trkorr       | the number of the request or task
+    "! @parameter ignore_locks | passed on as IV_IGNORE_LOCKS of the release API; abap_true is the default
     CLASS-METHODS tr_release
       IMPORTING
         trkorr       TYPE clike
@@ -3909,6 +5068,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Copies the object list of one transport request to another
     "! (TR_COPY_COMM). Standard ABAP only.
+    "! Raises on ABAP Cloud, when the source request cannot be read and
+    "! when a copy fails; the request and the tasks copied before a
+    "! failure stay copied. Runs without a dialog.
+    "! @parameter source      | the request to copy from - its own objects and those of its tasks are copied
+    "! @parameter destination | the number of the request that receives the objects
     CLASS-METHODS tr_copy_objects
       IMPORTING
         source      TYPE clike
@@ -3922,6 +5086,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! domain controller cannot import into the target itself. max_wait_seconds:
     "! a request that is not in the import queue yet (152) is tried again,
     "! once a second, until it is or the time is up. Not on ABAP Cloud.
+    "! The import queue of the target is refreshed before every try.
+    "! Raises on ABAP Cloud, when the queue cannot be refreshed or the
+    "! import module fails, and for an RFC failure of the destination.
+    "! @parameter trkorr           | the number of the request to import
+    "! @parameter target_system    | the system id, or system id and client joined by a dot
+    "! @parameter client           | the target client, used only when target_system carries none; initial then: the current client
+    "! @parameter ignore_version   | abap_true (default) sets IV_IGNORE_CVERS of TMS_MGR_IMPORT_TR_REQUEST
+    "! @parameter destination      | RFC destination into the target system; initial: the TMS modules are called in this system
+    "! @parameter max_wait_seconds | how many times a 152 is tried again, one second apart; 0 (default) tries once
+    "! @parameter result           | the return code of tp: 0 ok, 4 warnings, 152 not in the import queue yet
     CLASS-METHODS tr_import
       IMPORTING
         trkorr           TYPE clike
@@ -3933,7 +5107,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result)    TYPE i.
 
-    "! Import status and return code of a request in a system (transport log, Standard ABAP only)
+    "! Import status and return code of a request in a system (transport log, Standard ABAP only).
+    "! Raises on ABAP Cloud, when the transport log cannot be read and
+    "! when the log does not know the request.
+    "! @parameter trkorr   | the number of the request
+    "! @parameter system   | the system id whose transport log is read
+    "! @parameter imported | abap_true when the log shows the request as imported into that system
+    "! @parameter rc       | the return code the log holds for the request in that system
     CLASS-METHODS tr_check_status
       IMPORTING
         trkorr   TYPE clike
@@ -3947,6 +5127,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A target that is no transport group is the one system itself; a
     "! transport group (a name starting with `/`) is read from TCETARG in its
     "! newest version. Not on ABAP Cloud.
+    "! A target that is no group comes back as it is, without a check
+    "! that the system exists - also on ABAP Cloud. Raises on ABAP Cloud
+    "! for a transport group and when TCETARG cannot be read.
+    "! @parameter target | a system id or the name of a transport group; upper case is set
+    "! @parameter result | one entry per system; empty for an empty target and for a group TCETARG does not know
     CLASS-METHODS tr_get_target_systems
       IMPORTING
         target        TYPE clike
@@ -3976,6 +5161,18 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! with CP). Modifiable ones only unless with_released, requests only
     "! unless with_tasks, transports of copies (type T) only with
     "! with_copies. max_rows 0 reads all. Not on ABAP Cloud.
+    "! Raises on ABAP Cloud and when E070 or E07T cannot be read. t_text
+    "! filters after max_rows was applied, so fewer rows than match may
+    "! come back. A row of t_trkorr or t_owner without an option adds no
+    "! condition.
+    "! @parameter t_trkorr      | select-option rows (sign, option, low, high) on the request number; empty selects all
+    "! @parameter t_owner       | select-option rows (sign, option, low, high) on the owner (E070-AS4USER); empty selects all
+    "! @parameter t_text        | select-option rows on the description; empty selects all - applied to the rows already read
+    "! @parameter with_released | abap_true lists released requests too; abap_false: status D and L only
+    "! @parameter with_tasks    | abap_true lists tasks too - their parent holds the request; abap_false: requests only
+    "! @parameter with_copies   | abap_true lists transports of copies (type T) too
+    "! @parameter max_rows      | at most this many rows are read, newest first; 0 reads all
+    "! @parameter result        | one row per request or task; empty when nothing matches
     CLASS-METHODS tr_get_requests
       IMPORTING
         t_trkorr      TYPE ty_t_range OPTIONAL
@@ -4022,7 +5219,18 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " owner: the user holding the lock where subrc is 1 - the first message
     " variable of the kernel, on ABAP Cloud the USER_NAME of the exception;
     " empty for every other outcome
-    "! Calls an ENQUEUE_ / DEQUEUE_ module by name with its parameters; subrc, message and the lock owner come back
+    "! Calls an ENQUEUE_ / DEQUEUE_ module by name with its parameters; subrc, message and the lock owner come back.
+    "! Never raises: every failure comes back in subrc and message. The
+    "! name is not checked - on-premise any function module of that name
+    "! is called, so a name from outside goes through lock_check_function
+    "! first. A value is converted to the type of the parameter of the
+    "! module.
+    "! @parameter val     | the name of the ENQUEUE_ or DEQUEUE_ module, upper or lower case, with its namespace where it has one
+    "! @parameter t_param | the parameters of the module by name and value: the key fields, also MODE_table, _SCOPE, _WAIT; names in any case
+    "! @parameter subrc   | 0 done, 1 another user holds the lock, 4 another exception of the module, 99 the call itself failed
+    "! @parameter result  | abap_true when subrc is 0
+    "! @parameter message | empty on success; else the module name and the reason - locked by the user, the message of the module or the exception
+    "! @parameter owner   | the user holding the lock when subrc is 1; empty for every other outcome
     CLASS-METHODS lock_call_function
       IMPORTING
         val     TYPE clike
@@ -4038,6 +5246,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (`/ABC/ENQUEUE_EZOBJ`). A caller that takes the name from a request
     "! checks it here before it calls the module. ABAP Cloud: the lock
     "! object API knows the object.
+    "! Never raises.
+    "! @parameter val    | the name of the module, upper or lower case; the lock object behind the prefix has at most 16 characters
+    "! @parameter result | abap_false also for an empty name, another prefix, a character other than A-Z, 0-9, _ and /, or a failed read
     CLASS-METHODS lock_check_function
       IMPORTING
         val           TYPE clike
@@ -4055,6 +5266,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The active lock objects with their tables (DD25L, DD26S), one row per
     "! table, sorted by name. t_name selects the lock objects as a
     "! select-option. max_rows 0 reads all. Not on ABAP Cloud.
+    "! Raises on ABAP Cloud and when DD25L or DD26S cannot be read.
+    "! @parameter t_name   | ranges on the name of the lock object (sign, option, low, high), compared as given; empty selects all
+    "! @parameter max_rows | the most lock objects to read - not the rows of the result; 0 or less reads all
+    "! @parameter result   | one row per lock object and table; a lock object without a table has one row with an empty tabname
     CLASS-METHODS lock_get_objects
       IMPORTING
         t_name        TYPE ty_t_range OPTIONAL
@@ -4062,7 +5277,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_lock_object.
 
-    "! Sets a lock with an ENQUEUE_ module; true if it was set
+    "! Sets a lock with an ENQUEUE_ module; true if it was set.
+    "! Never raises. lock_call_function tells the failures apart.
+    "! @parameter val     | the name of the ENQUEUE_ module, upper or lower case
+    "! @parameter t_param | the parameters of the module by name and value: the key fields, also MODE_table, _SCOPE, _WAIT
+    "! @parameter result  | abap_false for every failure - a lock of another user, a wrong name, a wrong parameter
     CLASS-METHODS lock_set
       IMPORTING
         val           TYPE clike
@@ -4070,7 +5289,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Sets a lock and retries with a delay while another user holds it
+    "! Sets a lock and retries with a delay as long as it is not set.
+    "! Never raises. Every failure is tried again, a wrong module name
+    "! included. Where the pause (ENQUE_SLEEP) cannot be made the tries
+    "! follow at once; on ABAP Cloud the parameter _WAIT is added instead
+    "! and the lock API waits itself.
+    "! @parameter val      | the name of the ENQUEUE_ module, upper or lower case
+    "! @parameter t_param  | the parameters of the module by name and value, as for lock_set
+    "! @parameter retries  | the number of tries in all, not of repetitions; 0 or less makes no try and answers abap_false
+    "! @parameter delay_ms | the pause between two tries in milliseconds, rounded up to whole seconds
+    "! @parameter result   | abap_true as soon as a try has set the lock; abap_false after the last try
     CLASS-METHODS lock_set_wait
       IMPORTING
         val           TYPE clike
@@ -4080,7 +5308,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if another user holds the lock - sets and releases it to find out
+    "! True if another user holds the lock - sets and releases it to find out.
+    "! Raises for every other failure - a wrong module name, a parameter
+    "! the module does not have. The release calls the DEQUEUE_ module
+    "! with the same parameters.
+    "! @parameter val     | the name of the ENQUEUE_ module, upper or lower case
+    "! @parameter t_param | the parameters of the module by name and value, as for lock_set
+    "! @parameter result  | abap_true when another user holds the lock; abap_false when it could be set - it is released again
     CLASS-METHODS lock_is_locked
       IMPORTING
         val           TYPE clike
@@ -4093,6 +5327,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! at its key field's width (a key that is not given matches any
     "! value); where the module's interface cannot be read, the values are
     "! looked for anywhere in the argument, as before.
+    "! Never raises. On-premise the lock entries of the current client
+    "! are read and the first match answers; MANDT is the current client
+    "! unless given. On ABAP Cloud the lock is set to find out and
+    "! released again - the owner is the user the failed enqueue names.
+    "! @parameter val     | the name of the ENQUEUE_ module, upper or lower case
+    "! @parameter t_param | the key fields by name and value; names in upper case - on-premise another spelling counts as not given
+    "! @parameter result  | the user name; empty when no lock entry matches or the lock entries cannot be read
     CLASS-METHODS lock_get_owner
       IMPORTING
         val           TYPE clike
@@ -4100,14 +5341,23 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Name of the DEQUEUE_ module that belongs to an ENQUEUE_ module
+    "! Name of the DEQUEUE_ module that belongs to an ENQUEUE_ module.
+    "! Never raises. A replacement in the text only - whether the module
+    "! exists is not checked.
+    "! @parameter val    | the name of the ENQUEUE_ module, upper or lower case
+    "! @parameter result | the name in upper case with its first ENQUEUE_ replaced by DEQUEUE_; a name without it comes back as it is
     CLASS-METHODS lock_get_dequeue_by_enqueue
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Lock entries by lock object, user and client (SM12)
+    "! Lock entries by locked table, user and client (SM12).
+    "! Raises when ENQUEUE_READ fails or cannot be called.
+    "! @parameter lock_object | the locked table (SEQG3-GNAME) rather than the name of the lock object, passed as given; initial: no restriction
+    "! @parameter user        | the user holding the lock, passed as given - not converted to upper case; initial: no restriction
+    "! @parameter client      | the client, three digits; initial: the current client
+    "! @parameter result      | one row per lock entry - lock_object is the locked table, argument the lock argument; empty when there is none
     CLASS-METHODS lock_read
       IMPORTING
         lock_object   TYPE clike OPTIONAL
@@ -4116,7 +5366,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_lock.
 
-    "! Releases a lock with the DEQUEUE_ module
+    "! Releases a lock with the DEQUEUE_ module.
+    "! Never raises.
+    "! @parameter val     | the name of the ENQUEUE_ module - it is turned into DEQUEUE_ - or the DEQUEUE_ module itself, upper or lower case
+    "! @parameter t_param | the parameters of the DEQUEUE_ module by name and value - the key fields the lock was set with
+    "! @parameter result  | abap_true when the module ran without an exception; abap_false when the call failed
     CLASS-METHODS lock_delete
       IMPORTING
         val           TYPE clike
@@ -4124,7 +5378,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Deletes lock entries as read by lock_read
+    "! Deletes lock entries as read by lock_read.
+    "! Never raises. The entries go to ENQUE_DELETE whoever holds them,
+    "! with CHECK_UPD_REQUESTS 0; the method makes no authorization check
+    "! of its own.
+    "! @parameter t_lock | rows of lock_read, unchanged; date and time are not used
+    "! @parameter result | abap_true when ENQUE_DELETE deleted them and for an empty t_lock; abap_false for every failure
     CLASS-METHODS lock_delete_entries
       IMPORTING
         t_lock        TYPE ty_t_lock
@@ -4134,6 +5393,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Releases every lock of the current program and user (DEQUEUE_ALL,
     "! on ABAP Cloud CL_ABAP_LOCK_OBJECT_FACTORY=>DEQUEUE_ALL). synchronous:
     "! wait until the lock server has released them.
+    "! Raises when DEQUEUE_ALL fails or cannot be called.
+    "! @parameter synchronous | abap_true waits for the release; the default abap_false does not
     CLASS-METHODS lock_delete_all
       IMPORTING
         synchronous TYPE abap_bool DEFAULT abap_false.
@@ -4158,6 +5419,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! AUTHORITY-CHECK of one field and the activity. activity initial
     "! checks the field alone - for an object without ACTVT (S_ADMI_FCD,
     "! S_TCODE), where naming ACTVT would always fail.
+    "! Never raises: an object or a field that does not exist answers
+    "! abap_false like a missing authorization.
+    "! @parameter object   | the authorization object, passed as given - not converted to upper case; cut at 10 characters
+    "! @parameter field    | the field of the object to check, passed as given; cut at 10 characters
+    "! @parameter value    | the value the user needs for the field; cut at 40 characters
+    "! @parameter activity | the value for ACTVT, two characters (default 03); initial leaves ACTVT out of the check
+    "! @parameter result   | abap_true when the check of the current user ends with sy-subrc 0; abap_false for every other outcome
     CLASS-METHODS auth_check
       IMPORTING
         object        TYPE clike
@@ -4175,6 +5443,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! put into FROM) is refused before any check. On ABAP Cloud the answer
     "! is abap_true for every plain name: there are no table authorization
     "! objects there, access is decided by the release state of the object.
+    "! Never raises. Whether the table exists is not checked: a name
+    "! TDDAT does not know is checked like a table without an
+    "! authorization group.
+    "! @parameter tabname | the name of the table or view, upper or lower case, at most 30 characters
+    "! @parameter result  | abap_true when the current user may display it; abap_false also for an empty, longer or not plain name
     CLASS-METHODS auth_check_table_display
       IMPORTING
         tabname       TYPE clike
@@ -4186,6 +5459,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! additional object a transaction may carry (SE93, TSTCA) is not
     "! checked; that check belongs to the transaction itself. Standard ABAP
     "! only - there are no transaction codes on ABAP Cloud.
+    "! Raises on ABAP Cloud. Whether the transaction exists is not
+    "! checked.
+    "! @parameter tcode  | the transaction code, upper or lower case, at most 20 characters
+    "! @parameter result | abap_true when the current user may start it; abap_false also for an empty or longer code
     CLASS-METHODS auth_check_tcode
       IMPORTING
         tcode         TYPE clike
@@ -4196,6 +5473,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the text on-premise (read from T100); on ABAP Cloud the text is the
     "! one of the logon language whatever langu says. A message that has
     "! no text comes back as `ID NO: v1 v2 v3 v4`.
+    "! Never raises: a text that does not exist in langu comes in the
+    "! logon language.
+    "! @parameter msgid  | the message class, e.g. `SY`; at most 20 characters
+    "! @parameter msgno  | the message number, at most three digits
+    "! @parameter v1     | the first variable of the message; cut to 50 characters
+    "! @parameter v2     | the second variable; cut to 50 characters
+    "! @parameter v3     | the third variable; cut to 50 characters
+    "! @parameter v4     | the fourth variable; cut to 50 characters
+    "! @parameter langu  | the language as the one-character key sy-langu holds (`E`, `D`); initial reads the logon language
+    "! @parameter result | the text with the variables in their places; never empty
     CLASS-METHODS text_get
       IMPORTING
         msgid         TYPE clike
@@ -4228,6 +5515,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! existed) - that commits the caller's open work too; abap_false
     "! leaves it to the caller, and the mail leaves with the caller's
     "! commit.
+    "! Also raises when to, cc and bcc hold no address at all. On-premise
+    "! the mail is flagged to be sent immediately, and an attachment
+    "! whose extension is missing or longer than 3 characters gets the
+    "! type BIN.
+    "! @parameter to          | the recipient addresses, separated by ; or , - may be empty when cc or bcc holds an address
+    "! @parameter subject     | the subject; on-premise the document keeps 50 characters, a longer one goes on the mail where the release can
+    "! @parameter body        | the text - plain text with a newline between its lines, or with html the HTML source
+    "! @parameter html        | abap_true sends the body as HTML (text/html); abap_false (default) as plain text
+    "! @parameter sender      | the sender address; initial: the current user on-premise, the configured default sender on ABAP Cloud
+    "! @parameter with_commit | COMMIT WORK AND WAIT after sending on-premise - abap_false for a caller that must not commit; not used on ABAP Cloud
+    "! @parameter cc          | the copy recipients, separated by ; or ,
+    "! @parameter bcc         | the blind copy recipients, separated by ; or ,
+    "! @parameter attachments | per file name with its extension, content and mime_type; on-premise the extension gives the type, not mime_type
+    "! @parameter result      | on-premise what CL_BCS - SEND returns; on ABAP Cloud abap_false when a recipient came back with status E
     CLASS-METHODS mail_send
       IMPORTING
         !to           TYPE string
@@ -4242,8 +5543,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! The name of the job started - job_get_status needs its count as
-    "! well, which job_submit returns.
+    "! Starts a report as a background job and returns the name of the job.
+    "! job_get_status needs its count as well, which job_submit returns.
+    "! Works as job_submit with these four parameters. Raises when the
+    "! job cannot be opened, submitted or closed - and always on ABAP
+    "! Cloud, where job_submit needs a job template that this method
+    "! cannot pass.
+    "! @parameter report          | the report the job runs, passed as given
+    "! @parameter variant         | the variant of the report; initial runs it without one
+    "! @parameter start_immediate | abap_true (default) starts the job at once; abap_false only schedules it, without a start
+    "! @parameter job_name        | the name of the job; initial: JOB_ followed by date and time
+    "! @parameter result          | the name of the job
     CLASS-METHODS job_submit_report
       IMPORTING
         report          TYPE clike
@@ -4286,17 +5596,35 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! where a COMMIT WORK may follow - in a RAP business object that is the
     "! late save phase.
     "! <br/>start_date / start_time: the job starts then instead of at once
-    "! (start_immediate is then ignored), read in the time zone of
-    "! time_get_zone_local; without either and without start_immediate a
-    "! Standard ABAP job is only scheduled, on ABAP Cloud the call raises.
+    "! (start_immediate is then ignored) - on ABAP Cloud read in the time
+    "! zone of time_get_zone_local, on Standard ABAP passed to JOB_CLOSE as
+    "! given, with sy-datum as today; without either and without
+    "! start_immediate a Standard ABAP job is only scheduled, on ABAP Cloud
+    "! the call raises.
     "! <br/>A period repeats the job from its start. Standard ABAP: minutes,
     "! hours, days, weeks, months - more than one adds up. ABAP Cloud: days
     "! or weeks only (periodic_granularity D or W; a weekly job runs on the
     "! weekday of its start) - minutes, hours, months and more than one unit
     "! raise.
-    "! @parameter template | ABAP Cloud: the job template to schedule
-    "! @parameter job_text | ABAP Cloud: the description of the job
-    "! @parameter t_param  | ABAP Cloud: the parameter values of the template
+    "! Standard ABAP: the step is submitted with the current user as its
+    "! authorization user. ABAP Cloud: a template name longer than 40
+    "! characters and a t_param row without a name raise; job_text is cut
+    "! to 120 characters.
+    "! @parameter report          | the report the job runs on Standard ABAP, passed as given; ignored on ABAP Cloud
+    "! @parameter variant         | the variant of the report on Standard ABAP; initial runs it without one
+    "! @parameter start_immediate | abap_true (default) starts the job at once; not used when start_date or start_time is given
+    "! @parameter job_name        | the name of the job on Standard ABAP; initial: JOB_ followed by date and time
+    "! @parameter start_date      | the date the job starts; initial with a start_time: today
+    "! @parameter start_time      | the time the job starts; initial with a start_date: 00:00:00
+    "! @parameter period_minutes  | repeat every n minutes; 0 none; raises on ABAP Cloud
+    "! @parameter period_hours    | repeat every n hours; 0 none; raises on ABAP Cloud
+    "! @parameter period_days     | repeat every n days; 0 none; on ABAP Cloud 999 at most and not together with weeks
+    "! @parameter period_weeks    | repeat every n weeks; 0 none; on ABAP Cloud 999 at most and not together with days
+    "! @parameter period_months   | repeat every n months; 0 none; raises on ABAP Cloud
+    "! @parameter template        | ABAP Cloud: the job template to schedule
+    "! @parameter job_text        | ABAP Cloud: the description of the job
+    "! @parameter t_param         | ABAP Cloud: the parameter values of the template
+    "! @parameter result          | jobname and jobcount of the job
     CLASS-METHODS job_submit
       IMPORTING
         report          TYPE clike
@@ -4321,6 +5649,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! pass it. nr_subobject and toyear: the subobject and the year of an
     "! object that depends on them (a company code, a fiscal year), passed
     "! on as SUBOBJECT and TOYEAR.
+    "! Every call takes one number from the interval. Raises when the
+    "! number range refuses the call, e.g. for an object or interval it
+    "! does not know. The return code of the interval (warning level,
+    "! last number) is not returned - numrange_get has it.
+    "! @parameter object       | the number range object (SNRO), at most 10 characters - longer is cut
+    "! @parameter subobject    | the number of the interval, two characters, default 01 - not the subobject of the object
+    "! @parameter nr_subobject | the subobject of the object, at most 6 characters; initial: the object has none
+    "! @parameter toyear       | the to-year of the interval, four digits; initial: the object does not depend on a year
+    "! @parameter result       | the number as the interval gives it, as text without surrounding blanks
     CLASS-METHODS numrange_get_next
       IMPORTING
         object        TYPE clike
@@ -4344,6 +5681,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! level is reached, 2 the last number was given, 3 fewer than
     "! quantity were left. object, subobject, nr_subobject and toyear as
     "! in numrange_get_next.
+    "! Every call takes the numbers from the interval. Raises for a
+    "! quantity below 1 and when the number range refuses the call, e.g.
+    "! for an object or interval it does not know.
+    "! @parameter object       | the number range object (SNRO), at most 10 characters - longer is cut
+    "! @parameter subobject    | the number of the interval, two characters, default 01 - not the subobject of the object
+    "! @parameter nr_subobject | the subobject of the object, at most 6 characters; initial: the object has none
+    "! @parameter toyear       | the to-year of the interval, four digits; initial: the object does not depend on a year
+    "! @parameter quantity     | how many numbers to take, at least 1 - 0 or a negative number raises
+    "! @parameter result       | number, returned_quantity and returncode as described above, the texts without surrounding blanks
     CLASS-METHODS numrange_get
       IMPORTING
         object        TYPE clike
@@ -4372,7 +5718,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The intervals of number range objects with their current numbers
     "! (NRIV) - what SNRO / SNUM show. t_object selects the objects as a
-    "! select-option. max_rows 0 reads all. Not on ABAP Cloud.
+    "! select-option. max_rows 0 or less reads all. Not on ABAP Cloud.
+    "! Raises on ABAP Cloud and when the read of NRIV fails. Read only,
+    "! and without an authorization check.
+    "! @parameter t_object | ranges on the name of the object (sign, option, low, high); empty selects every object
+    "! @parameter max_rows | the most rows to read, default 500; 0 or a negative number reads all
+    "! @parameter result   | one row per interval, sorted by object, subobject, interval and to-year; empty when nothing matches
     CLASS-METHODS numrange_get_intervals
       IMPORTING
         t_object      TYPE ty_t_range OPTIONAL
@@ -4380,7 +5731,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_numrange_interval.
 
-    "! Change documents of an object class and object id, with positions
+    "! Change documents of an object class and object id, with positions.
+    "! Never raises for an object without a change in the interval: the
+    "! result is empty. Raises when the read itself fails - a failed read
+    "! is no empty history. Read only, and without an authorization check
+    "! of its own.
+    "! @parameter objectclass | the change document object (the object class), at most 15 characters, written as stored - it is not upper-cased
+    "! @parameter objectid    | the id of the changed object as the change document has it, at most 90 characters
+    "! @parameter date_from   | the first day of change to read; default 19000101, everything from the start
+    "! @parameter date_to     | the last day of change to read; default 99991231, everything up to now
+    "! @parameter result      | one row per changed field with number, user, date, time, table, field, old and new value; empty when nothing changed
     CLASS-METHODS changdoc_read
       IMPORTING
         objectclass   TYPE clike
@@ -4392,7 +5752,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== Source Code / Dev Tools ==========
 
-    "! Source lines of a method of a class
+    "! Source lines of a method of a class.
+    "! Reads through XCO and, when that fails, from the class source of
+    "! the workbench (CL_OO_FACTORY). There the result has no METHOD and
+    "! no ENDMETHOD line and is empty for a method the class does not
+    "! have.
+    "! @parameter iv_classname  | the name of the class, upper or lower case
+    "! @parameter iv_methodname | the name of the method, upper or lower case
+    "! @parameter result        | the lines of the method body; empty when the class source has no such method
     CLASS-METHODS source_get_method
       IMPORTING
         iv_classname  TYPE clike
@@ -4400,7 +5767,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Source of a method as one text, the leading comment column removed
+    "! Source of a method as one text, the first character of every line removed
+    "! @parameter iv_classname  | the name of the class, upper or lower case
+    "! @parameter iv_methodname | the name of the method, upper or lower case
+    "! @parameter result        | every line without its first character and ended by a newline; empty when the method is not found
     CLASS-METHODS source_get_method2
       IMPORTING
         iv_classname  TYPE clike
@@ -4408,12 +5778,17 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The file types a code editor control knows
+    "! The file types a code editor control knows.
+    "! Never raises: the list is fixed in the code.
+    "! @parameter result | the names, e.g. abap, json, xml; every entry but the first has a leading blank
     CLASS-METHODS source_get_file_types
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Joins source lines to one text, the leading comment column removed
+    "! Joins source lines to one text, the leading comment column removed.
+    "! Never raises.
+    "! @parameter it_source | the source lines; the first character of every line is dropped, whatever it is
+    "! @parameter result    | every line ended by a newline; empty for no lines
     CLASS-METHODS source_method_to_file
       IMPORTING
         it_source     TYPE string_table
@@ -4422,14 +5797,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== Calendar / Workdays ==========
 
-    "! Day of the week of a date, 1 (Monday) to 7 (Sunday)
+    "! Day of the week of a date, 1 (Monday) to 7 (Sunday).
+    "! Never raises. Plain date arithmetic, no calendar of the system is
+    "! read.
+    "! @parameter date | a valid date - it is not checked, an initial one gives a number without meaning
     CLASS-METHODS cal_get_weekday
       IMPORTING
         !date         TYPE d
       RETURNING
         VALUE(result) TYPE i.
 
-    "! True if the date is a Saturday or Sunday
+    "! True if the date is a Saturday or Sunday.
+    "! Never raises. Plain date arithmetic, no factory or holiday
+    "! calendar is read.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | abap_true for Saturday and Sunday, abap_false for Monday to Friday; holidays are not looked at
     CLASS-METHODS cal_is_weekend
       IMPORTING
         !date         TYPE d
@@ -4439,6 +5821,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The ISO 8601 week of the date (1 to 53): weeks start on Monday, the
     "! first week of a year is the one with its first Thursday - the
     "! 31.12.2024 is in week 1 (of 2025), the 01.01.2027 in week 53 (of 2026).
+    "! Never raises. The year of the week comes from cal_get_week_year.
+    "! @parameter date | a valid date - it is not checked, an initial one gives a number without meaning
     CLASS-METHODS cal_get_week
       IMPORTING
         !date         TYPE d
@@ -4447,6 +5831,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The year the ISO 8601 week of the date belongs to (cal_get_week) -
     "! around New Year not always the year of the date.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | the year as a number, the year of the Thursday of the week: 2025 for the 31.12.2024
     CLASS-METHODS cal_get_week_year
       IMPORTING
         !date         TYPE d
@@ -4454,6 +5841,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE i.
 
     "! The quarter of the date, 1 to 4.
+    "! Never raises. Calendar quarters, no fiscal year variant is read.
+    "! @parameter date   | a valid date - it is not checked, an initial one gives 0
+    "! @parameter result | 1 for January to March, 2 for April to June, 3 for July to September, 4 for October to December
     CLASS-METHODS cal_get_quarter
       IMPORTING
         !date         TYPE d
@@ -4461,20 +5851,29 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE i.
 
     "! The number of the day in its year, 1 to 366.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | 1 for the first of January, 365 or 366 for the 31st of December
     CLASS-METHODS cal_get_day_of_year
       IMPORTING
         !date         TYPE d
       RETURNING
         VALUE(result) TYPE i.
 
-    "! First day of the month of a date
+    "! First day of the month of a date.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | the date with the day set to 01, year and month unchanged
     CLASS-METHODS cal_get_first_day_of_month
       IMPORTING
         !date         TYPE d
       RETURNING
         VALUE(result) TYPE d.
 
-    "! Last day of the month of a date
+    "! Last day of the month of a date.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | the last calendar day of the same month, the 29.02. in a leap year
     CLASS-METHODS cal_get_last_day_of_month
       IMPORTING
         !date         TYPE d
@@ -4482,6 +5881,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE d.
 
     "! The Monday of the date's week.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | the Monday on or before the date - the date itself for a Monday; it can lie in the month or year before
     CLASS-METHODS cal_get_first_day_of_week
       IMPORTING
         !date         TYPE d
@@ -4489,6 +5891,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE d.
 
     "! The Sunday of the date's week.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter result | the Sunday on or after the date - the date itself for a Sunday; it can lie in the next month or year
     CLASS-METHODS cal_get_last_day_of_week
       IMPORTING
         !date         TYPE d
@@ -4498,6 +5903,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The date months later (earlier for a negative number). A day the
     "! target month does not have becomes its last day: 31.01. + 1 month is
     "! the 28th or 29th of February.
+    "! Never raises.
+    "! @parameter date   | a valid date - it is not checked
+    "! @parameter months | the number of months; negative goes back, 0 returns the date unchanged
+    "! @parameter result | the same day of the target month, or its last day when the month is shorter
     CLASS-METHODS cal_add_months
       IMPORTING
         !date         TYPE d
@@ -4507,7 +5916,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The periods (YYYYMM) of the last months months before the month of
     "! date, the oldest first - with with_current the month of date is the
-    "! last of them. For the 15.03.2024 and three months: 202312, 202401, 202402
+    "! last of them. For the 15.03.2024 and three months: 202312, 202401, 202402.
+    "! Never raises. Calendar months, no fiscal year variant is read.
+    "! @parameter date         | a valid date - only its year and month count
+    "! @parameter months       | how many periods to return; 0 or a negative number gives an empty table
+    "! @parameter with_current | abap_true: the periods end with the month of date; abap_false (default): with the month before it
+    "! @parameter result       | one text YYYYMM per month, as many as months, the oldest first; empty for months 0 or less
     CLASS-METHODS cal_get_periods
       IMPORTING
         !date         TYPE d
@@ -4519,6 +5933,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The full years from date_from to date_to - an age. Born on the
     "! 29.02.2020, the first year is not full on 28.02.2021, it is on
     "! 01.03.2021. Negative when date_to is before date_from.
+    "! Never raises.
+    "! @parameter date_from | the start, e.g. the date of birth - a valid date, it is not checked
+    "! @parameter date_to   | the end, e.g. today - a valid date, it is not checked
+    "! @parameter result    | the whole years; 0 within the first year and for equal dates
     CLASS-METHODS cal_get_years_between
       IMPORTING
         !date_from    TYPE d
@@ -4526,7 +5944,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE i.
 
-    "! True if the date is a working day of the factory calendar
+    "! True if the date is a working day (Monday to Friday).
+    "! Raises when calendar_id is given: no factory calendar is read yet,
+    "! a working day is every Monday to Friday. For public holidays see
+    "! cal_is_holiday.
+    "! @parameter date        | a valid date - it is not checked
+    "! @parameter calendar_id | leave it initial - any value raises, a factory calendar is not implemented yet
+    "! @parameter result      | abap_true for Monday to Friday, abap_false for Saturday and Sunday; a public holiday counts as a working day
     CLASS-METHODS cal_is_workday
       IMPORTING
         !date         TYPE d
@@ -4534,7 +5958,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Adds working days of the factory calendar to a date
+    "! Adds working days (Monday to Friday) to a date.
+    "! Raises when calendar_id is given and days is not 0: no factory
+    "! calendar is read yet, a working day is every Monday to Friday and
+    "! public holidays count as working days.
+    "! @parameter date        | the date to start from; it is not counted and may be a weekend - a valid date, it is not checked
+    "! @parameter days        | the working days to go; negative goes back, 0 returns the date unchanged, a weekend too
+    "! @parameter calendar_id | leave it initial - any value raises, a factory calendar is not implemented yet
+    "! @parameter result      | a Monday to Friday that many working days away; the date itself for days 0
     CLASS-METHODS cal_add_workdays
       IMPORTING
         !date         TYPE d
@@ -4543,7 +5974,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE d.
 
-    "! Number of working days between two dates
+    "! Number of working days between two dates.
+    "! Raises for a date that is initial or not a day of the calendar
+    "! (20240230), and when calendar_id is given and the dates differ: no
+    "! factory calendar is read yet, public holidays count as working
+    "! days.
+    "! @parameter date_from   | the start, itself not counted; an initial or invalid date raises
+    "! @parameter date_to     | the end, counted when it is a working day; may lie before date_from; an initial or invalid date raises
+    "! @parameter calendar_id | leave it initial - any value raises, a factory calendar is not implemented yet
+    "! @parameter result      | the Mondays to Fridays after date_from up to and including date_to; never negative, 0 for equal dates
     CLASS-METHODS cal_count_workdays
       IMPORTING
         !date_from    TYPE d
@@ -4566,7 +6005,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! number cell; a date (YYYY-MM-DD), a time (HH:MM:SS) and everything
     "! else are text; a table, a structure or a reference stays empty. No
     "! abap2xlsx, no XCO - CL_ABAP_ZIP only, so it runs on every release
-    "! down to 7.02 and on ABAP Cloud
+    "! down to 7.02 and on ABAP Cloud.
+    "! Raises when the archive cannot be built with CL_ABAP_ZIP or a text
+    "! cannot be converted to UTF-8. An initial date and an empty text
+    "! give an empty cell.
+    "! @parameter val    | the internal table; a structured line gives a column per component, an elementary line the one column TABLE_LINE
+    "! @parameter result | the workbook as bytes; an empty table gives the header row only
     CLASS-METHODS conv_get_xlsx_by_itab
       IMPORTING
         val           TYPE ANY TABLE
@@ -4578,20 +6022,30 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! class cannot call the class that calls it. Kept so that a caller of
     "! the old signature still activates; nothing in the catalog or its
     "! consumers calls it.
+    "! @parameter val    | not read - the method raises first
+    "! @parameter result | never filled
     CLASS-METHODS conv_get_itab_by_xlsx
       IMPORTING
         val    TYPE xstring
       EXPORTING
         result TYPE REF TO data.
 
-    "! Packs files (name, content) into a ZIP archive
+    "! Packs files (name, content) into a ZIP archive.
+    "! Raises when CL_ABAP_ZIP is missing or cannot build the archive.
+    "! @parameter files  | one row per file: name is the file name in the archive, content its bytes
+    "! @parameter result | the bytes of the archive
     CLASS-METHODS zip_pack
       IMPORTING
         !files        TYPE ty_t_zip_file
       RETURNING
         VALUE(result) TYPE xstring.
 
-    "! Unpacks a ZIP archive into files (name, content)
+    "! Unpacks a ZIP archive into files (name, content).
+    "! Raises ZIP_PARSE_ERROR for data that does not start with PK, for a
+    "! broken archive and when one file cannot be unpacked - then no file
+    "! comes back at all.
+    "! @parameter val    | the bytes of the archive, starting with PK
+    "! @parameter result | one row per file with name and content; empty for an archive without files
     CLASS-METHODS zip_unpack
       IMPORTING
         !val          TYPE xstring
@@ -4601,6 +6055,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A ZIP archive opened, its files unpacked one at a time with
     "! zip_get( ) - for an archive of which a few files are read. Raises,
     "! like zip_unpack( ), for data that is no ZIP archive.
+    "! @parameter val    | the bytes of the archive, starting with PK
+    "! @parameter result | the opened archive (a CL_ABAP_ZIP instance) - pass it to zip_names and zip_get
     CLASS-METHODS zip_load
       IMPORTING
         !val          TYPE xstring
@@ -4608,6 +6064,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO object.
 
     "! the names of the files of an archive opened with zip_load( )
+    "! @parameter zip    | the object zip_load returned
+    "! @parameter result | one row per file, as the archive names it; empty for an archive without files
     CLASS-METHODS zip_names
       IMPORTING
         !zip          TYPE REF TO object
@@ -4616,6 +6074,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! one file of an archive opened with zip_load( ), unpacked - raises
     "! for a name the archive does not have, or a file that cannot be unpacked
+    "! @parameter zip    | the object zip_load returned
+    "! @parameter name   | the name exactly as zip_names gives it
+    "! @parameter result | the bytes of the file
     CLASS-METHODS zip_get
       IMPORTING
         !zip          TYPE REF TO object
@@ -4648,7 +6109,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! there on every release down to 7.02 and released on ABAP Cloud, and
     "! this class is the only one that names it. A text of blanks only
     "! arrives where it is all an element holds; the indentation between
-    "! two elements is not reported
+    "! two elements is not reported.
+    "! Raises when the reader cannot be created (XML_READER_ERROR). XML
+    "! that is not well-formed raises in xml_reader_next.
+    "! @parameter val    | the XML document as bytes
+    "! @parameter result | the handle to pass to xml_reader_next
     CLASS-METHODS xml_reader_create
       IMPORTING
         val           TYPE xstring
@@ -4658,7 +6123,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The next node of the document: an element opening (name, and its
     "! attributes when t_attribute is asked for), its text (value) or its
     "! end (name). Names come without their namespace prefix. kind is
-    "! initial (cs_xml_node-end) behind the last node
+    "! initial (cs_xml_node-end) behind the last node.
+    "! Raises when the document is not well-formed XML or reader is no
+    "! bound handle of xml_reader_create (XML_READER_ERROR). All four
+    "! results are cleared first.
+    "! @parameter reader      | the handle from xml_reader_create
+    "! @parameter kind        | a value of cs_xml_node: open, close or value - or end (initial) behind the last node
+    "! @parameter name        | the element name for open and close; empty for a value
+    "! @parameter value       | the text for kind value; empty otherwise
+    "! @parameter t_attribute | name and value of each attribute of an opening element; only read when it is asked for
     CLASS-METHODS xml_reader_next
       IMPORTING
         reader      TYPE REF TO object
@@ -4670,14 +6143,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! DEFLATE (RFC 1951) of bytes, without any header - what CL_ABAP_GZIP
     "! writes. The class is released on ABAP Cloud and there on every
-    "! release down to 7.02
+    "! release down to 7.02.
+    "! Raises when CL_ABAP_GZIP is missing or fails.
+    "! @parameter val    | the bytes to compress
+    "! @parameter result | the raw DEFLATE data, without header and checksum - for a zlib stream see zlib_compress
     CLASS-METHODS gzip_compress
       IMPORTING
         val           TYPE xstring
       RETURNING
         VALUE(result) TYPE xstring.
 
-    "! The bytes of a DEFLATE stream (RFC 1951, no header)
+    "! The bytes of a DEFLATE stream (RFC 1951, no header).
+    "! Raises when CL_ABAP_GZIP is missing or cannot decompress the
+    "! bytes.
+    "! @parameter val    | raw DEFLATE data without header and checksum - for a zlib stream see zlib_decompress
+    "! @parameter result | the decompressed bytes
     CLASS-METHODS gzip_decompress
       IMPORTING
         val           TYPE xstring
@@ -4686,7 +6166,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! A zlib stream (RFC 1950): the two header bytes 78 9C, the DEFLATE
     "! data and the Adler-32 of the input. This is what a PDF stream with
-    "! the filter FlateDecode and the IDAT chunks of a PNG hold
+    "! the filter FlateDecode and the IDAT chunks of a PNG hold.
+    "! Raises when CL_ABAP_GZIP is missing or fails, as gzip_compress
+    "! does.
+    "! @parameter val    | the bytes to compress
+    "! @parameter result | the zlib stream
     CLASS-METHODS zlib_compress
       IMPORTING
         val           TYPE xstring
@@ -4694,7 +6178,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE xstring.
 
     "! The bytes of a zlib stream (RFC 1950). The checksum at its end is
-    "! not verified
+    "! not verified.
+    "! Raises for fewer than 6 bytes, for a header that is no zlib header
+    "! and for DEFLATE data that cannot be decompressed. A preset
+    "! dictionary id in the header is skipped, the dictionary itself is
+    "! not used.
+    "! @parameter val    | the whole stream: the two header bytes, the DEFLATE data and the four bytes of the checksum
+    "! @parameter result | the decompressed bytes; empty when the stream holds no data between header and checksum
     CLASS-METHODS zlib_decompress
       IMPORTING
         val           TYPE xstring
@@ -4702,7 +6192,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE xstring.
 
     "! Adler-32 of bytes, as four bytes in network byte order - the
-    "! checksum that ends a zlib stream. Plain ABAP
+    "! checksum that ends a zlib stream. Plain ABAP.
+    "! Never raises.
+    "! @parameter val    | the bytes; may be empty
+    "! @parameter result | four bytes; 00000001 for no bytes
     CLASS-METHODS hash_adler32
       IMPORTING
         val           TYPE xstring
@@ -4713,7 +6206,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The Unicode code points of a text, one row per character. A
     "! character outside the Basic Multilingual Plane, which a string
-    "! holds as two UTF-16 code units, is one row
+    "! holds as two UTF-16 code units, is one row.
+    "! Raises when the system has neither of the two classes that convert
+    "! a text to UTF-8.
+    "! @parameter val    | the text
+    "! @parameter result | the code points as numbers (`A` is 65), in the order of the characters; empty for an empty text
     CLASS-METHODS c_get_codepoints
       IMPORTING
         val           TYPE clike
@@ -4739,14 +6236,26 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         alias          TYPE string,
       END OF ty_s_user_info.
 
-    "! Escapes a text for HTML
+    "! Escapes a text for HTML.
+    "! Escapes the ampersand, both angle brackets, the double quote and
+    "! the single quote - as the entities amp, lt, gt and quot and the
+    "! character reference #39. Never raises.
+    "! @parameter val    | the text
+    "! @parameter result | the text with the five characters escaped; a line break and every other character stay as they are
     CLASS-METHODS c_escape_html
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Escapes a text for a JSON string
+    "! Escapes a text for a JSON string.
+    "! Escapes the backslash, the double quote, LF, CR, TAB and every
+    "! other control character below U+0020, each as its JSON backslash
+    "! sequence; the slash and characters outside ASCII stay. Never
+    "! raises: on a system without a codepage API the other control
+    "! characters pass unescaped.
+    "! @parameter val    | the text
+    "! @parameter result | the content of the JSON string, without the quotes around it
     CLASS-METHODS c_escape_json
       IMPORTING
         val           TYPE clike
@@ -4756,6 +6265,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Escape a text for a JavaScript string literal in a script - single-
     "! or double-quoted alike: backslash, both quotes, CR and LF, and `</`
     "! so the text cannot end an inline script element.
+    "! Everything else stays as it is, a tab and the other control
+    "! characters included. Never raises.
+    "! @parameter val    | the text
+    "! @parameter result | the content of the literal, without the quotes around it
     CLASS-METHODS c_escape_js
       IMPORTING
         val           TYPE clike
@@ -4767,6 +6280,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! normalization would turn them into blanks), and the control
     "! characters XML 1.0 forbids outright dropped. Degrades when the
     "! codepage API is missing - see the method.
+    "! The two non-characters U+FFFE and U+FFFF are dropped as well.
+    "! Never raises: on a system without a codepage API the forbidden
+    "! characters are not dropped, everything else is escaped all the
+    "! same.
+    "! @parameter val    | the text
+    "! @parameter result | the escaped value, without quotes around it; the apostrophe stays as it is
     CLASS-METHODS c_escape_xml
       IMPORTING
         val           TYPE clike
@@ -4780,6 +6299,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! escaped reference stays what it was (`&amp;lt;` is `&lt;`). A
     "! reference it does not know, or one that names no character XML
     "! allows, stays as it is written.
+    "! Never raises: on a system without a codepage API a character
+    "! reference stays as it is written, the five named entities are
+    "! resolved all the same.
+    "! @parameter val    | the escaped text; the names of the entities count in lower case only, the x of a hex reference in either case
+    "! @parameter result | val as it is when it holds no reference
     CLASS-METHODS c_unescape_xml
       IMPORTING
         val           TYPE clike
@@ -4788,6 +6312,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The characters of val that occur in allowed, in their order - an
     "! allow-list strip for a value that is reflected back somewhere.
+    "! @parameter val     | the text to strip
+    "! @parameter allowed | the characters to keep, as one text (`0123456789`), upper and lower case as written; trailing blanks of a c field do not count
+    "! @parameter result  | empty when val is empty or none of its characters is allowed
     CLASS-METHODS c_filter_chars
       IMPORTING
         val           TYPE clike
@@ -4797,6 +6324,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! val up to the first occurrence of sub - val itself when sub does
     "! not occur (unlike substring_before( ), which answers empty then).
+    "! @parameter val    | the text
+    "! @parameter sub    | the text to cut at, upper and lower case as written; it is not part of the result
+    "! @parameter result | empty when val begins with sub
     CLASS-METHODS c_cut_at
       IMPORTING
         val           TYPE clike
@@ -4804,7 +6334,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Edit distance between two texts
+    "! Edit distance between two texts.
+    "! Upper and lower case differ. An empty text gives the length of the
+    "! other one.
+    "! @parameter val1   | the first text; a c field counts without its trailing blanks
+    "! @parameter val2   | the second text
+    "! @parameter result | the number of characters to insert, delete or replace to get from one text to the other; 0 for equal texts
     CLASS-METHODS c_levenshtein
       IMPORTING
         val1          TYPE clike
@@ -4813,13 +6348,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE i.
 
     "! Percent-encodes a text for a URL
+    "! @parameter val    | one value or one path segment - not a whole URL, its slashes and colons are encoded too
+    "! @parameter result | the characters A-Z a-z 0-9 - _ . ~ stay, everything else is %XX per UTF-8 byte; a blank is %20, not a plus sign
     CLASS-METHODS url_encode
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Decodes a percent-encoded text
+    "! Decodes a percent-encoded text.
+    "! A plus sign becomes a blank, as in a form field - for data where a
+    "! plus stays a plus see url_unescape_x. A malformed escape does not
+    "! raise, it stays as written.
+    "! @parameter val    | the encoded text; a plus sign is read as a blank
+    "! @parameter result | the text; an escape that is not two hex digits or whose bytes are no UTF-8 stays as it was written
     CLASS-METHODS url_decode
       IMPORTING
         val           TYPE clike
@@ -4830,6 +6372,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! `https://host[:port]` or the protocol-relative `//host` - and ``
     "! for a relative one, for one without a host and for one carrying
     "! userinfo. The scheme comes back lower-cased.
+    "! Never raises. Any other scheme than http or https gives `` as
+    "! well, and host and port come back as written.
+    "! @parameter val | the URL; only http and https count as a scheme, in upper or lower case
     CLASS-METHODS url_get_origin
       IMPORTING
         val           TYPE clike
@@ -4840,6 +6385,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! lower-cased, scheme and path/query/fragment dropped, a default port
     "! (:443, :80) dropped too - so two spellings of one authority compare
     "! equal.
+    "! Never raises. Userinfo in front of the host is not removed.
+    "! @parameter val    | an Origin or Referer URL with its scheme, or a bare Host value
+    "! @parameter result | host[:port] in lower case; empty for an empty val
     CLASS-METHODS url_get_authority
       IMPORTING
         val           TYPE clike
@@ -4849,6 +6397,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Whether an If-None-Match header matches the current ETag - RFC 7232
     "! weak comparison over a list, `*`, and the `-gzip` suffix Apache's
     "! mod_deflate writes into a tag (see the method).
+    "! Never raises.
+    "! @parameter if_none_match | the header as received: one tag, a list separated by commas, or *; a W/ in front of a tag is ignored
+    "! @parameter etag          | the current ETag with its quotes and without W/ in front
+    "! @parameter result        | abap_true when one tag of the header matches; abap_false also when the header or the ETag is empty
     CLASS-METHODS http_check_etag_match
       IMPORTING
         if_none_match TYPE clike
@@ -4856,7 +6408,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! True if the text matches the regular expression
+    "! True if the text matches the regular expression.
+    "! An invalid pattern raises - an exception of the system, not
+    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! on ABAP Cloud when a PCRE expression cannot be created there.
+    "! @parameter val    | the text; it has to match as a whole, not only a part of it
+    "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
+    "! @parameter result | abap_true when the pattern matches the whole text
     CLASS-METHODS regex_match
       IMPORTING
         val           TYPE clike
@@ -4864,7 +6422,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! All matches of a regular expression in a text
+    "! All matches of a regular expression in a text.
+    "! An invalid pattern raises - an exception of the system, not
+    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! on ABAP Cloud when a PCRE expression cannot be created there.
+    "! @parameter val    | the text to search in
+    "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
+    "! @parameter result | the matched texts in the order they occur, a match of length zero left out; empty when nothing matches
     CLASS-METHODS regex_find_all
       IMPORTING
         val           TYPE clike
@@ -4872,7 +6436,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Replaces every match of a regular expression
+    "! Replaces every match of a regular expression.
+    "! An invalid pattern raises - an exception of the system, not
+    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! on ABAP Cloud when a PCRE expression cannot be created there.
+    "! @parameter val     | the text
+    "! @parameter regex   | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
+    "! @parameter new_val | the replacement, put in as it is written - a reference to a group ($1) is not resolved; empty takes the matches out
+    "! @parameter result  | val as it is when nothing matches; a match of length zero is not replaced
     CLASS-METHODS regex_replace_all
       IMPORTING
         val           TYPE clike
@@ -4881,19 +6452,29 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Creates a UUID, 36 characters with hyphens
+    "! Creates a UUID, 36 characters with hyphens.
+    "! Raises when no UUID can be created, as uuid_get_c32 does.
+    "! @parameter result | upper case, in the groups 8-4-4-4-12
     CLASS-METHODS uuid_get_c36
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Converts a UUID from 32 characters to 36 with hyphens
+    "! Converts a UUID from 32 characters to 36 with hyphens.
+    "! Raises INVALID_UUID_C32 when val is not 32 characters long. The
+    "! characters themselves are not checked.
+    "! @parameter val    | the UUID in 32 characters, upper or lower case; blanks around it are cut off
+    "! @parameter result | upper case, in the groups 8-4-4-4-12
     CLASS-METHODS uuid_conv_c32_to_c36
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Converts a UUID from 36 characters with hyphens to 32
+    "! Converts a UUID from 36 characters with hyphens to 32.
+    "! Raises INVALID_UUID_C36 when not exactly 32 characters are left
+    "! without the hyphens. The characters themselves are not checked.
+    "! @parameter val    | the UUID with hyphens, upper or lower case; one without hyphens passes too
+    "! @parameter result | 32 characters, upper case, without hyphens
     CLASS-METHODS uuid_conv_c36_to_c32
       IMPORTING
         val           TYPE clike
@@ -4905,14 +6486,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! characters and is post-processed there): a c22 from uuid_get_c22 does
     "! not convert back with uuid_conv_c22_to_c32, and the c22 of a c32 here
     "! differs from the kernel's for the same UUID - convert only between
-    "! the forms of these two methods
+    "! the forms of these two methods.
+    "! Raises INVALID_UUID_C32 when val is not 32 characters long.
+    "! @parameter val    | the UUID as 32 hex digits, upper or lower case; blanks around it are cut off
+    "! @parameter result | 22 characters
     CLASS-METHODS uuid_conv_c32_to_c22
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The inverse of uuid_conv_c32_to_c22 - same alphabet, see there
+    "! The inverse of uuid_conv_c32_to_c22 - same alphabet, see there.
+    "! Raises INVALID_UUID_C22 when val is not 22 characters long or
+    "! holds a character outside the alphabet.
+    "! @parameter val    | the 22 characters; a plus sign and a slash are read as - and _
+    "! @parameter result | the UUID as 32 hex digits
     CLASS-METHODS uuid_conv_c22_to_c32
       IMPORTING
         val           TYPE clike
@@ -4920,6 +6508,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Sum of a numeric field over all rows
+    "! @parameter tab       | an internal table of structures
+    "! @parameter fieldname | the component name, upper or lower case; it has to hold numbers
+    "! @parameter result    | the sum; 0 for an empty table and for a field the rows do not have
     CLASS-METHODS itab_sum_by
       IMPORTING
         tab           TYPE ANY TABLE
@@ -4928,6 +6519,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE decfloat34.
 
     "! The distinct values of a field
+    "! @parameter tab       | an internal table of structures
+    "! @parameter fieldname | the component name, upper or lower case
+    "! @parameter result    | each value once, as text, in the order of its first row; empty for a field the rows do not have
     CLASS-METHODS itab_distinct
       IMPORTING
         tab           TYPE ANY TABLE
@@ -4936,6 +6530,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! Sum of a numeric field per value of another field
+    "! @parameter tab      | an internal table of structures
+    "! @parameter group_by | the component whose values form the groups, upper or lower case
+    "! @parameter sum_by   | the numeric component to add up, upper or lower case
+    "! @parameter result   | n the group value as text, v its sum as text, in the order the groups first appear; empty for an unknown field
     CLASS-METHODS itab_group_sum_by
       IMPORTING
         tab           TYPE ANY TABLE
@@ -4963,6 +6561,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (divided by n - 1, initial for fewer than two values). The variation
     "! is the deviation divided by the absolute mean, initial when the mean
     "! is zero. An empty table gives an initial result
+    "! @parameter val    | an internal table whose line is one number, not a structure
+    "! @parameter sample | abap_true: the deviation of a sample (n - 1); default: of the population (n)
+    "! @parameter result | components count, sum, min, max, mean, deviation and variation
     CLASS-METHODS num_get_statistics
       IMPORTING
         val           TYPE ANY TABLE
@@ -4970,7 +6571,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_num_statistics.
 
-    "! Rounds a number to a number of decimals (half up by default)
+    "! Rounds a number to a number of decimals (half up by default).
+    "! Never raises. UP rounds away from zero and DOWN toward zero;
+    "! HALF_UP and HALF_DOWN decide the tie by the absolute value, so
+    "! -2.5 gives -3 and -2.
+    "! @parameter decimals | the decimals to keep; 0 and any negative value round to a whole number
+    "! @parameter mode     | one of HALF_UP, HALF_DOWN, HALF_EVEN, UP, DOWN, CEILING, FLOOR, upper or lower case; any other name rounds half up
+    "! @parameter result   | the rounded number; 0 without a sign when it rounds to zero
     CLASS-METHODS num_round
       IMPORTING
         val           TYPE decfloat34
@@ -4979,7 +6586,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE decfloat34.
 
-    "! MIME type for a file name by its extension
+    "! MIME type for a file name by its extension.
+    "! Never raises: an empty name, a name without a dot and an extension
+    "! that is not known all give application/octet-stream.
+    "! @parameter val    | the file name or a path, upper or lower case; what follows the last dot is the extension
+    "! @parameter result | the MIME type, never empty
     CLASS-METHODS file_get_mimetype
       IMPORTING
         val           TYPE clike
@@ -4989,27 +6600,44 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The file name of a path as a browser or an upload hands it over:
     "! what follows the last `/` or `\` (`C:\fakepath\report.xlsx` gives
     "! `report.xlsx`), the value itself when it has neither.
+    "! Never raises.
+    "! @parameter val    | the path or the file name
+    "! @parameter result | the file name; empty for a path that ends with a separator
     CLASS-METHODS file_get_name_by_path
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Converts a SAP language key (E) to the ISO code (EN)
+    "! Converts a SAP language key (E) to the ISO code in lower case (en).
+    "! Never raises: the result is empty for a key that is neither in the
+    "! built-in list nor in T002 (I_Language on ABAP Cloud), and when the
+    "! table cannot be read.
+    "! @parameter val    | the internal one-character language key (E, not EN), case-sensitive; blanks around it are ignored
+    "! @parameter result | the two-letter ISO code in lower case (en); empty when the key is not known
     CLASS-METHODS lang_sap_to_iso
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Converts an ISO language code (EN) to the SAP language key (E)
+    "! Converts an ISO language code (EN) to the SAP language key (E).
+    "! Never raises: the result is empty for a code that is neither in
+    "! the built-in list nor in T002 (I_Language on ABAP Cloud), and when
+    "! the table cannot be read.
+    "! @parameter val    | the two-letter ISO code, upper or lower case; blanks around it are ignored
+    "! @parameter result | the internal one-character language key; empty when the code is not known
     CLASS-METHODS lang_iso_to_sap
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Time zone of the current user
+    "! Time zone of the current user.
+    "! Never raises: asked from CL_ABAP_CONTEXT_INFO
+    "! (GET_USER_TIME_ZONE), from SY-ZONLO where that fails, empty when
+    "! neither answers.
+    "! @parameter result | the time zone key, e.g. CET; empty when the system gives none
     CLASS-METHODS time_get_user_timezone
       RETURNING
         VALUE(result) TYPE string.
@@ -5025,6 +6653,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Now in the user's time zone (or in tz): the date and time the user
     "! sees, not the system's - SY-DATUM and SY-UZEIT are the system time
     "! zone's, on ABAP Cloud UTC. timestampl: the same moment in UTC.
+    "! Raises for a tz of more than six characters and for one the
+    "! conversion does not know, as time_stampl_to_tz does.
+    "! @parameter tz     | an SAP time zone key (TTZZ, at most six characters, e.g. CET); initial: the zone of the user, UTC when the user has none
+    "! @parameter result | date and time in the zone, time_zone the zone used, timestampl the moment in UTC
     CLASS-METHODS time_get_user_now
       IMPORTING
         tz            TYPE clike OPTIONAL
@@ -5032,14 +6664,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_now.
 
     "! Now in UTC, whatever the system's and the user's time zone.
+    "! The same as time_get_user_now with tz UTC.
+    "! @parameter result | date and time in UTC, time_zone `UTC`, timestampl the same moment as a time stamp
     CLASS-METHODS time_get_utc_now
       RETURNING
         VALUE(result) TYPE ty_s_now.
 
+    "! Converts a UTC time stamp to the date and time of a time zone.
     "! tz: an SAP time zone key (TTZZ, at most six characters: `UTC`,
     "! `CET`, `EST`) - not an IANA name like Europe/Berlin. A zone that is
-    "! no key, or a conversion that fails, raises zabaputil_cx_util_util_error;
-    "! it returned an empty or wrong date and time.
+    "! no key, or a conversion that fails, raises zabaputil_cx_util_util_error
+    "! instead of returning an empty or wrong date and time. A time stamp
+    "! that is no valid point in time raises as well.
+    "! @parameter val  | the UTC time stamp to convert, e.g. of time_get_timestampl
+    "! @parameter tz   | the zone to show the time stamp in; whitespace around the key is trimmed
+    "! @parameter date | the date in tz; cleared at the start of the call
+    "! @parameter time | the time of day in tz; cleared at the start of the call
     CLASS-METHODS time_stampl_to_tz
       IMPORTING
         val  TYPE timestampl
@@ -5048,7 +6688,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         date TYPE d
         time TYPE t.
 
-    "! tz as in time_stampl_to_tz
+    "! Builds the UTC time stamp of a date and a time in a time zone.
+    "! tz as in time_stampl_to_tz.
+    "! Raises for a tz of more than six characters, for a zone that is no
+    "! key and for a date or time that is no valid one.
+    "! @parameter date   | the date in the zone tz
+    "! @parameter time   | the time of day in the zone tz
+    "! @parameter tz     | the zone date and time are given in; whitespace around the key is trimmed
+    "! @parameter result | the UTC time stamp of that moment
     CLASS-METHODS time_stampl_from_tz
       IMPORTING
         date          TYPE d
@@ -5059,9 +6706,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Name, e-mail, language, time zone and formats of a user - initial
     "! uname is the current one. On-premise every field is the given
-    "! user's (USR01, USR02, USER_ADDR, ADR6). ABAP Cloud only answers for
-    "! the current user: another uname raises zabaputil_cx_util_util_error -
-    "! the fields were the caller's under the other user's name.
+    "! user's (USR01, USR02, USER_ADDR, USREFUS, USR21, ADR6). ABAP Cloud
+    "! answers in full for the current user only: another uname does not
+    "! raise, what CL_ABAP_CONTEXT_INFO does not give for it stays empty -
+    "! date_format and decimal_format always.
+    "! On-premise a user that does not exist does not raise: every field
+    "! but uname stays empty.
+    "! @parameter uname  | the user name, upper or lower case; initial: the current user
+    "! @parameter result | date_format and decimal_format are the keys of the user master (USR01-DATFM, DCPFM); a field not found stays empty
     CLASS-METHODS context_get_user_info
       IMPORTING
         uname         TYPE clike OPTIONAL
@@ -5078,18 +6730,31 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Network address and terminal name of the current user session
     "! (TH_USER_INFO). Standard ABAP only.
+    "! Raises on ABAP Cloud and when TH_USER_INFO fails or cannot be
+    "! called.
+    "! @parameter result | address as the module gives it as text, else the IPv4 address as 1.2.3.4; a field the module does not have stays empty
     CLASS-METHODS context_get_terminal_info
       RETURNING
         VALUE(result) TYPE ty_s_terminal_info.
 
-    "! Number of decimals of a currency
+    "! Number of decimals of a currency.
+    "! Never raises: 2 for a currency without an entry, for an empty key
+    "! and when neither table can be read.
+    "! @parameter val    | the currency key, upper or lower case
+    "! @parameter result | the decimals of TCURX, of I_Currency where TCURX cannot be read; 2 when the currency has no entry
     CLASS-METHODS cur_get_decimals
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE i.
 
-    "! Converts an amount from the internal two-decimal form to the decimals of its currency
+    "! Converts an amount from the internal two-decimal form to the decimals of its currency.
+    "! Never raises: a currency the system does not list counts as two
+    "! decimals and leaves the amount unchanged.
+    "! @parameter val      | the amount as the database keeps it, with two decimals
+    "! @parameter currency | the currency key; read for its decimals only when decimals is negative; empty counts as two decimals
+    "! @parameter decimals | the decimals of the currency when the caller knows them; negative (default -1) reads them with cur_get_decimals
+    "! @parameter result   | val times 10 to the power of (2 - decimals); val unchanged for a currency with two decimals
     CLASS-METHODS cur_amount_to_external
       IMPORTING
         val           TYPE decfloat34
@@ -5098,7 +6763,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE decfloat34.
 
-    "! Converts an amount from the decimals of its currency to the internal two-decimal form
+    "! Converts an amount from the decimals of its currency to the internal two-decimal form.
+    "! Never raises: a currency the system does not list counts as two
+    "! decimals and leaves the amount unchanged.
+    "! @parameter val      | the amount with the decimals of its currency, as a user reads it
+    "! @parameter currency | the currency key; read for its decimals only when decimals is negative; empty counts as two decimals
+    "! @parameter decimals | the decimals of the currency when the caller knows them; negative (default -1) reads them with cur_get_decimals
+    "! @parameter result   | val divided by 10 to the power of (2 - decimals); val unchanged for a currency with two decimals
     CLASS-METHODS cur_amount_to_internal
       IMPORTING
         val           TYPE decfloat34
@@ -5111,6 +6782,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! conversion of I_UnitOfMeasure: value_SI = value * rate + additive
     "! value, so temperatures convert too; two units of different
     "! dimensions raise, as UNIT_CONVERSION_SIMPLE does on-premise.
+    "! Raises with UNIT_CONVERSION_FAILED also for a unit that does not
+    "! exist and, on ABAP Cloud, for one without an SI conversion rate.
+    "! On-premise the value passes through a binary float (type f).
+    "! @parameter val       | the value in unit_from
+    "! @parameter unit_from | the internal unit key, upper or lower case
+    "! @parameter unit_to   | the internal unit key, upper or lower case; written like unit_from it returns val unchanged, nothing is read
+    "! @parameter result    | the value in unit_to
     CLASS-METHODS unit_convert
       IMPORTING
         val           TYPE decfloat34
@@ -5125,6 +6803,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! cur_amount_* counterparts expect). On premise CONVERT_TO_LOCAL_CURRENCY,
     "! on ABAP Cloud CL_EXCHANGE_RATES=>CONVERT_TO_LOCAL_CURRENCY - both read
     "! TCURR with its factors and derived rates. Raises when there is no rate.
+    "! Every error of the conversion raises, not only a missing rate:
+    "! on-premise as CURRENCY_CONVERSION_FAILED with both currencies and
+    "! the date, on ABAP Cloud with the exception of the call as cause.
+    "! @parameter val           | the amount in currency_from as the database keeps it; rounded to two decimals before the conversion
+    "! @parameter currency_from | the currency key, upper or lower case
+    "! @parameter currency_to   | the currency key, upper or lower case; equal to currency_from it returns val unchanged, no rate is read
+    "! @parameter date          | the date the rate has to be valid on; initial: today
+    "! @parameter rate_type     | the exchange rate type, upper or lower case; default M
+    "! @parameter result        | the amount in currency_to as the database keeps it, with two decimals
     CLASS-METHODS currency_convert
       IMPORTING
         val           TYPE decfloat34
@@ -5143,6 +6830,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! shown with the unit's decimals, or without the zeros at its end
     "! when the unit is not known. decimals overrides both. A text, or a
     "! number of a type that is no number, comes back as it is.
+    "! Never raises. With a currency or a unit it reads their decimals
+    "! from the database (TCURX, else I_CURRENCY; T006, or
+    "! I_UNITOFMEASURE on ABAP Cloud).
+    "! @parameter val      | a date, a time, a number or a text holding a number; an initial date or an empty text gives an empty result
+    "! @parameter currency | the currency key, upper or lower case; a currency the system does not list counts as two decimals
+    "! @parameter unit     | the unit of measure, upper or lower case; only used when no currency is given
+    "! @parameter decimals | the decimals to show, at most 14; negative (default -1): by the currency, by the unit, else as the value has
+    "! @parameter result   | the text; empty for an initial date and for an empty text
     CLASS-METHODS conv_get_text_by_user
       IMPORTING
         val           TYPE any
@@ -5152,7 +6847,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Hash of a text as hex (SHA-256 by default)
+    "! Hash of a text as hex (SHA-256 by default).
+    "! Raises HASH_CALCULATION_FAILED for an algorithm the class does not
+    "! know and where the class is missing.
+    "! @parameter val       | the text, hashed as characters (CALCULATE_HASH_FOR_CHAR) - for the hash of bytes see hash_calculate_raw
+    "! @parameter algorithm | the name as CL_ABAP_MESSAGE_DIGEST knows it - MD5, SHA1, SHA256, ... - upper or lower case
+    "! @parameter result    | the hash in hex digits
     CLASS-METHODS hash_calculate
       IMPORTING
         val           TYPE clike
@@ -5161,7 +6861,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! The hash of bytes, as bytes - MD5, SHA1, SHA256, ... as
-    "! CL_ABAP_MESSAGE_DIGEST knows them; raises HASH_CALCULATION_FAILED
+    "! CL_ABAP_MESSAGE_DIGEST knows them; raises HASH_CALCULATION_FAILED.
+    "! It raises for an algorithm the class does not know and where the
+    "! class is missing.
+    "! @parameter algorithm | the name as CL_ABAP_MESSAGE_DIGEST knows it, upper or lower case
     CLASS-METHODS hash_calculate_raw
       IMPORTING
         val           TYPE xstring
@@ -5169,7 +6872,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE xstring.
 
-    "! HMAC of a text with a key as hex (SHA-256 by default)
+    "! HMAC of a text with a key as hex (SHA-256 by default).
+    "! Raises HMAC_CALCULATION_FAILED for an algorithm CL_ABAP_HMAC does
+    "! not know and where the class is missing - there is no fallback as
+    "! in hash_hmac_raw.
+    "! @parameter val       | the text to sign, passed as characters (CALCULATE_HMAC_FOR_CHAR)
+    "! @parameter key       | the key as text - its UTF-8 bytes are the key
+    "! @parameter algorithm | the digest as CL_ABAP_HMAC knows it (SHA256, SHA512, ...), upper or lower case
+    "! @parameter result    | the HMAC in hex digits
     CLASS-METHODS hash_hmac
       IMPORTING
         val           TYPE clike
@@ -5182,13 +6892,23 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! `bytes-h1-h2-h3`, three modular accumulators over the UTF-8
     "! bytes plus their count. Plain ABAP, so it downports and transpiles;
     "! `` where the byte conversion is unavailable.
+    "! Never raises.
+    "! @parameter val    | the text; may be empty
+    "! @parameter result | four decimal numbers joined by hyphens; 0-5381-17-104729 for an empty text
     CLASS-METHODS hash_checksum
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Sends a GET request to a URL and returns status, headers and body
+    "! Sends a GET request to a URL and returns status and body.
+    "! Raises when the HTTP client cannot be created, the request cannot
+    "! be sent or no answer comes back; an HTTP error status does not
+    "! raise. The headers of the response are not returned, and no
+    "! timeout is set.
+    "! @parameter url      | the absolute URL, with its query string
+    "! @parameter t_header | request header fields, name in n and value in v; empty sends none
+    "! @parameter result   | code and reason of the status and the body as text - an error status (404, 500) comes back here too
     CLASS-METHODS http_get
       IMPORTING
         url           TYPE clike
@@ -5196,7 +6916,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_http_response.
 
-    "! Sends a POST request with a body to a URL and returns status, headers and body
+    "! Sends a POST request with a body to a URL and returns status and body.
+    "! Raises when the HTTP client cannot be created, the request cannot
+    "! be sent or no answer comes back; an HTTP error status does not
+    "! raise. The headers of the response are not returned, and no
+    "! timeout is set.
+    "! @parameter url          | the absolute URL, with its query string
+    "! @parameter body         | the request body as text
+    "! @parameter content_type | sent as content-type unless t_header has one (spelled content-type or Content-Type); empty sends none
+    "! @parameter t_header     | request header fields, name in n and value in v; empty sends none but the content type
+    "! @parameter result       | code and reason of the status and the body as text - an error status (404, 500) comes back here too
     CLASS-METHODS http_post
       IMPORTING
         url           TYPE clike
@@ -5210,23 +6939,38 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! so a buffered customizing table shows a change at once and not only
     "! after the buffer synchronisation. Nothing happens on ABAP Cloud, which
     "! has no SBUF_GENERIC_RESET, nor for an unbuffered table.
+    "! Never raises: a failure of the reset is ignored. The name goes to
+    "! the function module as given - it is not converted to upper case,
+    "! and it is cut after 30 characters.
     "! @parameter val | the database table
     CLASS-METHODS db_reset_table_buffer
       IMPORTING
         val TYPE clike.
 
-    "! True if a database table of that name exists
+    "! True if a table, a view or another data type of that name exists.
+    "! Never raises: abap_false for an empty and for an unknown name.
+    "! @parameter val    | the name, upper or lower case; whitespace around it is ignored
+    "! @parameter result | abap_true when a data type of that name can be created - a table, a view, but also a structure; abap_false otherwise
     CLASS-METHODS db_check_table_exists
       IMPORTING
         val           TYPE clike
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    "! Reads the rows of a table or view named at runtime (SELECT *).
+    "! Raises for a name that is no table or view and when the SELECT
+    "! fails, e.g. for a where condition with an error. where is not
+    "! checked - never pass on what a user typed.
     "! check_auth = abap_true: raises zabaputil_cx_util_util_error unless the user
     "! may display the table (auth_check_table_display) - for a caller that
     "! reads a table the user names, as a table browser does. Off by default,
     "! so an application reading its own tables keeps working for users who
     "! have no table display authorization.
+    "! @parameter tabname    | the name of the table or view, upper or lower case
+    "! @parameter where      | an Open SQL condition without the word WHERE, e.g. `CARRID = 'LH'`, used as it is; initial reads every row
+    "! @parameter max_rows   | the most rows to read; 0 (the default) or a negative number reads all
+    "! @parameter check_auth | abap_true checks the table display authorization of the user first
+    "! @parameter result     | reference to a standard table with the line type of the table - all columns; an empty table when no row matches
     CLASS-METHODS db_select_by_name
       IMPORTING
         tabname       TYPE clike
@@ -5236,7 +6980,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO data.
 
-    "! check_auth: as for db_select_by_name
+    "! Counts the rows of a table or view named at runtime (SELECT
+    "! COUNT). Raises for a name that is no table or view and when the
+    "! SELECT fails, e.g. for a where condition with an error. where is
+    "! not checked - never pass on what a user typed.
+    "! check_auth: as for db_select_by_name.
+    "! @parameter tabname    | the name of the table or view, upper or lower case
+    "! @parameter where      | an Open SQL condition without the word WHERE, e.g. `CARRID = 'LH'`, used as it is; initial counts every row
+    "! @parameter check_auth | abap_true checks the table display authorization of the user first
+    "! @parameter result     | the number of rows that match; 0 when none does
     CLASS-METHODS db_count_by_name
       IMPORTING
         tabname       TYPE clike
@@ -5245,7 +6997,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE i.
 
-    "! Value of a user parameter (SU3, SPA/GPA) of a user
+    "! Value of a user parameter (SU3, SPA/GPA) of a user.
+    "! Never raises: the result is empty too where USR05 cannot be read.
+    "! @parameter val    | the parameter id, upper or lower case
+    "! @parameter uname  | the user name, upper or lower case; initial: the current user
+    "! @parameter result | the value as stored (USR05); empty when the user has no such parameter
     CLASS-METHODS param_get_user_default
       IMPORTING
         val           TYPE clike
@@ -5259,7 +7015,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (BAPI_USER_CHANGE); a message of type E, A or X raises
     "! zabaputil_cx_util_util_error. An initial value removes the parameter.
     "! Standard ABAP only.
+    "! Raises on ABAP Cloud, for an initial val and for an id or a value
+    "! longer than its field. The commit is COMMIT WORK AND WAIT.
     "! @parameter val         | parameter id
+    "! @parameter value       | the value, stored as given - not converted to upper case; initial removes the parameter
     "! @parameter uname       | initial: the current user
     "! @parameter with_commit | COMMIT WORK after the change (the default);
     "! abap_false for callers that must not commit
@@ -5281,6 +7040,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! with letters TBTCO does not have (a job cancelled by a user, one that
     "! was skipped), which a caller treats as "not finished successfully".
     "! job_status_is_final tells whether a job still runs or waits.
+    "! Never raises.
+    "! @parameter jobname  | the name of the job; upper case is set on Standard ABAP, on ABAP Cloud it is taken as given
+    "! @parameter jobcount | the count of the job, as job_submit returned it
+    "! @parameter result   | one status letter; empty for a job that does not exist, also for an empty name or count
     CLASS-METHODS job_get_status
       IMPORTING
         jobname       TYPE clike
@@ -5292,6 +7055,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! any more: F finished, A cancelled / failed - and every letter that is
     "! none of those of a job that waits or runs (P, S, Y, Z, R). An empty
     "! status (no such job) is not final.
+    "! Never raises. The letters are compared case-sensitively, so a
+    "! lower-case letter is none of the waiting ones and counts as final.
+    "! @parameter status | a status letter of job_get_status; blanks around it are cut, upper and lower case differ
     CLASS-METHODS job_status_is_final
       IMPORTING
         status        TYPE clike
@@ -5305,6 +7071,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! ABAP Cloud: CL_APJ_RT_API=&gt;CANCEL_JOB, which does the same and for
     "! a periodic job deletes the whole chain of repetitions. Raises
     "! zabaputil_cx_util_util_error where the system refuses.
+    "! Also raises for an empty job name or job count. Standard ABAP: a
+    "! job in status Z (put active) is neither aborted nor deleted - it
+    "! raises like a finished one.
+    "! @parameter jobname  | the name of the job; upper case is set on Standard ABAP, on ABAP Cloud it is taken as given
+    "! @parameter jobcount | the count of the job, as job_submit returned it
     CLASS-METHODS job_cancel
       IMPORTING
         jobname  TYPE clike
@@ -5324,6 +7095,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! a job. Standard ABAP: SY-BATCH and GET_JOB_RUNTIME_INFO (name and
     "! count). ABAP Cloud: CL_APJ_RT_API=&gt;GET_JOB_RUNTIME_INFO (name,
     "! count, job catalog entry and job template).
+    "! Never raises.
+    "! @parameter result | jobname and jobcount, on ABAP Cloud also catalog and template; all initial when not in a job
     CLASS-METHODS job_get_runtime_info
       RETURNING
         VALUE(result) TYPE ty_s_job_runtime.
@@ -5345,11 +7118,20 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Background jobs (TBTCO), newest first - the list SM37 shows. The
     "! ranges select by job name, user and status as select-options do;
-    "! date_from / date_to limit the start date (a job not started yet by
-    "! the date it was scheduled for). max_rows 0 reads all. Standard ABAP
+    "! date_from / date_to limit the scheduled start date (SDLSTRTDT), of a
+    "! job that has started too. max_rows 0 reads all. Standard ABAP
     "! only: ABAP Cloud has no released API that lists application jobs
     "! (CL_APJ_RT_API answers for one job by its name and count only) - the
     "! call raises there.
+    "! Also raises when TBTCO cannot be read. A range row without an
+    "! option adds no condition.
+    "! @parameter t_name    | select-option rows (sign, option, low, high) on the job name; empty selects all
+    "! @parameter t_user    | select-option rows on the user who scheduled the job (TBTCO-SDLUNAME); empty selects all
+    "! @parameter t_status  | select-option rows on the status letter - P, S, Y, R, F, A, Z; empty selects all
+    "! @parameter date_from | the earliest scheduled start date (TBTCO-SDLSTRTDT); initial: no lower limit
+    "! @parameter date_to   | the latest scheduled start date (TBTCO-SDLSTRTDT); initial: no upper limit
+    "! @parameter max_rows  | at most this many rows, newest first; 0 reads all
+    "! @parameter result    | start_date and start_time hold the scheduled start for a job not started yet; empty when nothing matches
     CLASS-METHODS job_search
       IMPORTING
         t_name        TYPE ty_t_range OPTIONAL
@@ -5370,6 +7152,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The clients of the system (T000) with their names. ABAP Cloud has one
     "! client to a tenant: the current one, without a name.
+    "! Raises when T000 cannot be read.
+    "! @parameter result | one row per client, sorted by client; text is the name of the client, trimmed
     CLASS-METHODS sys_get_clients
       RETURNING
         VALUE(result) TYPE ty_t_client.
@@ -5387,6 +7171,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! option for changes and transports of client-specific objects. Never
     "! raises: the fields stay empty where the client is not in T000, is no
     "! three-digit client, or T000 cannot be read (ABAP Cloud).
+    "! @parameter client | the client, three digits; default the current one
+    "! @parameter result | client is filled for every three-digit client, cccategory and cccoractiv only where T000 has the client
     CLASS-METHODS sys_get_client_settings
       IMPORTING
         client        TYPE clike DEFAULT sy-mandt
@@ -5415,8 +7201,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! delivery class and client dependency (DD02L, active version), the
     "! authorization group (TDDAT) and the original system (TADIR). Never
     "! raises: what cannot be read stays empty - a table the dictionary does
-    "! not answer for, a name longer than 30 characters, and every field on
-    "! ABAP Cloud, where none of the three tables is released.
+    "! not answer for, a name longer than 30 characters, and every field
+    "! but tabname on ABAP Cloud, where none of the three tables is released.
+    "! @parameter tabname | the table name, upper or lower case; blanks around it are ignored
+    "! @parameter result  | tabname in upper case; found is abap_true only for an active DD02L entry; all empty for an initial or too long name
     CLASS-METHODS ddic_get_table_info
       IMPORTING
         tabname       TYPE clike
@@ -5428,6 +7216,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! selection finds nothing; max_rows 0 reads all. Raises
     "! zabaputil_cx_util_util_error when the dictionary cannot be read.
     "! Standard ABAP only.
+    "! Raises on ABAP Cloud too, before the selection is looked at.
+    "! @parameter t_name   | range rows on the table name (sign, option, low, high); low and high are cut to 30 characters and compared as given
+    "! @parameter max_rows | the most names to return; 0 reads all
+    "! @parameter result   | the table names, sorted; empty when nothing matches or t_name is empty
     CLASS-METHODS ddic_find_tables
       IMPORTING
         t_name        TYPE ty_t_range
@@ -5446,6 +7238,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! by name. t_name selects them as a select-option; only_valid leaves out
     "! locked users and those outside their validity. max_rows 0 reads all.
     "! Not on ABAP Cloud.
+    "! Raises on ABAP Cloud and when USR02 cannot be read. With
+    "! only_valid the validity is checked after max_rows * 2 users are
+    "! read, so fewer than max_rows can come back although more exist.
+    "! @parameter t_name     | ranges on the user name (sign, option, low, high), compared as given; empty selects every user
+    "! @parameter only_valid | abap_true leaves out locked users (UFLAG not 0) and users not valid today; an initial validity date is no limit
+    "! @parameter max_rows   | the most users to return; 0 or less returns all
+    "! @parameter result     | name and full name, sorted by name; full_name is empty for a user without an address; empty when none matches
     CLASS-METHODS user_get_list
       IMPORTING
         t_name        TYPE ty_t_range OPTIONAL
@@ -5469,6 +7268,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! "Roles", composite roles included. only_valid leaves out assignments
     "! outside their validity. A user without roles, or one that does not
     "! exist, has an empty list. Not on ABAP Cloud.
+    "! Raises on ABAP Cloud and when AGR_USERS cannot be read.
+    "! @parameter user       | the user name, upper or lower case; default the current user
+    "! @parameter only_valid | abap_true leaves out assignments not valid today; an initial date is no limit
+    "! @parameter result     | one row per assignment, sorted by name; text is empty for a role without a text in the logon language
     CLASS-METHODS user_get_roles
       IMPORTING
         user          TYPE clike DEFAULT sy-uname
@@ -5478,6 +7281,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Raises a background event (SM64), which starts the jobs waiting for
     "! it. param: the event parameter. Not on ABAP Cloud.
+    "! Raises on ABAP Cloud, for an empty event and when BP_EVENT_RAISE
+    "! refuses - e.g. for an event that does not exist.
+    "! @parameter eventid | the name of the event; upper case is set, an empty name raises
+    "! @parameter param   | the event parameter, 64 characters at most; initial raises the event without one
     CLASS-METHODS job_event_raise
       IMPORTING
         eventid TYPE clike
@@ -5501,6 +7308,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! ABAP only: ABAP Cloud has no released API that reads the log of an
     "! application job (it is an application log, shown by the Application
     "! Jobs app) - the call raises there.
+    "! Never raises on Standard ABAP.
+    "! @parameter jobname  | the name of the job; upper case is set
+    "! @parameter jobcount | the count of the job, as job_submit returned it
+    "! @parameter result   | date, time, msgtype, msgid, msgno and text per entry; empty also for an empty name or count
     CLASS-METHODS job_get_log
       IMPORTING
         jobname       TYPE clike
@@ -5512,6 +7323,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (CL_SPFL_PROFILE_PARAMETER=>GET_VALUE, named dynamically). Empty for
     "! a parameter that does not exist and where the class is not there -
     "! older releases and ABAP Cloud.
+    "! Never raises.
+    "! @parameter name   | the name of the profile parameter, passed as given - only surrounding blanks are removed
+    "! @parameter result | the value, trimmed; empty also for an initial name and for a call that fails
     CLASS-METHODS param_get_profile
       IMPORTING
         name          TYPE clike
@@ -5522,6 +7336,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! last blank that still fits, a word longer than width is cut at width.
     "! A line feed in val (LF or CR LF) always starts a new line, several
     "! blanks in a row count as one. width below 1 gives val as one line
+    "! @parameter val    | the text; an empty one gives an empty table
+    "! @parameter width  | the longest line, in characters
+    "! @parameter result | the lines in their order, without blanks at their ends; an empty line of val stays an empty row
     CLASS-METHODS c_wrap
       IMPORTING
         val           TYPE clike
@@ -5531,6 +7348,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! val cut into pieces of len characters, the last one as long as what
     "! is left. Nothing for an empty val, len below 1 gives val as one piece
+    "! @parameter val    | the text; a c field counts without its trailing blanks
+    "! @parameter len    | the number of characters of a piece
+    "! @parameter result | the pieces in the order of the text
     CLASS-METHODS c_split_by_length
       IMPORTING
         val           TYPE clike
@@ -5539,6 +7359,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! The rows of tab in reverse order
+    "! @parameter tab | the table, reversed in place
     CLASS-METHODS itab_reverse
       CHANGING
         tab TYPE STANDARD TABLE.
@@ -5547,6 +7368,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! without fieldname (or with TABLE_LINE) the row itself is compared.
     "! abap_false for a component the rows do not have and for a val that
     "! cannot be compared with the component
+    "! @parameter tab       | an internal table of structures, or of elementary lines when fieldname is left out
+    "! @parameter val       | the value to look for, compared as data_equals does
+    "! @parameter fieldname | the component name, upper or lower case; empty or TABLE_LINE compares the whole row
     CLASS-METHODS itab_contains
       IMPORTING
         tab           TYPE ANY TABLE
@@ -5557,6 +7381,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! abap_true if a component of the structure struct equals val.
     "! Components val cannot be compared with are skipped
+    "! @parameter struct | a structure; only its top level components are compared - anything that is no structure gives abap_false
+    "! @parameter val    | the value to look for, compared as data_equals does
     CLASS-METHODS data_contains_value
       IMPORTING
         struct        TYPE any
@@ -5568,6 +7394,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! behind the other, nested structures included - the layout of a
     "! fixed-width record. Raises zabaputil_cx_util_util_error for a
     "! component that is not character-like (C, N, D, T)
+    "! @parameter val    | a flat structure with character-like components only; nested structures are allowed
+    "! @parameter result | the text; every component filled with blanks to its length
     CLASS-METHODS conv_struct_to_text
       IMPORTING
         val           TYPE any
@@ -5579,6 +7407,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! components initial, what is longer is ignored. Raises
     "! zabaputil_cx_util_util_error for a component that is not
     "! character-like (C, N, D, T)
+    "! @parameter val    | the fixed-width text, as conv_struct_to_text writes it
+    "! @parameter result | a flat structure of character-like components; cleared first, a piece of blanks only leaves its component initial
     CLASS-METHODS conv_text_to_struct
       IMPORTING
         val    TYPE clike
@@ -5588,7 +7418,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! abap_true if the class is superclass or inherits from it, over any number
     "! of levels - the question to ask before a cast to a class whose name
     "! came from outside. abap_false for a name that is not a class. For an
-    "! interface see rtti_check_class_impl_intf
+    "! interface see rtti_check_class_impl_intf.
+    "! Never raises: an initial name, an interface, a data type and a
+    "! class whose descriptor cannot be read all answer abap_false.
+    "! @parameter class      | the name of the class to test, upper or lower case; blanks around it are ignored
+    "! @parameter superclass | the name of the class it is tested against, upper or lower case; blanks around it are ignored
+    "! @parameter result     | abap_false also when one of the two names is initial or the class cannot be described
     CLASS-METHODS rtti_check_class_inherits
       IMPORTING
         class         TYPE clike
@@ -5598,6 +7433,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! abap_true if a function module of this name exists (TFDIR). Standard
     "! ABAP only.
+    "! Raises on ABAP Cloud and when TFDIR cannot be read.
+    "! @parameter function | the name of the function module, upper or lower case; cut at 30 characters
+    "! @parameter result   | abap_false also for an initial name
     CLASS-METHODS sys_fm_check_exists
       IMPORTING
         function      TYPE clike
@@ -5607,6 +7445,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The short text of a function module (TFTIT) in langu, by default the
     "! logon language. Empty for a module without a text in that language.
     "! Standard ABAP only.
+    "! Raises on ABAP Cloud and when TFTIT cannot be read.
+    "! @parameter function | the name of the function module, upper or lower case
+    "! @parameter langu    | the language key, one character as in sy-langu; initial: the logon language
+    "! @parameter result   | the short text, trimmed; empty also for an initial name and for a module that does not exist
     CLASS-METHODS sys_fm_get_text
       IMPORTING
         function      TYPE clike
@@ -5617,6 +7459,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The value of a parameter of the selection variable table (TVARVC,
     "! transaction STVARV, type P). Empty for a variable that does not
     "! exist. Standard ABAP only.
+    "! Raises on ABAP Cloud and when TVARVC cannot be read.
+    "! @parameter name   | the name of the variable, upper or lower case
+    "! @parameter result | the low value of the first row of the variable, trimmed; empty also for an initial name
     CLASS-METHODS param_get_tvarvc
       IMPORTING
         name          TYPE clike
@@ -5626,6 +7471,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The rows of a select option of the selection variable table (TVARVC,
     "! transaction STVARV, type S) as a range. Empty for a variable that
     "! does not exist. Standard ABAP only.
+    "! Raises on ABAP Cloud and when TVARVC cannot be read.
+    "! @parameter name   | the name of the variable, upper or lower case
+    "! @parameter result | sign and option as stored, low and high trimmed, in the order of the table key; empty also for an initial name
     CLASS-METHODS param_get_tvarvc_range
       IMPORTING
         name          TYPE clike
@@ -5642,6 +7490,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The work process the current session runs in (TH_GET_OWN_WP_NO).
     "! Standard ABAP only.
+    "! Raises on ABAP Cloud and when TH_GET_OWN_WP_NO fails or cannot be
+    "! called.
+    "! @parameter result | number and pid; 0 for a value the module does not deliver
     CLASS-METHODS context_get_work_process
       RETURNING
         VALUE(result) TYPE ty_s_work_process.
@@ -5655,7 +7506,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! where the class is absent or cannot answer, the text itself is the
     "! answer, so a comparison still holds. The same input always gives the
     "! same answer within one system; it is never stored for longer than a
-    "! draft lives
+    "! draft lives.
+    "! Never raises.
+    "! @parameter result | the digest, or val unchanged where no digest is available - so the length is not always 64
     CLASS-METHODS hash_string
       IMPORTING
         val           TYPE clike
@@ -5667,6 +7520,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " (a table of children, a reference) holds no text and answers false
     " FROZEN-ONLY: no caller in src/00 - src/02, kept for src/99
     "! True if the value of one field contains the search text
+    "! @parameter field       | the value of one component, any type; a table, a structure or a reference holds no text and gives abap_false
+    "! @parameter search      | the text to look for inside the value
+    "! @parameter ignore_case | abap_true finds the text whatever its case, abap_false needs the exact case
     CLASS-METHODS itab_filter_check_field
       IMPORTING
         field         TYPE any
@@ -5684,7 +7540,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " superclass implements as well, so an app that inherits its
     " z2ui5_if_app passes. abap_false for a name that is not a class at all
     " (an interface, a data type, nothing)
-    "! True if the class implements the interface
+    "! True if the class implements the interface.
+    "! Never raises: abap_false for a name that is not a class - an
+    "! interface, a data type, nothing - and for a class that cannot be
+    "! loaded; rtti_get_class_load_error says why. Loads and instantiates
+    "! nothing; the answer is cached per class and interface.
+    "! @parameter class  | the name of the class, upper or lower case
+    "! @parameter intf   | the name of the interface, upper or lower case
+    "! @parameter result | abap_true also for an interface a superclass implements; abap_false for a name that is no class or a class that cannot be loaded
     CLASS-METHODS rtti_check_class_impl_intf
       IMPORTING
         class         TYPE clike
@@ -5698,7 +7561,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " does not exist at all. The follow-up question to a "no" of
     " rtti_check_class_impl_intf, so a caller can say "broken" instead of
     " "does not exist". Not cached: it is asked once, after a failure
-    "! The exception that loading a class raises; initial if it loads or does not exist
+    "! The exception that loading a class raises; initial if it loads or does not exist.
+    "! Never raises: the exception is returned, not raised.
+    "! @parameter class  | the name of the class, upper or lower case
+    "! @parameter result | the exception caught while the class was described; unbound when it describes fine or no type of that name exists
     CLASS-METHODS rtti_get_class_load_error
       IMPORTING
         class         TYPE clike
@@ -5713,7 +7579,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " --rename`) all see and rewrite, a literal is none of the three. Pass
     " the variable unbound: the transpiled runtime describes a bound one by
     " the class of the object it points to
-    "! Name of the type a data reference is typed with
+    "! Name of the type a reference variable is typed with.
+    "! Raises when val is not a reference variable.
+    "! @parameter val    | a reference variable, passed unbound - typed with a class, an interface or a data type (DATA li TYPE REF TO zif_any)
+    "! @parameter result | the relative name of the referenced type in upper case, e.g. ZIF_ANY
     CLASS-METHODS rtti_get_ref_type_name
       IMPORTING
         val           TYPE any
@@ -5729,7 +7598,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " way to put a value of a structurally equal but different type (a
     " parse result, created from a type handle) back into a typed
     " reference: a down-cast of the parsed reference is refused on a system
-    "! New data object of the type a data reference variable is declared with
+    "! New data object of the type a data reference variable is declared with.
+    "! Never raises: the result is unbound for a generic reference (REF
+    "! TO data), an object reference and a value that is no reference.
+    "! @parameter val    | a data reference variable declared with a named type (REF TO ty_s_row), passed unbound
+    "! @parameter result | reference to a new, initial data object of that type; unbound for REF TO data, an object reference or no reference
     CLASS-METHODS rtti_create_data_by_ref_type
       IMPORTING
         val           TYPE any
@@ -5742,7 +7615,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! z2ui5_cl_ajson's lcl_abap_to_json=>format_timestamp does, because a
     "! caller writes it into a document next to what ajson wrote
     "! (z2ui5_cl_ui5_srv_model=>json_row): the two must not differ in a
-    "! single character, whatever the platform makes of an odd value
+    "! single character, whatever the platform makes of an odd value.
+    "! Never raises: the return code of the conversion is not checked.
+    "! @parameter val    | the UTC time stamp in whole seconds, YYYYMMDDhhmmss
+    "! @parameter result | always 20 characters, e.g. 2026-11-23T14:05:09Z
     CLASS-METHODS time_get_iso_by_stamp
       IMPORTING
         val           TYPE timestamp
@@ -5751,7 +7627,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The same for a long time stamp, with its fraction -
     "! `YYYY-MM-DDTHH:MM:SS.fZ`, the trailing zeros of the fraction dropped
-    "! and a single 0 left of an empty one (format_timestampl of ajson)
+    "! and a single 0 left of an empty one (format_timestampl of ajson).
+    "! Never raises: the return code of the conversion is not checked.
+    "! @parameter val    | the UTC time stamp with its seven decimals, e.g. of time_get_timestampl
+    "! @parameter result | e.g. 2026-11-23T14:05:09.1234567Z, 2026-11-23T14:05:09.0Z without a fraction, 0000-00-00T00:00:00.0Z for an initial one
     CLASS-METHODS time_get_iso_by_stampl
       IMPORTING
         val           TYPE timestampl
@@ -5762,6 +7641,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! readings - negative when time_to lies before time_from, 0 when either
     "! is initial. Meant for intervals: one beyond the integer range (about
     "! 24 days) raises a conversion overflow.
+    "! @parameter time_from | the first reading, a UTC time stamp; initial gives 0
+    "! @parameter time_to   | the second reading, a UTC time stamp; initial gives 0
+    "! @parameter result    | time_to minus time_from in whole milliseconds
     CLASS-METHODS time_diff_milliseconds
       IMPORTING
         time_from     TYPE timestampl
@@ -5770,14 +7652,23 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE i.
 
     "! the S-RTTI descriptor object of a data object - the shipped mirror, or
-    "! the system's own S-RTTI where it is installed
+    "! the system's own S-RTTI where it is installed.
+    "! No error handling of its own: what CREATE_BY_DATA_OBJECT of the
+    "! descriptor class raises reaches the caller unchanged.
+    "! @parameter data   | the data object to describe
+    "! @parameter result | the descriptor, made by ZCL_SRTTI_TYPEDESCR where that class is installed, else by the shipped class
     CLASS-METHODS xml_srtti_descr
       IMPORTING
         !data         TYPE any
       RETURNING
         VALUE(result) TYPE REF TO object.
 
-    "! The way back for xml_srtti_stringify_pair: one parse per document
+    "! The way back for xml_srtti_stringify_pair: one parse per document.
+    "! Raises when the type or the data document does not fit
+    "! (XML_PARSE_ERROR).
+    "! @parameter iv_type | the type document, ev_type of xml_srtti_stringify_pair
+    "! @parameter iv_data | the data document, ev_data of xml_srtti_stringify_pair
+    "! @parameter result  | a reference to new data of the described type, filled from the data document
     CLASS-METHODS xml_srtti_parse_pair
       IMPORTING
         iv_type       TYPE clike
@@ -5792,6 +7683,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! generic reference on every draft save and read back on every draft
     "! load, so a multi-MB table behind a REF TO data paid a redundant full
     "! lex per roundtrip in a stateless session. Same content, split.
+    "! Raises with the text UNSUPPORTED_FEATURE when the type cannot be
+    "! described or the data cannot be serialized; the cause is its
+    "! previous exception.
+    "! @parameter data    | the data object to serialize
+    "! @parameter ev_type | the asXML document of the type description (srtti)
+    "! @parameter ev_data | the asXML document of the data (dobj)
     CLASS-METHODS xml_srtti_stringify_pair
       IMPORTING
         !data   TYPE any
@@ -5802,7 +7699,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " An uploaded text file as a string: UTF-8, and Windows-1252 when the
     " bytes are not valid UTF-8 - what Excel's plain "CSV" export writes on
     " Windows. Raises when it is neither.
-    "! Converts the binary content of a text file to text - UTF-8, else Windows-1252
+    "! Converts the binary content of a text file to text - UTF-8, else Windows-1252.
+    "! Raises when the bytes are neither valid UTF-8 nor Windows-1252
+    "! (UNSUPPORTED_ENCODING) and when the system has no code page
+    "! conversion class (UNSUPPORTED_CODEPAGE_API).
+    "! @parameter val | the bytes of the file
     CLASS-METHODS conv_get_string_by_file
       IMPORTING
         val           TYPE xstring
@@ -5811,7 +7712,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The decimals of a currency: TCURX on premise, I_Currency on ABAP
     "! Cloud - 2 for one the system does not list (SAP's rule: a currency
-    "! without an entry has two), and for one that cannot be read.
+    "! without an entry has two).
+    "! Never raises. Where the table cannot be read the decimals come
+    "! from a built-in ISO 4217 list: 0 for JPY, KRW and the like, 3 for
+    "! BHD, KWD and the like, else 2.
+    "! @parameter currency | the currency key, upper or lower case; an empty key gives 2
+    "! @parameter result   | the decimals; 2 when the currency has no entry
     CLASS-METHODS currency_get_decimals
       IMPORTING
         currency      TYPE clike
@@ -5821,6 +7727,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The decimals a unit of measure is shown with: T006-DECAN on premise,
     "! I_UnitOfMeasure on ABAP Cloud - -1 for a unit the system does not
     "! list, or that cannot be read.
+    "! Never raises.
+    "! @parameter unit   | the internal unit key, upper or lower case; an empty key gives -1
+    "! @parameter result | the decimals for display; -1 when the unit is not known
     CLASS-METHODS unit_get_decimals
       IMPORTING
         unit          TYPE clike
@@ -5869,7 +7778,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " the name of the PUBLIC attribute of app that val is - compared by
     " reference, so val must be the attribute itself (passed by reference),
     " not a copy of it. Empty when val is no attribute of app
-    "! Name of the public attribute of an object that a data reference points to
+    "! Name of the public attribute of an object that val is, compared by address.
+    "! Only public attributes that are no constants are looked at; the
+    "! name is empty when none of them is val or app is unbound.
+    "! @parameter app    | the object whose public attributes are searched; unbound gives an empty name
+    "! @parameter val    | the attribute itself, passed directly and not as a copy or a data reference - it is compared by its address
+    "! @parameter result | the name of the attribute as RTTI has it; empty when val is no public, non-constant attribute of app
     CLASS-METHODS attri_name_by_ref
       IMPORTING
         app           TYPE REF TO object
@@ -5879,7 +7793,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " the medium field label of the data element val is typed with, empty
     " for a built-in or local type
-    "! Field label of the data element a data object is typed with
+    "! Field label of the data element a data object is typed with.
+    "! Empty for a built-in or local type, a type of a type pool, a
+    "! structure or table, and a data element without a medium or long
+    "! label.
+    "! @parameter val    | a data object typed with a data element; only its type is looked at
+    "! @parameter result | the medium field label, else the long one; empty when there is none
     CLASS-METHODS rtti_get_label
       IMPORTING
         val           TYPE any
@@ -5887,6 +7806,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! is the type an ABAP boolean (ABAP_BOOL, XSDBOOLEAN, BOOLE_D, ...)
+    "! @parameter val    | a data object of the type in question; decided by the name of its type, not by its value
+    "! @parameter result | abap_true for ABAP_BOOL, ABAP_BOOLEAN, XSDBOOLEAN, BOOLEAN and BOOLE_D; abap_false for any other type, a plain c length 1 too
     CLASS-METHODS rtti_check_boolean
       IMPORTING
         val           TYPE any
@@ -5902,7 +7823,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         field TYPE string,
       END OF ty_s_search_help.
 
-    "! Name and field of the search help of a data element; none on ABAP Cloud
+    "! Name and field of the search help of a data element; none on ABAP Cloud.
+    "! Never raises: empty for an unbound descriptor, a type that is no
+    "! elementary DDIC type, a data element without search help and where
+    "! DD04L cannot be read.
+    "! @parameter descr  | the descriptor of the data element, e.g. from rtti_get_value_descr; unbound gives an empty result
+    "! @parameter result | name and field of the search help; both empty when the data element has none
     CLASS-METHODS rtti_get_search_help
       IMPORTING
         descr         TYPE REF TO cl_abap_typedescr
@@ -5911,7 +7837,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! the hit list of search help help, its list fields as columns - read
     "! without a dialog by F4IF_SELECT_VALUES; unbound when it cannot be
-    "! read
+    "! read.
+    "! A collective search help is read through its first elementary one.
+    "! Never raises: every error ends in an unbound result.
+    "! @parameter help   | name of the search help and the field the value is taken from, as rtti_get_search_help returns them
+    "! @parameter max    | the highest number of hits to read
+    "! @parameter result | a table with one column per list field, the field of help first; unbound without a name, without list fields or on an error
     CLASS-METHODS search_help_select
       IMPORTING
         help          TYPE ty_s_search_help
@@ -5924,7 +7855,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! what @Consumption.valueHelpDefinition names. On ABAP Cloud as on premise;
     "! unbound when it cannot be read. Sorted by column (else the first
     "! one), and restricted by pattern on it - what the user typed with a
-    "! * or + - as the classic F4 does
+    "! * or + - as the classic F4 does.
+    "! Never raises: the result is unbound for an empty name, a name that
+    "! is no structured type, or a read that fails.
+    "! @parameter entity  | the name of the CDS view entity, table or view, upper or lower case, at most 30 characters
+    "! @parameter max     | the most rows to read, the first ones of the sort order
+    "! @parameter column  | the column to sort and restrict by, upper or lower case; empty: the first column
+    "! @parameter pattern | wildcards * and + on that column; a pattern without one of them does not restrict at all
+    "! @parameter result  | reference to a standard table with all columns of the entity; unbound for an empty or unknown name
     CLASS-METHODS entity_select
       IMPORTING
         entity        TYPE clike
@@ -5936,7 +7874,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! the rows of value table table with the text of its text table in
     "! the logon language as last column - unbound when it cannot be read;
-    "! sorted by its key field and restricted by pattern on it
+    "! sorted by its key field and restricted by pattern on it.
+    "! Never raises: the result is unbound when the table name is empty
+    "! or the read fails. The text column is only there when a text table
+    "! is found in DD08L, and it stays empty for a row without a text in
+    "! the logon language.
+    "! @parameter table   | the value table as rtti_get_value_table gives it: table name, key field and the fields to read
+    "! @parameter max     | the most rows to read, the first ones by the key field
+    "! @parameter pattern | wildcards * and + on the key field; a pattern without one of them does not restrict at all
+    "! @parameter result  | reference to a standard table of the fields read plus the text column; unbound for an empty table name
     CLASS-METHODS value_table_select
       IMPORTING
         table         TYPE ty_s_value_table
@@ -5947,7 +7893,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! a condition column LIKE pattern for a dynamic WHERE: * and + of
     "! pattern are the wildcards, % _ # and quotes are escaped - empty
-    "! without a * or + in pattern
+    "! without a * or + in pattern.
+    "! Also empty for an empty column. The column name is not validated,
+    "! so it must not come unchecked from user input.
+    "! @parameter column  | the column name; it is written into the condition in upper case and not checked
+    "! @parameter pattern | the search text; * stands for any characters, + for exactly one
+    "! @parameter result  | e.g. NAME LIKE 'A%' ESCAPE '#'; empty without a * or + in pattern and without a column
     CLASS-METHODS sql_like
       IMPORTING
         column        TYPE clike
@@ -5955,7 +7906,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! True if the type descriptor is one of the boolean DDIC types
+    "! True if the type descriptor is one of the boolean DDIC types.
+    "! Never raises: abap_false for an unbound descriptor and for every
+    "! type that is not elementary.
+    "! @parameter descr  | the type descriptor; unbound gives abap_false
+    "! @parameter result | abap_true for ABAP_BOOL, ABAP_BOOLEAN, XSDBOOLEAN, BOOLEAN and BOOLE_D - decided by the absolute name of the type
     CLASS-METHODS rtti_check_boolean_descr
       IMPORTING
         descr         TYPE REF TO cl_abap_typedescr
@@ -5963,14 +7918,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! the conversion exit ALPHA of the data element of val, as SAP GUI
-    "! runs it on input: 4711 into a KUNNR is 0000004711 - else val stays
+    "! runs it on input: 4711 into a KUNNR is 0000004711 - else val stays.
+    "! Never raises: val stays as it is for a field that is no DDIC
+    "! character type, whose exit is not ALPHA, or where the DDIC cannot
+    "! be read, as on ABAP Cloud.
+    "! @parameter val | a character field typed with a DDIC data element; converted in place
     CLASS-METHODS conv_alpha_in_by_type
       CHANGING
         val TYPE any.
 
     " the elementary components of the line type of a table of structures,
     " with their DDIC label (or the component name) - the ALV field catalog
-    "! Components of the line type of a table of structures
+    "! Components of the line type of a table of structures.
+    "! Raises when the line type is no structure. Components that are not
+    "! elementary - nested structures, tables, references - are left out.
+    "! @parameter val    | an internal table whose line type is a structure; it may be empty - only the type is read
+    "! @parameter result | per elementary component: name, label (DDIC label, else the name), type_kind, decimals, length (output length), boolean
     CLASS-METHODS rtti_get_t_comp
       IMPORTING
         val           TYPE ANY TABLE
@@ -5980,6 +7943,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " a value as WRITE would put it on a list - dates and times in the
     " user's format, everything else as its plain text
     "! Renders a value as text - date and time in the format of the user
+    "! @parameter val    | an elementary value; an initial date gives an empty text
+    "! @parameter result | the text; everything but a date and a time as a string template writes it
     CLASS-METHODS conv_to_text
       IMPORTING
         val           TYPE any
@@ -5987,7 +7952,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     " a range table as the one-line summary a select-option shows
-    "! Renders a range table as readable text, the first three rows
+    "! Renders a range table as readable text, the first three rows.
+    "! EQ and CP show the low value, BT low...high, NB !(low...high), any
+    "! other option the option and the low value; a ! in front marks sign
+    "! E. Dates and times are written in the format of the user.
+    "! @parameter val    | a range table - rows with SIGN, OPTION, LOW and HIGH; a row without these components gives no text
+    "! @parameter result | the rows joined with ; and, behind them, (+n) for the n rows left out; empty for an empty range
     CLASS-METHODS range_to_text
       IMPORTING
         val           TYPE ANY TABLE
@@ -5998,7 +7968,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " matches everything, E lines exclude), written out so it also runs where
     " IN is not complete: the transpiled JavaScript runtime only knows I/EQ,
     " E/EQ and I/CP. On an SAP system IN and SELECT ... WHERE IN do the same
-    "! True if a value matches a range table (like IN)
+    "! True if a value matches a range table (like IN).
+    "! An empty option counts as EQ, a row with an unknown option matches
+    "! nothing. With excluding rows only, every value they do not match
+    "! is abap_true.
+    "! @parameter val    | the value to test
+    "! @parameter range  | a range table - rows with SIGN, OPTION, LOW and HIGH; a row without these components is skipped
+    "! @parameter result | abap_true for an empty range, and when an including row matches and no excluding one does
     CLASS-METHODS range_check
       IMPORTING
         val           TYPE any
@@ -6006,7 +7982,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Field label of the data element behind a type descriptor
+    "! Field label of the data element behind a type descriptor.
+    "! Empty for a type that is not elementary, no DDIC type or from a
+    "! type pool, and for a data element without a medium or long label.
+    "! @parameter descr  | the type descriptor; must be bound - it is not checked here
+    "! @parameter result | the medium field label, else the long one; empty when there is none
     CLASS-METHODS rtti_get_label_by_descr
       IMPORTING
         descr         TYPE REF TO cl_abap_typedescr
@@ -6014,7 +7994,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! the type a value help is looked up for: val itself, or the LOW
-    "! component of a range table
+    "! component of a range table.
+    "! The result is unbound, with no exception, for an internal table
+    "! whose line type is no structure.
+    "! @parameter val    | a single value, or a range table - an internal table whose rows have a component LOW
+    "! @parameter result | the descriptor of val, for a range table that of LOW; unbound for a table whose rows are no structure
     CLASS-METHODS rtti_get_value_descr
       IMPORTING
         val           TYPE any
@@ -6022,7 +8006,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO cl_abap_typedescr.
 
     "! the fixed values of the domain of a DDIC type - empty for any other
-    "! type. On ABAP Cloud as on premise, and in the transpiled runtime
+    "! type. On ABAP Cloud as on premise, and in the transpiled runtime.
+    "! Never raises: empty for an unbound descriptor, a type that is not
+    "! elementary or no DDIC type, and where the fixed values cannot be
+    "! read.
+    "! @parameter descr  | the type descriptor, e.g. from rtti_get_value_descr; unbound gives an empty result
+    "! @parameter result | low, high and the text in the logon language, one row per fixed value; empty when there are none
     CLASS-METHODS rtti_get_fixed_values
       IMPORTING
         descr         TYPE REF TO cl_abap_typedescr
@@ -6030,14 +8019,23 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_t_fix_value.
 
     "! the value table of the domain of a DDIC type - on premise only, empty
-    "! on ABAP Cloud, where the DDIC is not read
+    "! on ABAP Cloud, where the DDIC is not read.
+    "! Never raises: all empty for an unbound descriptor, a type without
+    "! value table, and a value table that has no key field with the
+    "! domain of the type.
+    "! @parameter descr  | the type descriptor, e.g. from rtti_get_value_descr; unbound gives an empty result
+    "! @parameter result | table: the value table; field: its first key field with the domain; fields: all its fields but the client
     CLASS-METHODS rtti_get_value_table
       IMPORTING
         descr         TYPE REF TO cl_abap_typedescr
       RETURNING
         VALUE(result) TYPE ty_s_value_table.
 
-    "! does the type have a standard F4 - fixed values or a value table
+    "! does the type have a standard F4 - fixed values, a value table or a
+    "! search help of the data element (rtti_get_search_help).
+    "! Never raises: abap_false for an unbound descriptor.
+    "! @parameter descr  | the type descriptor, e.g. from rtti_get_value_descr; unbound gives abap_false
+    "! @parameter result | abap_true when the type has fixed values, a search help at its data element or a value table
     CLASS-METHODS rtti_check_value_help
       IMPORTING
         descr         TYPE REF TO cl_abap_typedescr
@@ -6045,14 +8043,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! the data element a value (or the LOW of a range) is typed with -
-    "! empty for a built-in or local type
+    "! empty for a built-in or local type.
+    "! Empty as well, with no exception, for an internal table whose line
+    "! type is no structure.
+    "! @parameter val    | a single value, or a range table - then the type of its component LOW is taken
+    "! @parameter result | the name of the data element; empty also for a structure and for a type of a type pool
     CLASS-METHODS rtti_get_dtel_name
       IMPORTING
         val           TYPE any
       RETURNING
         VALUE(result) TYPE string.
 
-    "! has the data element documentation (F1) - on premise
+    "! has the data element documentation (F1) - on premise.
+    "! Never raises: abap_false where DOKIL cannot be read.
+    "! @parameter name   | the name of the data element, upper or lower case; initial gives abap_false
+    "! @parameter result | abap_true when DOKIL has an entry of the data element (id DE, type E), in any language
     CLASS-METHODS dtel_docu_check
       IMPORTING
         name          TYPE clike
@@ -6060,7 +8065,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! the documentation of the data element as paragraphs of plain text -
-    "! the SAPscript formatting dropped; in the logon language, else English
+    "! the SAPscript formatting dropped; in the logon language, else English.
+    "! Empty when there is no documentation in either language or the
+    "! function module DOCU_GET cannot be called - no exception then.
+    "! @parameter name   | the name of the data element, upper or lower case; initial gives an empty result
+    "! @parameter result | one row per paragraph, no empty rows; empty when there is no documentation in the logon language or in English
     CLASS-METHODS dtel_docu_read
       IMPORTING
         name          TYPE clike
@@ -6069,7 +8078,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! VALUE CHECK - is val one of the fixed values of its domain or a key
     "! of its value table. abap_true too when there is nothing to check
-    "! against, or val is initial
+    "! against, or val is initial.
+    "! Never raises: abap_true too when the value table cannot be read.
+    "! Fixed values go first - with them the value table is not read; an
+    "! interval of fixed values is compared as text.
+    "! @parameter val    | a single field typed with a DDIC data element - its domain decides what is checked
+    "! @parameter result | abap_false only when fixed values or a value table exist and val is none of them
     CLASS-METHODS value_check
       IMPORTING
         val           TYPE any
@@ -6078,7 +8092,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! the bytes of percent-encoded val - %XX is the byte XX, every other
     "! character its UTF-8, a + stays a + (the data of a data URI, RFC 2397;
-    "! not a form field)
+    "! not a form field).
+    "! A percent sign that two hex digits do not follow stays as a
+    "! character.
+    "! @parameter result | the bytes; empty for an empty val
     CLASS-METHODS url_unescape_x
       IMPORTING
         val           TYPE string
@@ -6088,6 +8105,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! val in width characters, aligned LEFT, RIGHT or CENTER with blanks -
     "! a string template's WIDTH and ALIGN, which the transpiled runtime
     "! aligns left only. A longer val stays as it is
+    "! @parameter val    | the text
+    "! @parameter width  | the length of the result in characters
+    "! @parameter align  | `LEFT`, `RIGHT` or `CENTER`, in upper case; any other value aligns left
+    "! @parameter result | val with the blanks added; CENTER puts the odd blank behind the text
     CLASS-METHODS text_align
       IMPORTING
         val           TYPE string
@@ -6098,6 +8119,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! val for a URL: every byte of its UTF-8 but the unreserved characters
     "! A-Z a-z 0-9 - _ . ~ as %XX
+    "! @parameter result | the encoded text; a blank is %20, a slash %2F
     CLASS-METHODS url_escape
       IMPORTING
         val           TYPE string
@@ -6107,7 +8129,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " ========== Base64url, HMAC, tokens, AES ==========
 
     "! Bytes as base64url (RFC 4648, section 5) - `-` and `_` in place of
-    "! `+` and `/`, no padding: what a JSON Web Token and a URL carry
+    "! `+` and `/`, no padding: what a JSON Web Token and a URL carry.
+    "! Never raises.
     CLASS-METHODS conv_encode_x_base64url
       IMPORTING
         val           TYPE xstring
@@ -6116,6 +8139,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The bytes of a base64url text, with or without padding - plain
     "! base64 is read as well. Raises for a length no encoding has.
+    "! Only the length is checked - a character that is no base64 does
+    "! not raise.
+    "! @parameter val | the text; blanks and tabs around it are removed
     CLASS-METHODS conv_decode_x_base64url
       IMPORTING
         val           TYPE clike
@@ -6125,6 +8151,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! HMAC of bytes with a key of bytes, as bytes (SHA-256 by default) -
     "! CL_ABAP_HMAC, and RFC 2104 over hash_calculate_raw where the class is
     "! missing. For a text and a hex result see hash_hmac.
+    "! Raises HASH_CALCULATION_FAILED for an algorithm neither
+    "! CL_ABAP_HMAC nor CL_ABAP_MESSAGE_DIGEST knows.
+    "! @parameter val       | the bytes to sign
+    "! @parameter key       | the key as bytes
+    "! @parameter algorithm | the digest: MD5, SHA1, SHA256, SHA384 or SHA512, upper or lower case
     CLASS-METHODS hash_hmac_raw
       IMPORTING
         val           TYPE xstring
@@ -6136,7 +8167,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     TYPES ty_unix_seconds TYPE p LENGTH 16 DECIMALS 0.
 
     "! Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now
-    "! without one - UNIX time, the NumericDate of a token (`exp`, `iat`)
+    "! without one - UNIX time, the NumericDate of a token (`exp`, `iat`).
+    "! Never raises: a time stamp that is no valid point in time is not
+    "! refused and gives a number without meaning.
+    "! @parameter val    | a UTC time stamp in whole seconds; initial (the default): the current moment
+    "! @parameter result | the seconds as a whole number, without fraction
     CLASS-METHODS time_get_unix_by_stamp
       IMPORTING
         val           TYPE timestamp OPTIONAL
@@ -6163,6 +8198,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! as JSON, signed with a shared secret: HS256, HS384 or HS512. t_header
     "! adds header fields (`kid`); `alg` and `typ` are set here. Raises
     "! without a secret and for another algorithm.
+    "! @parameter payload   | the claims as JSON text, signed as given - not checked, and no iat or exp is added
+    "! @parameter secret    | the shared secret as text - its UTF-8 bytes are the key
+    "! @parameter algorithm | the name HS256, HS384 or HS512, upper or lower case
+    "! @parameter t_header  | further header fields, name in n and value in v, each written as a JSON string; alg and typ in it are ignored
+    "! @parameter result    | header.payload.signature - three base64url parts without padding, joined by dots
     CLASS-METHODS jwt_create
       IMPORTING
         payload       TYPE clike
@@ -6177,6 +8217,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! HS512; `none` and the asymmetric algorithms are never verified).
     "! Nothing of the payload may be trusted while verified is false.
     "! Raises for a text that is no token.
+    "! A wrong secret, a missing signature and an algorithm that cannot
+    "! be verified do not raise - verified is abap_false. expired is
+    "! abap_true when the payload has an exp that is reached, whether or
+    "! not the signature was verified.
+    "! @parameter token  | the token as header.payload.signature; an unsigned one of two parts is read too
+    "! @parameter secret | the shared secret; initial: nothing is verified, verified stays abap_false
+    "! @parameter result | header and payload as JSON text, algorithm, signature, verified and expired
     CLASS-METHODS jwt_decode
       IMPORTING
         token         TYPE clike
@@ -6190,6 +8237,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! padding, no integrity check - sign the result (hash_hmac_raw) where
     "! it can be changed on its way. Raises where the system has no such
     "! method. Not yet verified on a system.
+    "! Raises also for a key of another length and for an iv that is not
+    "! 16 bytes.
+    "! @parameter val    | the plain bytes to encrypt, or the encrypted bytes to decrypt
+    "! @parameter result | the encrypted bytes, or the plain bytes when val was encrypted with the same key and iv
     CLASS-METHODS crypt_aes_ctr
       IMPORTING
         val           TYPE xstring
@@ -6203,6 +8254,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! 24 or 32 bytes. The padding is the one of XML Encryption: the last
     "! byte of the last block is the number of padding bytes. Raises where
     "! the system has no such class. Not yet verified on a system.
+    "! Raises also for a key that is not 16, 24 or 32 bytes long.
+    "! @parameter val | the plain bytes
     CLASS-METHODS crypt_aes_encrypt
       IMPORTING
         val           TYPE xstring
@@ -6214,6 +8267,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! cipher text (PKCS#7 padding is read as well). Raises for a wrong key
     "! length and for bytes that cannot be decrypted.
     "! Not yet verified on a system.
+    "! Raises also for a val of fewer than 32 bytes or of a length that
+    "! is no multiple of 16.
+    "! @parameter key    | the key the bytes were encrypted with: 16, 24 or 32 bytes
+    "! @parameter result | the plain bytes
     CLASS-METHODS crypt_aes_decrypt
       IMPORTING
         val           TYPE xstring
@@ -6224,7 +8281,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " ========== Random values ==========
 
     "! A random whole number from min to max, both included
-    "! (CL_ABAP_RANDOM) - for test data and sampling, not for secrets
+    "! (CL_ABAP_RANDOM) - for test data and sampling, not for secrets.
+    "! Where CL_ABAP_RANDOM is missing or cannot answer, a simple
+    "! generator of this class, seeded from a UUID, gives the number.
+    "! @parameter min | the lower bound, negative allowed; a min above max swaps the two
+    "! @parameter max | the upper bound; equal to min gives that value
     CLASS-METHODS random_int
       IMPORTING
         min           TYPE i DEFAULT 0
@@ -6234,6 +8295,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! A random text of length characters out of chars - letters and digits
     "! without chars. Not for secrets.
+    "! @parameter length | the number of characters; 0 or less gives an empty text
+    "! @parameter chars  | the characters to draw from - one that stands there twice is drawn twice as often; initial: A-Z a-z 0-9
     CLASS-METHODS random_string
       IMPORTING
         length        TYPE i DEFAULT 16
@@ -6242,6 +8305,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Random bytes - test data, not key material
+    "! @parameter length | the number of bytes; 0 or less gives no bytes
     CLASS-METHODS random_bytes
       IMPORTING
         length        TYPE i
@@ -6249,6 +8313,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE xstring.
 
     "! A copy of a random row of a table - not bound for an empty table
+    "! @parameter tab    | an internal table of any kind - standard, sorted or hashed
+    "! @parameter result | a reference to a copy of the row, typed like the row; not bound for an empty table
     CLASS-METHODS random_pick
       IMPORTING
         tab           TYPE ANY TABLE
@@ -6256,6 +8322,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     "! The rows of a table in a random order (Fisher-Yates)
+    "! @parameter tab | a standard table, shuffled in place; with fewer than two rows nothing changes
     CLASS-METHODS random_shuffle
       CHANGING
         tab TYPE STANDARD TABLE.
@@ -6265,6 +8332,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A name as camelCase - from snake_case, kebab-case, words or
     "! UPPER_CASE; upper_first gives PascalCase. A word in mixed case keeps
     "! its inner capitals (`userID` stays).
+    "! A word in capitals only is taken in lower case first:
+    "! `SALES_ORDER_ID` is `salesOrderId`.
+    "! @parameter val         | the name; a word ends at a blank, `-`, `_` or `.`
+    "! @parameter upper_first | abap_true starts the first word with a capital as well
+    "! @parameter result      | empty when val holds no word
     CLASS-METHODS c_to_camel_case
       IMPORTING
         val           TYPE clike
@@ -6275,6 +8347,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A name as snake_case - from camelCase, PascalCase, kebab-case or
     "! words; sep `-` gives kebab-case. A run of capitals is one word
     "! (`HTTPRequest` is `http_request`).
+    "! @parameter val    | the name; blanks, `-`, `_` and `.` between two words count as one separator, the ones at the ends go
+    "! @parameter sep    | put between two words; default `_`
+    "! @parameter result | all in lower case; a digit stays with the word in front of it (`line2Text` is `line2_text`)
     CLASS-METHODS c_to_snake_case
       IMPORTING
         val           TYPE clike
@@ -6286,6 +8361,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! letters and digits, the check digits right (ISO 13616, modulo 97) and
     "! the length the one of the country where it is one of the SEPA area.
     "! Blanks are ignored. Says nothing about whether the account exists.
+    "! A country that is not in the list of fixed lengths is checked for
+    "! 15 to 34 characters and for its check digits. Never raises.
+    "! @parameter val    | the IBAN; upper or lower case, with or without blanks between its groups
+    "! @parameter result | abap_false also for a character that is no letter or digit, a hyphen included
     CLASS-METHODS check_is_iban
       IMPORTING
         val           TYPE clike
@@ -6309,6 +8388,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! differ between the common beginning and end are compared row by row:
     "! above four million pairs they are listed as removed and added
     "! without a comparison.
+    "! Two lines are the same only when they are equal character by
+    "! character, blanks and case included. Never raises: two empty texts
+    "! give an empty list.
+    "! @parameter t_old  | the old text, one row per line
+    "! @parameter t_new  | the new text, one row per line
+    "! @parameter result | one row per line in reading order: operation `=`, `-` or `+`, the line, its number in the old and in the new text
     CLASS-METHODS text_diff
       IMPORTING
         t_old         TYPE string_table
@@ -6329,6 +8414,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! archives, Office documents, audio, video, fonts, XML, JSON, HTML and
     "! plain text. Both fields are initial for bytes that are not known. To
     "! check an upload: compare with what its name says (file_get_mimetype).
+    "! Never raises: an archive that cannot be opened is still zip. Plain
+    "! text (txt, json) is answered only when all bytes are valid UTF-8
+    "! and the first 1024 bytes hold no control character.
+    "! @parameter val    | the bytes of the whole file - a ZIP is opened to tell docx, xlsx, pptx and jar apart
+    "! @parameter result | extension in lower case with its MIME type; a ZIP of any other content is zip; both initial for empty bytes
     CLASS-METHODS file_detect_type
       IMPORTING
         val           TYPE xstring
@@ -6338,7 +8428,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The encoding of the bytes of a text file - `UTF-8`, `UTF-16LE`,
     "! `UTF-16BE` (by the byte order mark), `US-ASCII`, and initial for
     "! bytes that are no UTF-8: a single-byte code page nobody can tell
-    "! from another
+    "! from another.
+    "! Never raises.
+    "! @parameter val    | the bytes of the file
+    "! @parameter result | initial also for empty bytes; UTF-8 without a mark when a byte above 127 occurs and all bytes are valid UTF-8
     CLASS-METHODS file_detect_encoding
       IMPORTING
         val           TYPE xstring
@@ -6348,6 +8441,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! True if the bytes are well-formed UTF-8 (RFC 3629) - no overlong
     "! form, no surrogate, nothing above U+10FFFF, no sequence cut off.
     "! Plain ABAP, byte by byte.
+    "! Never raises.
+    "! @parameter result | abap_true also for no bytes at all
     CLASS-METHODS conv_check_utf8
       IMPORTING
         val           TYPE xstring
@@ -6380,9 +8475,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! error and error_description of the server when no token comes back.
     "! The token goes into the header Authorization as token_type, a blank
     "! and access_token. Not yet verified on a system.
+    "! Raises also without a URL or a grant_type, for the grant password
+    "! without a username, for refresh_token without a refresh token, for
+    "! an HTTP status from 300 on and when the request cannot be sent.
+    "! The request is a POST with a form-encoded body.
     "! @parameter url                 | the token endpoint
+    "! @parameter client_id           | the client id; initial sends no client authentication at all, the secret included
+    "! @parameter client_secret       | the client secret; with credentials_in_body an initial one is left out
+    "! @parameter grant_type          | sent as given: client_credentials, password, refresh_token or another grant with its fields in t_param
+    "! @parameter scope               | sent as the form field scope; initial sends none
+    "! @parameter username            | required for the grant password, not sent for any other grant
+    "! @parameter password            | sent with the grant password only
+    "! @parameter refresh_token       | required for the grant refresh_token, not sent for any other grant
     "! @parameter credentials_in_body | client id and secret as form fields instead of HTTP Basic
     "! @parameter t_param             | further form fields: audience, resource, assertion, code, ...
+    "! @parameter result              | the token with token_type, expires_in, expires_at, refresh_token, scope, id_token and raw, the answer as it came
     CLASS-METHODS http_oauth_token
       IMPORTING
         url                 TYPE clike
@@ -6406,14 +8513,22 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! signed as it is sent: write a blank in the query as %20, a plus sign
     "! stands for itself. The path is encoded once for the service s3 and
     "! twice for every other one, as the services expect.
+    "! Raises without region, service, access_key or secret_key and for a
+    "! URL that is not absolute. The host is signed in lower case and
+    "! without a default port (:443, :80). Nothing is sent.
     "! @parameter method         | GET, POST, PUT, DELETE, ...
+    "! @parameter url            | the absolute URL of the request with its query string; a fragment is ignored
     "! @parameter body           | the body as text, signed as UTF-8
     "! @parameter region         | us-east-1, eu-central-1, ...
     "! @parameter service        | the signing name of the service: s3, execute-api, sqs, ...
+    "! @parameter access_key     | the access key id - written into the Credential of Authorization
+    "! @parameter secret_key     | the secret access key - it only signs and is not part of the result
     "! @parameter session_token  | the token of temporary credentials
+    "! @parameter t_header       | the other headers to send, name in n and value in v; host, authorization and the x-amz headers set here are dropped
     "! @parameter timestamp      | UTC time stamp of the request, now when initial
     "! @parameter payload_hash   | instead of the hash of body: the SHA-256 of a binary body in hex, or UNSIGNED-PAYLOAD
     "! @parameter content_sha256 | sign and send the header x-amz-content-sha256, which S3 requires
+    "! @parameter result         | the headers to send, name in n and value in v - host is signed from the URL but is not in the list
     CLASS-METHODS http_sign_aws_v4
       IMPORTING
         method         TYPE clike DEFAULT `GET`
@@ -6436,6 +8551,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! pool. Read with the repository function modules of the workbench,
     "! which check the developer authorization. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial name, for a program that does not exist,
+    "! without authorization and when the read is cancelled or fails.
+    "! @parameter name   | the name of the program or include, upper or lower case; initial raises
+    "! @parameter result | the lines as stored, lower case kept; in full length where the release has them, cut at 72 characters otherwise
     CLASS-METHODS source_get_program
       IMPORTING
         name          TYPE clike
@@ -6459,6 +8578,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! ends after max_hits lines and reads max_programs sources at most; a
     "! source that cannot be read is left out. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial pattern and for an empty t_program. No hit
+    "! is an empty result.
+    "! @parameter pattern      | the text to find, taken literally - no wildcards; initial raises
+    "! @parameter t_program    | range on the program name, values taken as given; empty or without a usable row raises
+    "! @parameter max_hits     | the most lines to return; 0 or less: no limit
+    "! @parameter max_programs | the most programs to read, in the order of their names; 0 or less: all selected
+    "! @parameter result       | one row per line found, by program name and line number; empty when nothing is found
     CLASS-METHODS source_search
       IMPORTING
         pattern       TYPE clike
@@ -6493,6 +8619,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! and of its components is listed. The index is as current as the last
     "! activation of the using include. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial name. An object the index does not know
+    "! gives an empty result.
+    "! @parameter name     | the name of the object, upper or lower case; initial raises
+    "! @parameter member   | the name of the component, upper or lower case; with it only the index of global types is read
+    "! @parameter max_rows | the most rows in total, the index of global types first; 0 or less: all
+    "! @parameter result   | global types first, then the classic index, each sorted by kind, name and include; program only from the classic index; empty for no use
     CLASS-METHODS source_where_used
       IMPORTING
         name          TYPE clike
@@ -6523,9 +8655,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! released interface: Standard ABAP only, raises where the runner is
     "! not there or its result cannot be read.
     "! Not yet verified on a system.
+    "! Raises for an initial object_name and for an object_type other
+    "! than CLAS, PROG or FUGR.
+    "! @parameter object_name | the name of the class, program or function group, upper or lower case; initial raises
     "! @parameter object_type | CLAS, PROG or FUGR
     "! @parameter risk_level  | 11 harmless, 22 dangerous, 33 critical
     "! @parameter duration    | 12 short, 24 medium, 36 long
+    "! @parameter result      | the test methods in the order of the runner, then the rows without a method; empty when the runner reports no test method and no alert
     CLASS-METHODS aunit_run
       IMPORTING
         object_name   TYPE clike
@@ -6553,6 +8689,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! inherited from the data source. Empty for an entity without
     "! annotations and for a name that is no CDS entity. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises when the entity name is empty, on ABAP Cloud, and when the
+    "! two annotation tables cannot be read.
+    "! @parameter entity | the name of the CDS entity, upper or lower case; blanks around it are ignored
+    "! @parameter result | the annotations of the entity first (element empty), sorted by name, then those of the elements, sorted by element and name
     CLASS-METHODS cds_get_annotations
       IMPORTING
         entity        TYPE clike
@@ -6589,6 +8729,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! select-options do, e.g. Z* for the customer's own; max_rows limits
     "! each of the four kinds. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises when one of the four tables is not in the system or cannot
+    "! be read. Nothing found is an empty result.
+    "! @parameter t_name   | range on the name, values taken as given - no conversion to upper case; empty: all
+    "! @parameter max_rows | the most rows of each kind, so up to four times as many in total; 0 or less: all
+    "! @parameter result   | in the order ENHANCEMENT, BADI, CLASSIC_BADI, CUSTOMER_EXIT, each sorted by name; empty when nothing matches
     CLASS-METHODS enh_get_implementations
       IMPORTING
         t_name        TYPE ty_t_range OPTIONAL
@@ -6609,6 +8754,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Adds the start of a screen to a batch input recording: the program
     "! and the number of the screen the following fields belong to.
+    "! Never raises.
+    "! @parameter program | the program of the screen; upper case is set
+    "! @parameter dynpro  | the number of the screen, as text
+    "! @parameter t_bdc   | the recording; one row with dynbegin = abap_true is added at its end
     CLASS-METHODS bdc_add_screen
       IMPORTING
         program TYPE clike
@@ -6618,6 +8767,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Adds a field value to the current screen of a batch input recording -
     "! BDC_OKCODE for the function code, BDC_CURSOR for the cursor position.
+    "! Never raises.
+    "! @parameter name  | the name of the screen field, taken as given - it is not converted to upper case
+    "! @parameter value | the value of the field, stored as text as given
+    "! @parameter t_bdc | the recording; the field row is added at its end, so add the screen with bdc_add_screen first
     CLASS-METHODS bdc_add_field
       IMPORTING
         name  TYPE clike
@@ -6632,8 +8785,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! code. Without a recording the transaction cannot run in the
     "! background, so t_bdc is required. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises on ABAP Cloud, for a mode or update value outside the
+    "! listed ones and when the module denies the call
+    "! (CALL_TRANSACTION_DENIED, TCODE_INVALID). A run that fails does
+    "! not raise - look for a message of type E, A or X in the result.
+    "! @parameter tcode  | the transaction code; upper case is set, an empty code raises
+    "! @parameter t_bdc  | the recording, built with bdc_add_screen and bdc_add_field; an empty table raises
     "! @parameter mode   | N no screens (default), E screens on error, A all screens, P no screens with debugging
     "! @parameter update | S synchronous (default), A asynchronous, L local
+    "! @parameter result | the messages of the transaction with their type; a message of type E, A or X marks a run that failed
     CLASS-METHODS bdc_call_transaction
       IMPORTING
         tcode         TYPE clike
@@ -6647,6 +8807,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! module called IN UPDATE TASK, where a COMMIT WORK, a screen and a
     "! message of type E are not allowed. abap_false on ABAP Cloud and
     "! where the system does not tell. Not yet verified on a system.
+    "! Never raises.
     CLASS-METHODS update_task_is_active
       RETURNING
         VALUE(result) TYPE abap_bool.
@@ -6671,7 +8832,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! idoc_reprocess hands it to the application. Fill message_type and
     "! basic_type, for an inbound IDoc sender and receiver too. Standard
     "! ABAP only. Not yet verified on a system.
+    "! Raises on ABAP Cloud, for a direction other than 1 or 2, without
+    "! message_type or basic_type, without a segment and, with the name
+    "! of its classic exception, when the module refuses. Of a data
+    "! record only SEGNAM and SDATA are filled, inbound also SEGNUM.
+    "! @parameter control     | direction, message_type, basic_type, extension, sender_* and receiver_* are used; docnum, status and the dates are not
+    "! @parameter t_segment   | the segments in their order: segnam the segment type (upper case is set), sdata its data; at least one
     "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
+    "! @parameter result      | the IDoc number; initial for an outbound IDoc when no communication IDoc was created
     CLASS-METHODS idoc_create
       IMPORTING
         control       TYPE ty_s_idoc
@@ -6684,7 +8852,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! e.g. 68 to close one that needs no further processing, with an
     "! optional message for the status record. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises on ABAP Cloud, for an empty IDoc number, a status that is
+    "! not two digits and, with the name of its classic exception, when
+    "! the module refuses - an IDoc that is not found or is locked, an
+    "! invalid status.
     "! @parameter docnum      | with or without leading zeros
+    "! @parameter status      | the new status, exactly two digits
+    "! @parameter msg         | type, id, no and v1 to v4 go into the status record - text is not used; initial: a record without a message
     "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
     CLASS-METHODS idoc_set_status
       IMPORTING
@@ -6698,7 +8872,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! status 64 does) and returns the status the IDoc has afterwards. The
     "! application commits its work itself. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises on ABAP Cloud, for an empty number, an IDoc that does not
+    "! exist, one that is not inbound (direction 2) and when the module
+    "! raises. An application that fails does not raise - it shows in the
+    "! status returned.
     "! @parameter docnum | with or without leading zeros
+    "! @parameter result | the status of the IDoc after the call (EDIDC-STATUS), two digits - 53 posted, 51 application error, ...
     CLASS-METHODS idoc_reprocess
       IMPORTING
         docnum        TYPE clike
@@ -6722,6 +8901,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Subject, issuer, serial number and validity of an X.509 certificate
     "! (SSFC_PARSE_CERTIFICATE) - DER bytes, or the PEM text as bytes.
     "! Standard ABAP only. Not yet verified on a system.
+    "! Raises for an empty certificate and when SSFC_PARSE_CERTIFICATE
+    "! refuses it.
+    "! @parameter certificate | the DER bytes, or the PEM text as bytes - of a PEM chain the first certificate is taken; empty raises
+    "! @parameter result      | certificate holds the DER bytes; a value the function module does not return stays initial
     CLASS-METHODS cert_parse
       IMPORTING
         certificate   TYPE xstring
@@ -6732,8 +8915,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! manager (STRUST) - by default the anonymous SSL client PSE, whose
     "! list decides which servers an outbound HTTPS call trusts. Read with
     "! CL_ABAP_PSE. Standard ABAP only. Not yet verified on a system.
+    "! Raises for an initial context or application and when the PSE
+    "! cannot be opened or read.
     "! @parameter context     | the PSE context: SSLC SSL client, SSLS SSL server, ...
     "! @parameter application | the PSE application: ANONYM, DFAULT, ...
+    "! @parameter result      | one row per certificate; one the parser refuses comes with its DER bytes only; empty for an empty list
     CLASS-METHODS cert_list
       IMPORTING
         context       TYPE clike DEFAULT `SSLC`
@@ -6746,6 +8932,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! an outbound HTTPS call trusts the server. certificate: DER bytes, or
     "! the PEM text as bytes. A certificate that is in the list already is
     "! not added again. Standard ABAP only. Not yet verified on a system.
+    "! Raises for an empty certificate, for an initial context or
+    "! application and when the PSE cannot be opened, changed or saved.
+    "! @parameter certificate | the DER bytes, or the PEM text as bytes - of a PEM chain only the first certificate is added; empty raises
     "! @parameter context     | the PSE context: SSLC SSL client, SSLS SSL server, ...
     "! @parameter application | the PSE application: ANONYM, DFAULT, ...
     CLASS-METHODS cert_add
@@ -6759,8 +8948,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! password is scrambled as the client expects it. Close the connection
     "! with ftp_disconnect. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial host, user or rfc_destination and when the
+    "! FTP client does not connect.
     "! @parameter host            | host name or address, a port after a blank
+    "! @parameter user            | the user on the FTP server; initial raises
+    "! @parameter password        | the password in clear text - it is scrambled here, so do not scramble it before
     "! @parameter rfc_destination | SAPFTPA runs the client on the application server, SAPFTP on the front end
+    "! @parameter result          | the handle for ftp_command, ftp_upload, ftp_download and ftp_disconnect
     CLASS-METHODS ftp_connect
       IMPORTING
         host            TYPE clike
@@ -6773,6 +8967,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Sends a command to the FTP server - cd, mkdir, delete, rename, ls,
     "! ascii, binary, passive - and returns the lines of its answer.
     "! Standard ABAP only. Not yet verified on a system.
+    "! Raises for an initial command and when the FTP client reports an
+    "! error - not connected, TCP/IP, command or data error.
+    "! @parameter handle  | the handle from ftp_connect
+    "! @parameter command | one command with its arguments, at most 1024 characters; initial raises
+    "! @parameter result  | the lines of the answer, each cut at 512 characters
     CLASS-METHODS ftp_command
       IMPORTING
         handle        TYPE i
@@ -6782,6 +8981,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Writes bytes as a file on the FTP server. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial name and when the FTP client reports an
+    "! error - not connected, TCP/IP, command or data error.
+    "! @parameter handle  | the handle from ftp_connect
+    "! @parameter name    | the name of the file on the server, at most 1024 characters; initial raises
+    "! @parameter content | the bytes of the file, sent in their exact length
     CLASS-METHODS ftp_upload
       IMPORTING
         handle  TYPE i
@@ -6790,6 +8994,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Reads a file of the FTP server as bytes. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial name and when the FTP client reports an
+    "! error - not connected, TCP/IP, command or data error.
+    "! @parameter handle | the handle from ftp_connect
+    "! @parameter name   | the name of the file on the server, at most 1024 characters; initial raises
+    "! @parameter result | the bytes of the file, in the length the FTP client reports
     CLASS-METHODS ftp_download
       IMPORTING
         handle        TYPE i
@@ -6799,6 +9008,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Closes an FTP connection. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises when the FTP client reports an error.
+    "! @parameter handle | the handle from ftp_connect
     CLASS-METHODS ftp_disconnect
       IMPORTING
         handle TYPE i.
@@ -6808,7 +9019,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! it, the function module HOLIDAY_CHECK_AND_GET_INFO otherwise. Raises
     "! for a calendar the system does not know and for a date outside its
     "! validity. Not yet verified on a system.
+    "! Raises also for an initial date, for an empty calendar_id and on
+    "! ABAP Cloud when the calendar runtime is missing. calendar_id is
+    "! trimmed and converted to upper case.
+    "! @parameter date        | the day to check; initial raises
     "! @parameter calendar_id | the holiday calendar: DE, US, ...
+    "! @parameter result      | abap_true for a public holiday of the calendar, abap_false for every other day
     CLASS-METHODS cal_is_holiday
       IMPORTING
         !date         TYPE d
@@ -6820,6 +9036,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! and a BSP page name it) in the logon language or in langu; initial
     "! for an alias without a text. Standard ABAP only.
     "! Not yet verified on a system.
+    "! Raises for an initial alias and when CL_BSP_GET_TEXT_BY_ALIAS
+    "! cannot be called.
+    "! @parameter alias | package/alias, upper or lower case; initial raises
+    "! @parameter langu | the language, SAP key or ISO code (two letters)
     CLASS-METHODS otr_get_text
       IMPORTING
         alias         TYPE clike
@@ -6832,6 +9052,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! langu, read from the short texts and then from the long texts;
     "! initial for a concept without a text in that language. Standard
     "! ABAP only. Not yet verified on a system.
+    "! Raises for a concept that is not 32 hexadecimal characters.
+    "! @parameter concept | the 32 hexadecimal characters of the id, upper or lower case; anything else raises
+    "! @parameter langu   | the language, SAP key or ISO code (two letters)
     CLASS-METHODS otr_get_text_by_id
       IMPORTING
         concept       TYPE clike

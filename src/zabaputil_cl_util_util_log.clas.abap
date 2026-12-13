@@ -5,7 +5,12 @@ CLASS zabaputil_cl_util_util_log DEFINITION
 
   PUBLIC SECTION.
 
-    "! Adds the messages found in any data (exception, BAPIRET, sy, text, ...) to the log
+    "! Adds the messages found in any data (exception, BAPIRET, sy, text, ...) to the log.
+    "! An exception is added with type E and its text. A structure that
+    "! is not initial adds one message even when none of its components
+    "! is a message part - the text of that message is empty.
+    "! @parameter val    | an exception object, a BAPIRET, SYMSG, BAL or T100 structure, a table of them or a text; initial or unbound adds nothing
+    "! @parameter result | the log itself, for chaining
     METHODS add
       IMPORTING
         val           TYPE any
@@ -13,6 +18,8 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! Adds a text as information
+    "! @parameter val    | the text; stored with type I and without message class and number - an empty text is added too
+    "! @parameter result | the log itself, for chaining
     METHODS info
       IMPORTING
         val           TYPE clike
@@ -20,6 +27,8 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! Adds a text as error
+    "! @parameter val    | the text; stored with type E and without message class and number - an empty text is added too
+    "! @parameter result | the log itself, for chaining
     METHODS error
       IMPORTING
         val           TYPE clike
@@ -27,6 +36,8 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! Adds a text as warning
+    "! @parameter val    | the text; stored with type W and without message class and number - an empty text is added too
+    "! @parameter result | the log itself, for chaining
     METHODS warning
       IMPORTING
         val           TYPE clike
@@ -34,6 +45,8 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! Adds a text as success message
+    "! @parameter val    | the text; stored with type S and without message class and number - an empty text is added too
+    "! @parameter result | the log itself, for chaining
     METHODS success
       IMPORTING
         val           TYPE clike
@@ -41,22 +54,28 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! Removes all messages from the log
+    "! @parameter result | the log itself, for chaining
     METHODS clear
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! True if the log holds a message of type E, A or X
+    "! @parameter result | abap_false for an empty log; the type is compared as stored - a lower case e does not count
     METHODS has_error
       RETURNING
         VALUE(result) TYPE abap_bool.
 
     "! A warning or worse (W, E, A, X).
+    "! @parameter result | abap_false for an empty log; the type is compared as stored - a lower case w or e does not count
     METHODS has_warning
       RETURNING
         VALUE(result) TYPE abap_bool.
 
     "! A message of class id with number no in the log (no compared as a
     "! number: `1` and `001` are the same).
+    "! @parameter id     | the message class, upper or lower case
+    "! @parameter no     | the message number, with or without leading zeros
+    "! @parameter result | abap_false when no message of the log matches
     METHODS has_message
       IMPORTING
         id            TYPE clike
@@ -65,6 +84,8 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! The messages of the other log appended to this one.
+    "! @parameter log    | the other log, which stays unchanged; not bound or this log itself adds nothing
+    "! @parameter result | the log itself, for chaining
     METHODS merge
       IMPORTING
         !log          TYPE REF TO zabaputil_cl_util_util_log
@@ -72,6 +93,7 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! Number of messages in the log
+    "! @parameter result | 0 for an empty log
     METHODS count
       RETURNING
         VALUE(result) TYPE i.
@@ -80,6 +102,18 @@ CLASS zabaputil_cl_util_util_log DEFINITION
     "! log with all messages. with_commit, second_db_connection,
     "! assign_to_job, expiry_date and keep_until_expiry as in
     "! zabaputil_cl_util_util_context=>bal_create. result: the log's handle.
+    "! Raises when the log cannot be created or saved. An empty log is
+    "! written as a log without messages; a message without class and
+    "! number is written as free text.
+    "! @parameter object               | the object of the application log
+    "! @parameter subobject            | the subobject of the application log
+    "! @parameter id                   | the external id (external number) of the new log
+    "! @parameter with_commit          | COMMIT WORK AND WAIT after the save - abap_false for a caller that must not commit
+    "! @parameter second_db_connection | abap_true writes and commits the log on a database connection of its own; with_commit is then not used
+    "! @parameter assign_to_job        | abap_true assigns the log to the running application job; without effect on-premise
+    "! @parameter expiry_date          | the day the log may be deleted from; initial sets no expiry
+    "! @parameter keep_until_expiry    | abap_true: no deletion before expiry_date; not used without an expiry_date
+    "! @parameter result               | the handle of the new log
     METHODS bal_save
       IMPORTING
         object               TYPE clike
@@ -93,14 +127,23 @@ CLASS zabaputil_cl_util_util_log DEFINITION
       RETURNING
         VALUE(result)        TYPE string.
 
-    "! Adds the messages of an application log (BAL) to the log
+    "! Adds the messages of an application log (BAL) to the log.
+    "! Reads every log that matches, not only the newest; nothing is
+    "! added when none is found. Raises when the read itself fails.
+    "! @parameter object    | the object of the application logs to read
+    "! @parameter subobject | the subobject of the application logs to read
+    "! @parameter id        | the external id (external number) the logs were saved with
     METHODS bal_read
       IMPORTING
         object    TYPE clike
         subobject TYPE clike
         id        TYPE clike.
 
-    "! The log as CSV
+    "! The log as CSV.
+    "! An empty log gives the header row only. The column T_META stays
+    "! empty, and a cell with a separator, a quote or a line break is put
+    "! in quotes.
+    "! @parameter result | a header row TEXT;ID;NO;TYPE;V1;V2;V3;V4;TIMESTAMPL;T_META, then one row per message; cells separated by ; and rows by CR LF
     METHODS to_csv
       RETURNING
         VALUE(result) TYPE string.
@@ -108,12 +151,15 @@ CLASS zabaputil_cl_util_util_log DEFINITION
     " the log as an Excel workbook (conv_get_xlsx_by_itab). An xstring
     " since 2026-11: it was declared as a string while the method always
     " raised "not implemented", so no caller can have used its value
-    "! The log as XLSX workbook
+    "! The log as XLSX workbook.
+    "! An empty log gives a workbook with the header row only.
+    "! @parameter result | one sheet: a header row with the component names, then one row per message; the cells of T_META stay empty
     METHODS to_xlsx
       RETURNING
         VALUE(result) TYPE xstring.
 
     "! The log as message table
+    "! @parameter result | a copy of the messages in the order they were added; empty for an empty log
     METHODS to_msg
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_t_msg.
@@ -133,11 +179,13 @@ CLASS zabaputil_cl_util_util_log DEFINITION
 
     "! The messages in the shape of BAPIRET2 (the fields of the same name) -
     "! MOVE-CORRESPONDING to a BAPIRET2 table.
+    "! @parameter result | one line per message; number only for a numeric no, message is the text cut to 220 characters; empty for an empty log
     METHODS to_bapiret
       RETURNING
         VALUE(result) TYPE ty_t_bapiret.
 
     "! The log as text, one line per message
+    "! @parameter result | each line is the type in square brackets, a blank and the text; lines separated by a line feed; empty for an empty log
     METHODS to_string
       RETURNING
         VALUE(result) TYPE string.
@@ -150,6 +198,7 @@ CLASS zabaputil_cl_util_util_log DEFINITION
     "! without a time stamp carries the time of the export.
     "! @parameter service_name | the resource attribute service.name
     "! @parameter scope_name   | the name of the instrumentation scope
+    "! @parameter result       | the JSON text; an empty log gives a payload with an empty list logRecords
     METHODS to_otlp
       IMPORTING
         service_name  TYPE clike DEFAULT `abap`
@@ -162,8 +211,12 @@ CLASS zabaputil_cl_util_util_log DEFINITION
     "! the label type, 0 for a type without messages - a message of any
     "! other type counts as I. The text is what a scrape endpoint answers
     "! or a push gateway takes.
+    "! Raises when metric is empty or no metric name, and for a label
+    "! name that is type, starts with a digit or holds anything but
+    "! letters, digits and underscore.
     "! @parameter metric  | the metric name: letters, digits, underscore and colon
     "! @parameter t_label | labels added to every sample, n the label name and v its value
+    "! @parameter result  | a HELP and a TYPE line, then six sample lines in the order S, I, W, E, A, X; every line ends with a line feed
     METHODS to_prometheus
       IMPORTING
         metric        TYPE clike DEFAULT `abap_log_messages`

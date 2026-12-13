@@ -5,7 +5,14 @@ CLASS zabaputil_cl_util_util_db DEFINITION
 
   PUBLIC SECTION.
 
-    "! Deletes the entries stored for a user and up to three handles
+    "! Deletes the entries stored for a user and up to three handles.
+    "! Never raises: nothing is deleted when no entry matches. All four
+    "! keys are compared exactly, a key that is not supplied as empty.
+    "! @parameter uname        | the user name the entries were saved under; not supplied is compared as empty, it does not mean every user
+    "! @parameter handle       | the first handle, compared exactly; not supplied matches only entries saved with an empty handle
+    "! @parameter handle2      | the second handle, compared exactly; not supplied is compared as empty
+    "! @parameter handle3      | the third handle, compared exactly; not supplied is compared as empty
+    "! @parameter check_commit | COMMIT WORK AND WAIT at the end - abap_false for a caller that must not commit
     CLASS-METHODS delete_by_handle
       IMPORTING
         uname        TYPE clike OPTIONAL
@@ -14,7 +21,17 @@ CLASS zabaputil_cl_util_util_db DEFINITION
         handle3      TYPE clike OPTIONAL
         check_commit TYPE abap_bool DEFAULT abap_true.
 
-    "! Stores any data as XML under a user and up to three handles and returns the id of the entry
+    "! Stores any data as XML under a user and up to three handles and returns the id of the entry.
+    "! An entry with the same user and handles is overwritten and keeps
+    "! its id. Raises when the data cannot be serialized or the database
+    "! write fails.
+    "! @parameter uname        | the user name to store under, at most 32 characters; not supplied is stored as empty
+    "! @parameter handle       | the first handle, a free text of at most 32 characters that names the entry; not supplied is stored as empty
+    "! @parameter handle2      | the second handle, at most 32 characters; not supplied is stored as empty
+    "! @parameter handle3      | the third handle, at most 32 characters; not supplied is stored as empty
+    "! @parameter data         | any data the transformation ID can serialize - an elementary value, a structure or an internal table
+    "! @parameter check_commit | COMMIT WORK AND WAIT at the end - abap_false for a caller that must not commit
+    "! @parameter result       | the id of the entry, 32 characters; the id it had before when an entry for these keys existed
     CLASS-METHODS save
       IMPORTING
         uname         TYPE clike OPTIONAL
@@ -26,14 +43,26 @@ CLASS zabaputil_cl_util_util_db DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Reads one entry by its id
+    "! Reads one entry by its id.
+    "! Raises when no entry has this id and when the stored XML does not
+    "! fit the type of result.
+    "! @parameter id     | the id that save returned
+    "! @parameter result | a variable of the type that was saved; cleared when the entry holds no data
     CLASS-METHODS load_by_id
       IMPORTING
         id            TYPE clike OPTIONAL
       EXPORTING
         VALUE(result) TYPE any.
 
-    "! Reads the entry stored for a user and up to three handles
+    "! Reads the entry stored for a user and up to three handles.
+    "! All four keys are compared exactly, a key that is not supplied as
+    "! empty. Raises when no entry matches and when the stored XML does
+    "! not fit the type of result.
+    "! @parameter uname   | the user name the entry was saved under; not supplied is compared as empty
+    "! @parameter handle  | the first handle, compared exactly; not supplied is compared as empty
+    "! @parameter handle2 | the second handle, compared exactly; not supplied is compared as empty
+    "! @parameter handle3 | the third handle, compared exactly; not supplied is compared as empty
+    "! @parameter result  | a variable of the type that was saved; cleared when the entry holds no data
     CLASS-METHODS load_by_handle
       IMPORTING
         uname         TYPE clike OPTIONAL
@@ -48,7 +77,14 @@ CLASS zabaputil_cl_util_util_db DEFINITION
 
     " only supplied parameters filter the selection, initial values of
     " unsupplied parameters do not restrict the result
-    "! Reads all entries that match a user and the handles given
+    "! Reads all entries that match a user and the handles given.
+    "! Never raises. Without any parameter all entries of the table are
+    "! read.
+    "! @parameter uname   | the user name; filters only when supplied, then also with an empty value - not supplied reads every user
+    "! @parameter handle  | the first handle, compared exactly; filters only when supplied
+    "! @parameter handle2 | the second handle, compared exactly; filters only when supplied
+    "! @parameter handle3 | the third handle, compared exactly; filters only when supplied
+    "! @parameter result  | the rows as stored, with id, user and handles - data holds the XML, not the parsed data; empty when nothing matches
     CLASS-METHODS load_multi_by_handle
       IMPORTING
         uname         TYPE clike OPTIONAL

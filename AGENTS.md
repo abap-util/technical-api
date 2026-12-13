@@ -143,9 +143,26 @@ The context class has more than 20,000 lines: to find a method, or to see whethe
 read `API.md` (one line per method, with the types of its parameters), then the class.
 
 - **Every public method has ABAP Doc**, and its first sentence says what the method does - that
-  sentence is the row. Details, parameters and examples follow behind it; they are in `api-full.md`, which the
-  workflow publishes next to the page and `api.json` (`npm run api:html` writes all three to `_site/`): every
-  method with its whole ABAP Doc and the text of each `@parameter`.
+  sentence is the row. Behind it the comment says what a caller cannot see in the signature, because a
+  model reads nothing else before it writes the call:
+  - **when the method raises and when it answers empty** - `Raises for ...`, `Never raises: ... is empty when ...`;
+  - **a side effect** - a COMMIT WORK, an authorization check, a lock, a limit;
+  - **an `@parameter` line for every parameter a caller can get wrong**: what a generic parameter (`any`, `data`,
+    `clike`) expects, what a flag or a default does, the format or the fixed values, what comes back when
+    nothing is found. Lower case, no period, one line (`"! @parameter name | text`). A text that only repeats
+    the first sentence is left out.
+  Write what the code does, not what the method is meant to do: the texts were checked against the
+  implementations (2026-12), and a sentence that contradicts the code is a defect of the comment.
+- **The page carries the rest** (`npm run api:html` writes it to `_site/`, the workflow publishes it):
+  `api-full.md` and one file per topic under `api/` - every method with its whole ABAP Doc, the text of each
+  `@parameter` and a call -, `api.json`, the same as data, and `llms.txt`, the index of all of it with the
+  rules for a model (`rules` in `.github/api-doc.json`).
+- **The call of a method is taken from its unit tests** - nobody writes examples. The generator picks, per
+  method, a call of the test classes: not one a test expects to raise, the one without local variables first,
+  the one whose result the test compares with a literal first (`assert_equals( exp = ... act = <call> )`), and
+  shows that result behind it. So a test written as `act = zabaputil_cl_util_util_context=>method( <literals> )`
+  with a literal `exp` is the example of the method; a method without such a test has a call with the
+  variables of the test, or none.
 - **Two sentences of the ABAP Doc are marks** (`marks` in `.github/api-doc.json`): the row, the page and
   `api.json` repeat them wherever in the comment they stand, because a reader - a model above all - must not miss them.
   - `Standard ABAP only.` (or `Not on ABAP Cloud.`) - the method raises on ABAP Cloud. Every method that
@@ -157,6 +174,12 @@ read `API.md` (one line per method, with the types of its parameters), then the 
 - Never edit `API.md` by hand. Texts that are not in a class - the introduction, the text of a class without
   ABAP Doc of its own, the topics the methods of the context class are sorted into by prefix - are in `.github/api-doc.json`.
 - The script is the same file in abap-util/technical-api and abap-util/business-api; change it in both.
+- `.github/scripts/extract.mjs` (`npm run extract -- <method> ...`) works out the closure of methods - the
+  helpers they call, the types, constants and class data they name, the class constructor - and prints a class
+  with exactly that, lists it (`--list`) or adds what a consumer's copy lacks of it (`--add-to <copy> [--write]`,
+  the rename read from the name of the copy, new class data set in the copy's class constructor). Use it for
+  step 3 of the cycle above instead of cutting methods out by hand; it reads pragmas and string templates that
+  span lines. Checked by trimming the class to each topic of the API in turn and linting the result.
 - The README stays short: what the repository is, how to feed the API to a language model, the
   copy-don't-depend model, the link to the API.
 

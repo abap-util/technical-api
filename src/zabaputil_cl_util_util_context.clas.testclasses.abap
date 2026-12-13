@@ -16493,3 +16493,424 @@ CLASS ltcl_hunt_b IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+"! ================================================================
+"! Hunt a: errors of the runtime no caller can catch or expects -
+"! classic exceptions of functional calls, an ignored return code of
+"! CONVERT, an unbound reference, a failing cast. For the wrappers of
+"! SAP objects the transpiled runtime does not have, what runs
+"! everywhere is the guard in front of the SAP call.
+"! ================================================================
+CLASS ltcl_hunt_a DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_hunt_a.
+
+CLASS ltcl_hunt_a DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    DATA mv_cloud  TYPE abap_bool.
+    DATA mv_cached TYPE abap_bool.
+
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS value_table_unknown_table  FOR TESTING.
+    METHODS value_table_unbound_descr  FOR TESTING.
+    METHODS search_help_without_name   FOR TESTING.
+    METHODS method_param_unknown       FOR TESTING.
+    METHODS method_param_known         FOR TESTING.
+    METHODS t_comp_elementary_only     FOR TESTING.
+    METHODS aws_valid_timestamp        FOR TESTING.
+    METHODS bal_filter_invalid_date    FOR TESTING.
+    METHODS docu_read_without_name     FOR TESTING.
+    METHODS where_by_dfies_unbound_row FOR TESTING.
+    METHODS tr_add_unbound_rows        FOR TESTING.
+    METHODS tr_add_sorted_rows         FOR TESTING.
+    METHODS csv_table_of_tables        FOR TESTING.
+    METHODS regex_still_matches        FOR TESTING.
+    METHODS search_help_read_on_cloud  FOR TESTING.
+    METHODS search_help_read_no_table  FOR TESTING.
+    METHODS dfies_of_table_still_read  FOR TESTING.
+    METHODS nodes_invalid_length       FOR TESTING.
+
+    "! the methods run as on ABAP Cloud (abap_true) or as on Standard
+    "! ABAP until teardown
+    METHODS as_cloud
+      IMPORTING
+        val TYPE abap_bool.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_a IMPLEMENTATION.
+
+  METHOD setup.
+
+    mv_cloud  = zabaputil_cl_util_util_context=>gv_check_cloud.
+    mv_cached = zabaputil_cl_util_util_context=>gv_check_cloud_cached.
+
+  ENDMETHOD.
+
+  METHOD teardown.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = mv_cloud.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = mv_cached.
+
+  ENDMETHOD.
+
+  METHOD as_cloud.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = val.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+
+  ENDMETHOD.
+
+  METHOD value_table_unknown_table.
+
+    " a table the system does not have was the classic exception
+    " TYPE_NOT_FOUND of a functional call - a short dump, not the unbound
+    " result the method promises
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( table  = `ZABAPUTIL_NO_SUCH_TABLE`
+                                                                     field  = `ID`
+                                                                     fields = VALUE #( ( `ID` ) ) ) ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD value_table_unbound_descr.
+
+    DATA lo_descr TYPE REF TO cl_abap_typedescr.
+    DATA lv_text  TYPE string.
+
+    " the guards in front of the DDIC: no descriptor and no DDIC type have
+    " no value table
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_value_table( lo_descr ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>rtti_get_value_table( cl_abap_typedescr=>describe_by_data( lv_text ) ) ).
+
+  ENDMETHOD.
+
+  METHOD search_help_without_name.
+
+    " the guard in front of the F4IF_ modules: no name, no hit list
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>search_help_select( VALUE #( field = `ID` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD method_param_unknown.
+
+    " PARAMETER_NOT_FOUND and METHOD_NOT_FOUND were classic exceptions of a
+    " functional call
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `C_TRIM`
+                                                          parameter = `NO_SUCH_PARAMETER` ).
+        cl_abap_unit_assert=>fail( `a parameter the method does not have was described` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_parameter).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*has no parameter NO_SUCH_PARAMETER`
+                                             act = lx_parameter->get_text( ) ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `NO_SUCH_METHOD`
+                                                          parameter = `VAL` ).
+        cl_abap_unit_assert=>fail( `a method the class does not have was described` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_method).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*NO_SUCH_METHOD has no parameter VAL`
+                                             act = lx_method->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD method_param_known.
+
+    FIELD-SYMBOLS <value> TYPE any.
+
+    DATA(lr_value) = zabaputil_cl_util_util_context=>sys_method_param(
+                         type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                         method    = `UUID_CONV_C32_TO_C36`
+                         parameter = `RESULT`
+                         value     = `a text` ).
+    cl_abap_unit_assert=>assert_bound( lr_value ).
+    ASSIGN lr_value->* TO <value>.
+    cl_abap_unit_assert=>assert_equals( exp = `a text`
+                                        act = <value> ).
+
+  ENDMETHOD.
+
+  METHOD t_comp_elementary_only.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        id     TYPE i,
+        name   TYPE string,
+        t_text TYPE string_table,
+        amount TYPE p LENGTH 8 DECIMALS 2,
+      END OF ty_s_row.
+    DATA lt_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+
+    DATA(lt_comp) = zabaputil_cl_util_util_context=>rtti_get_t_comp( lt_row ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_comp ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ID`
+                                        act = lt_comp[ 1 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `AMOUNT`
+                                        act = lt_comp[ 3 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lt_comp[ 3 ]-decimals ).
+
+  ENDMETHOD.
+
+  METHOD aws_valid_timestamp.
+
+    " the return code of the conversion is read now (12: no valid time
+    " stamp, which was signed as 00000000T000000Z) - a valid one is signed
+    " as before. The transpiled runtime cannot convert an invalid one at all
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+                          url        = `https://iam.amazonaws.com/`
+                          region     = `us-east-1`
+                          service    = `iam`
+                          access_key = `AKIDEXAMPLE`
+                          secret_key = `wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY`
+                          timestamp  = CONV timestamp( `20240315101500` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `20240315T101500Z`
+                                        act = VALUE #( lt_header[ n = `x-amz-date` ]-v OPTIONAL ) ).
+
+  ENDMETHOD.
+
+  METHOD bal_filter_invalid_date.
+
+    " 30 February: the conversion left the time stamp as it was - an
+    " initial start, so the search of ABAP Cloud took every log up to
+    " date_to, or an end equal to the start and no log at all
+    DATA(lv_invalid) = `20240230`.
+    TRY.
+        zabaputil_cl_util_util_context=>bal_cloud_build_filter( object    = `ZABAPUTIL`
+                                                                subobject = ``
+                                                                id        = ``
+                                                                date_from = CONV d( lv_invalid ) ).
+        cl_abap_unit_assert=>fail( `a filter was built from a date that is none` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_from).
+        cl_abap_unit_assert=>assert_equals( exp = `Application log: date_from 20240230 is no valid date`
+                                            act = lx_from->get_text( ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bal_cloud_build_filter( object    = `ZABAPUTIL`
+                                                                subobject = ``
+                                                                id        = ``
+                                                                date_to   = CONV d( lv_invalid ) ).
+        cl_abap_unit_assert=>fail( `a filter was built from a date that is none` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_to).
+        cl_abap_unit_assert=>assert_equals( exp = `Application log: date_to 20240230 is no valid date`
+                                            act = lx_to->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD docu_read_without_name.
+
+    " the guard in front of DOCU_GET: no data element, no documentation
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dtel_docu_read( `` ) ).
+
+  ENDMETHOD.
+
+  METHOD where_by_dfies_unbound_row.
+
+    DATA lr_row TYPE REF TO data.
+
+    " no row: reading a component of the unassigned symbol was a short dump
+    cl_abap_unit_assert=>assert_equals(
+        exp = ``
+        act = zabaputil_cl_util_util_context=>tab_get_where_by_dfies(
+                  mv_check_tab_field = `F`
+                  ms_data_row        = lr_row
+                  it_dfies           = VALUE #( ( fieldname = `F` ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD tr_add_unbound_rows.
+
+    DATA lr_rows TYPE REF TO data.
+
+    as_cloud( abap_false ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_tr_add( ir_data      = lr_rows
+                                                    iv_tabname   = `ZABAPUTIL_T_91`
+                                                    is_transport = VALUE #( task = `ZABAPUTIL_NO_TASK` ) ).
+        cl_abap_unit_assert=>fail( `no rows were recorded and nothing was said` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_tr_add: ir_data is no reference to a standard table`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD tr_add_sorted_rows.
+
+    DATA lt_row TYPE SORTED TABLE OF zabaputil_cl_util_util_context=>ty_s_name_value WITH NON-UNIQUE KEY n.
+
+    as_cloud( abap_false ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_tr_add( ir_data      = REF #( lt_row )
+                                                    iv_tabname   = `ZABAPUTIL_T_91`
+                                                    is_transport = VALUE #( task = `ZABAPUTIL_NO_TASK` ) ).
+        cl_abap_unit_assert=>fail( `a sorted table was taken for a standard table` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_tr_add: ir_data is no reference to a standard table`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD csv_table_of_tables.
+
+    DATA lt_nested TYPE STANDARD TABLE OF string_table WITH EMPTY KEY.
+
+    " a line that is a table has no cells - the cast to a structure
+    " descriptor was CX_SY_MOVE_CAST_ERROR
+    INSERT VALUE #( ( `a` ) ) INTO TABLE lt_nested.
+    TRY.
+        DATA(lv_csv) = zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_nested ).
+        cl_abap_unit_assert=>fail( |a table of tables was written as { lv_csv }| ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*a table of tables or references has no cells`
+                                             act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD regex_still_matches.
+
+    " the calls of the matcher are wrapped now: what matched before still does
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>regex_match( val   = `2024-03-15`
+                                                           regex = `[0-9]{4}-[0-9]{2}-[0-9]{2}` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>regex_match( val   = `on 2024-03-15`
+                                                           regex = `[0-9]{4}-[0-9]{2}-[0-9]{2}` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `12` ) ( `345` ) )
+        act = zabaputil_cl_util_util_context=>regex_find_all( val   = `a12b345c`
+                                                              regex = `[0-9]+` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `a#b#c`
+        act = zabaputil_cl_util_util_context=>regex_replace_all( val     = `a12b345c`
+                                                                 regex   = `[0-9]+`
+                                                                 new_val = `#` ) ).
+
+  ENDMETHOD.
+
+  METHOD search_help_read_on_cloud.
+
+    DATA ls_shlp   TYPE zabaputil_cl_util_util_context=>ty_shlp_descr.
+    DATA lv_fname  TYPE string VALUE `CARRID`.
+    DATA lv_table  TYPE string VALUE `SFLIGHT`.
+    DATA lr_data   TYPE REF TO data.
+    DATA lt_desc   TYPE zabaputil_cl_util_util_context=>ty_t_dfies_2.
+    DATA lv_field  TYPE string.
+    DATA lr_hits   TYPE REF TO data.
+    DATA lr_row    TYPE REF TO data.
+
+    " SHLP_DESCR is not there on ABAP Cloud: the CREATE DATA left as an
+    " exception of the runtime
+    as_cloud( abap_true ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_search_help_read( CHANGING ms_shlp        = ls_shlp
+                                                                       mv_fname       = lv_fname
+                                                                       mv_table       = lv_table
+                                                                       mr_data        = lr_data
+                                                                       mt_result_desc = lt_desc
+                                                                       mv_shlpfield   = lv_field
+                                                                       mt_data        = lr_hits
+                                                                       ms_data_row    = lr_row ).
+        cl_abap_unit_assert=>fail( `a search help was read on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_search_help_read: not available on ABAP Cloud`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD search_help_read_no_table.
+
+    DATA ls_shlp   TYPE zabaputil_cl_util_util_context=>ty_shlp_descr.
+    DATA lv_fname  TYPE string VALUE `CARRID`.
+    DATA lv_table  TYPE string VALUE `SFLIGHT`.
+    DATA lr_data   TYPE REF TO data.
+    DATA lt_desc   TYPE zabaputil_cl_util_util_context=>ty_t_dfies_2.
+    DATA lv_field  TYPE string.
+    DATA lr_row    TYPE REF TO data.
+    DATA lr_hits   TYPE REF TO data.
+    DATA ls_hit    TYPE zabaputil_cl_util_util_context=>ty_s_name_value.
+
+    " the hits are written through a field symbol of a standard table: a
+    " reference to a structure was a type conflict of the ASSIGN
+    lr_hits = REF #( ls_hit ).
+    as_cloud( abap_false ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_search_help_read( CHANGING ms_shlp        = ls_shlp
+                                                                       mv_fname       = lv_fname
+                                                                       mv_table       = lv_table
+                                                                       mr_data        = lr_data
+                                                                       mt_result_desc = lt_desc
+                                                                       mv_shlpfield   = lv_field
+                                                                       mt_data        = lr_hits
+                                                                       ms_data_row    = lr_row ).
+        cl_abap_unit_assert=>fail( `hits were written into a structure` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `bus_search_help_read: mt_data is no reference to a standard table`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD dfies_of_table_still_read.
+
+    DATA lo_dfies TYPE REF TO cl_abap_typedescr.
+
+    " the field list is asked for with EXCEPTIONS now (NO_DDIC_TYPE of a
+    " structure that is no type of the dictionary was a classic exception
+    " of a functional call) - a table is read as before. The transpiled
+    " runtime asserts for a type that is none, so that call cannot run there
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = `DFIES`
+                                         RECEIVING  p_descr_ref    = lo_dfies
+                                         EXCEPTIONS type_not_found = 1
+                                                    OTHERS         = 2 ).
+    IF sy-subrc <> 0 OR zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_true.
+      RETURN.
+    ENDIF.
+    DATA(lt_dfies) = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name( `ZABAPUTIL_T_91` ).
+    cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_dfies[ fieldname = `ID` ] ) ) ).
+
+  ENDMETHOD.
+
+  METHOD nodes_invalid_length.
+
+    FIELD-SYMBOLS <data>  TYPE any.
+    FIELD-SYMBOLS <field> TYPE any.
+
+    " a packed number of 31 bytes does not exist (16 at most):
+    " CX_PARAMETER_INVALID_RANGE left the method - a type that cannot be
+    " created is a STRING
+    DATA(lr_data) = zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( VALUE #(
+        ( id = 1 parent = 0 kind = `S` )
+        ( id = 2 parent = 1 kind = `E` name = `AMOUNT` type = `P` length = 31 decimals = 2 )
+        ( id = 3 parent = 1 kind = `E` name = `TEXT` type = `C` length = 10 ) ) ).
+    cl_abap_unit_assert=>assert_bound( lr_data ).
+    ASSIGN lr_data->* TO <data>.
+    ASSIGN COMPONENT `AMOUNT` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    ASSIGN COMPONENT `TEXT` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_char
+                                        act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+
+  ENDMETHOD.
+
+ENDCLASS.

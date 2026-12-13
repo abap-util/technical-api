@@ -3391,7 +3391,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! object_type `BUS2012` with a purchase order number. Commits the
     "! relationship (BINARY_RELATION_CREATE_COMMIT). Standard ABAP only.
     "! Raises when the document cannot be stored or cannot be linked to
-    "! the object. The document is stored in the SAPoffice root folder
+    "! the object - a document that is stored and cannot be linked is
+    "! deleted again. The document is stored in the SAPoffice root folder
     "! that SO_FOLDER_ROOT_ID_GET returns for region B.
     "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
     "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
@@ -3410,8 +3411,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! The GOS attachments of a business object. Standard ABAP only.
-    "! Never raises for an object without attachments: any error while
-    "! its links are read gives an empty result.
+    "! Never raises for an object without attachments: an exception the
+    "! link service raises while its links are read gives an empty
+    "! result. Raises when the link service cannot be called at all.
     "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
     "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
     "! @parameter result      | one row per attachment; a document that cannot be read comes with its doc_id only; empty when there is none
@@ -4621,8 +4623,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Records the rows of a customizing table in a transport task.
     "! The key of a row is built from its key fields; a key field that is
     "! not of type C, N, D or T ends it with a generic *. Raises when the
-    "! task refuses the entries. A table without rows records nothing,
-    "! and on ABAP Cloud the method does nothing.
+    "! task refuses the entries. A table without rows records nothing.
+    "! Standard ABAP only.
     "! @parameter ir_data      | reference to a standard table with the rows of the table; MANDT of these rows is set to the current client
     "! @parameter iv_tabname   | the name of the table as it is written to E071 and E071K - it is not converted, so give it in upper case
     "! @parameter is_transport | only task is read: the task the keys are recorded on, e.g. a row of bus_tr_read
@@ -4736,10 +4738,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         t_handle TYPE string_table.
 
     "! Application logs by object, subobject, external id, date and user.
-    "! On-premise an error of BAL_DB_SEARCH gives an empty result, as no
-    "! log does; on ABAP Cloud a failed search raises. There the days are
-    "! days in UTC, and a log whose header names no user passes the user
-    "! filter.
+    "! Raises when the search fails - on-premise also when no criterion
+    "! at all is given, BAL_DB_SEARCH takes no empty filter; no log found
+    "! is an empty result. On ABAP Cloud the days are days in UTC, and a
+    "! log whose header names no user passes the user filter.
     "! @parameter object    | the log object, compared exactly - no pattern; initial does not restrict (on-premise)
     "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
     "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
@@ -4774,8 +4776,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_msg.
 
     "! Deletes the logs of the object that are days old or older,
-    "! whatever their external id. Raises when the delete fails; no log
-    "! that old is no error.
+    "! whatever their external id. Raises when the search or the delete
+    "! fails; no log that old is no error.
     "! with_commit: COMMIT WORK after the delete (the default, as before
     "! the parameter existed) - that commits the caller's open work too.
     "! abap_false leaves the commit to the caller: a RAP handler must not
@@ -4825,9 +4827,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE i.
 
     "! Messages of the application logs of an object, subobject and external id.
-    "! Raises when the logs cannot be loaded. On-premise a message that
-    "! cannot be read is left out, and the logs this call loaded are
-    "! taken out of the memory of the session again.
+    "! Raises when the logs cannot be searched or loaded - on-premise
+    "! also when all three keys are initial, BAL_DB_SEARCH takes no empty
+    "! filter. On-premise a message that cannot be read is left out, and
+    "! the logs this call loaded are taken out of the memory of the
+    "! session again.
     "! @parameter object    | the log object, compared exactly; initial does not restrict (on-premise)
     "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
     "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
@@ -4920,8 +4924,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! deletes nothing, never every log of the client. with_commit as in
     "! bal_create.
     "! On-premise one or two initial values do not restrict: an object
-    "! alone deletes every log of the object. Raises when the delete
-    "! fails; no matching log is no error.
+    "! alone deletes every log of the object. Raises when the search or
+    "! the delete fails; no matching log is no error.
     "! @parameter object      | the log object, compared exactly; initial does not restrict (on-premise)
     "! @parameter subobject   | the subobject, compared exactly; initial does not restrict (on-premise)
     "! @parameter id          | the external id of the log, compared exactly; initial does not restrict (on-premise)
@@ -4996,7 +5000,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Standard ABAP never raises. ABAP Cloud raises when the status
     "! cannot be read.
     "! @parameter trkorr | the number of the request or task
-    "! @parameter result | abap_true for status R on Standard ABAP; abap_false for every other status and for a request that does not exist
+    "! @parameter result | abap_true for status R or N on Standard ABAP; abap_false for every other status and for a request that does not exist
     CLASS-METHODS tr_is_released
       IMPORTING
         trkorr        TYPE clike
@@ -5332,7 +5336,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! unless given. On ABAP Cloud the lock is set to find out and
     "! released again - the owner is the user the failed enqueue names.
     "! @parameter val     | the name of the ENQUEUE_ module, upper or lower case
-    "! @parameter t_param | the key fields by name and value; names in upper case - on-premise another spelling counts as not given
+    "! @parameter t_param | the key fields by name and value; names in any case
     "! @parameter result  | the user name; empty when no lock entry matches or the lock entries cannot be read
     CLASS-METHODS lock_get_owner
       IMPORTING
@@ -5353,9 +5357,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Lock entries by locked table, user and client (SM12).
-    "! Raises when ENQUEUE_READ fails or cannot be called.
-    "! @parameter lock_object | the locked table (SEQG3-GNAME) rather than the name of the lock object, passed as given; initial: no restriction
-    "! @parameter user        | the user holding the lock, passed as given - not converted to upper case; initial: no restriction
+    "! Standard ABAP only. Raises on ABAP Cloud and when ENQUEUE_READ
+    "! fails or cannot be called.
+    "! @parameter lock_object | the locked table (SEQG3-GNAME) rather than the name of the lock object, upper or lower case; initial: no restriction
+    "! @parameter user        | the user holding the lock, upper or lower case; initial: no restriction
     "! @parameter client      | the client, three digits; initial: the current client
     "! @parameter result      | one row per lock entry - lock_object is the locked table, argument the lock argument; empty when there is none
     CLASS-METHODS lock_read
@@ -5378,10 +5383,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Deletes lock entries as read by lock_read.
-    "! Never raises. The entries go to ENQUE_DELETE whoever holds them,
-    "! with CHECK_UPD_REQUESTS 0; the method makes no authorization check
-    "! of its own.
+    "! Deletes lock entries as read by lock_read. Standard ABAP only.
+    "! Raises on ABAP Cloud and nowhere else: a delete that fails
+    "! answers abap_false. The entries go to ENQUE_DELETE whoever holds
+    "! them, with CHECK_UPD_REQUESTS 0; the method makes no authorization
+    "! check of its own.
     "! @parameter t_lock | rows of lock_read, unchanged; date and time are not used
     "! @parameter result | abap_true when ENQUE_DELETE deleted them and for an empty t_lock; abap_false for every failure
     CLASS-METHODS lock_delete_entries
@@ -5518,7 +5524,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Also raises when to, cc and bcc hold no address at all. On-premise
     "! the mail is flagged to be sent immediately, and an attachment
     "! whose extension is missing or longer than 3 characters gets the
-    "! type BIN.
+    "! type BIN - its file name goes along in the header of the
+    "! attachment, so the recipient gets the file under its name.
     "! @parameter to          | the recipient addresses, separated by ; or , - may be empty when cc or bcc holds an address
     "! @parameter subject     | the subject; on-premise the document keeps 50 characters, a longer one goes on the mail where the release can
     "! @parameter body        | the text - plain text with a newline between its lines, or with html the HTML source
@@ -5527,7 +5534,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter with_commit | COMMIT WORK AND WAIT after sending on-premise - abap_false for a caller that must not commit; not used on ABAP Cloud
     "! @parameter cc          | the copy recipients, separated by ; or ,
     "! @parameter bcc         | the blind copy recipients, separated by ; or ,
-    "! @parameter attachments | per file name with its extension, content and mime_type; on-premise the extension gives the type, not mime_type
+    "! @parameter attachments | per file name with its extension, content and mime_type; on-premise the extension gives the type and the name the file name, mime_type is not used
     "! @parameter result      | on-premise what CL_BCS - SEND returns; on ABAP Cloud abap_false when a recipient came back with status E
     CLASS-METHODS mail_send
       IMPORTING
@@ -5546,9 +5553,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Starts a report as a background job and returns the name of the job.
     "! job_get_status needs its count as well, which job_submit returns.
     "! Works as job_submit with these four parameters. Raises when the
-    "! job cannot be opened, submitted or closed - and always on ABAP
-    "! Cloud, where job_submit needs a job template that this method
-    "! cannot pass.
+    "! job cannot be opened, submitted or closed. Standard ABAP only: an
+    "! application job of ABAP Cloud needs a job template, which
+    "! job_submit takes.
     "! @parameter report          | the report the job runs, passed as given
     "! @parameter variant         | the variant of the report; initial runs it without one
     "! @parameter start_immediate | abap_true (default) starts the job at once; abap_false only schedules it, without a start
@@ -10425,7 +10432,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         second_db_connection TYPE abap_bool.
 
     " the headers (BALHDR_T) BAL_DB_SEARCH finds for a BAL_S_LFIL filter -
-    " unbound when none matches
+    " unbound when none matches (LOG_NOT_FOUND); every other failure of the
+    " search raises
     CLASS-METHODS bal_std_search
       IMPORTING
         filter        TYPE any
@@ -18461,6 +18469,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD bus_tr_add.
+    " E071 / E071K and the TR_ modules are not there on ABAP Cloud: the
+    " call came back without recording anything and the caller took the
+    " entries for recorded - it raises, as tr_add_table_keys does
+    x_raise_on_cloud( `bus_tr_add` ).
+
     IF check_abap_cloud( ).
 
     ELSE.
@@ -19393,8 +19406,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           IF expiry_date IS NOT INITIAL.
             ASSIGN COMPONENT `ALDATE_DEL` OF STRUCTURE <log> TO <comp>.
             <comp> = expiry_date.
+            " DEL_BEFORE is "keep log until expiry date" (X: not before),
+            " whatever its name suggests - the flag goes over as it is, as
+            " CL_BALI_HEADER_SETTER-SET_EXPIRY takes it on ABAP Cloud
             ASSIGN COMPONENT `DEL_BEFORE` OF STRUCTURE <log> TO <comp>.
-            <comp> = xsdbool( keep_until_expiry = abap_false ).
+            <comp> = keep_until_expiry.
           ENDIF.
 
           CREATE DATA lr_handle TYPE ('BALLOGHNDL').
@@ -19913,7 +19929,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           FROM (lv_tab)
           WHERE (lv_where)
           INTO @lv_status.
-        result = xsdbool( lv_status = `R` ).
+        " R released, N released with import protection for repaired
+        " objects - N read as not released
+        result = xsdbool( lv_status = `R` OR lv_status = `N` ).
       CATCH cx_root.
         result = abap_false.
     ENDTRY.
@@ -21051,14 +21069,28 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_fm = `BAL_DB_SEARCH`.
     CALL FUNCTION lv_fm
       EXPORTING
-        i_s_log_filter = filter
+        i_s_log_filter     = filter
       IMPORTING
-        e_t_log_header = <headers>
+        e_t_log_header     = <headers>
       EXCEPTIONS
-        error_message  = 2
-        OTHERS         = 1.
-    " LOG_NOT_FOUND: nothing matches the filter
-    IF sy-subrc <> 0 OR <headers> IS INITIAL.
+        log_not_found      = 1
+        no_filter_criteria = 2
+        error_message      = 3
+        OTHERS             = 4.
+    DATA(lv_subrc) = sy-subrc.
+    " LOG_NOT_FOUND: nothing matches the filter. Every other failure is a
+    " search that was not made - it read as "no log", and a delete then
+    " deleted nothing without a word
+    IF lv_subrc = 2.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `BAL_DB_SEARCH failed: no filter criteria - give an object, a subobject, an id, a date or a user`.
+    ELSEIF lv_subrc > 2.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |BAL_DB_SEARCH failed (sy-subrc { lv_subrc })|.
+    ENDIF.
+    IF lv_subrc <> 0 OR <headers> IS INITIAL.
       CLEAR result.
     ENDIF.
 
@@ -21325,8 +21357,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           DATA(lo_type) = cl_abap_typedescr=>describe_by_data( <value> ).
           DATA(lv_width) = lo_type->length / cv_char_util_charsize.
           DATA(lv_given) = abap_false.
-          LOOP AT t_param INTO DATA(ls_param)
-               WHERE name = ls_arg_param-parameter.
+          LOOP AT t_param INTO DATA(ls_param).
+            " names in any case, as lock_call_function takes them - a
+            " lower-case name counted as not given and matched any value
+            IF c_trim_upper( ls_param-name ) <> ls_arg_param-parameter.
+              CONTINUE.
+            ENDIF.
             <value> = ls_param-value.
             lv_given = abap_true.
             EXIT.
@@ -21426,6 +21462,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_function   TYPE string.
     DATA ls_lock       TYPE ty_s_lock.
 
+    x_raise_on_cloud( `lock_read` ).
+
     TRY.
         CREATE DATA lr_enq TYPE STANDARD TABLE OF (`SEQG3`).
         ASSIGN lr_enq->* TO <lt_enq>.
@@ -21435,8 +21473,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ELSE.
           lv_client = client.
         ENDIF.
-        lv_name  = lock_object.
-        lv_uname = user.
+        " table and user names are upper case in the lock table - a name
+        " given in lower case found no entry
+        lv_name  = to_upper( lock_object ).
+        lv_uname = to_upper( user ).
 
         ls_param-name = `GCLIENT`.
         ls_param-kind = abap_func_exporting.
@@ -21579,6 +21619,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lt_exception  TYPE abap_func_excpbind_tab.
     DATA ls_exception  TYPE abap_func_excpbind.
     DATA lv_function   TYPE string.
+
+    " the lock table is not there on ABAP Cloud: abap_false read as
+    " "ENQUE_DELETE refused them"
+    x_raise_on_cloud( `lock_delete_entries` ).
 
     TRY.
         CREATE DATA lr_enq TYPE STANDARD TABLE OF (`SEQG3`).
@@ -22080,13 +22124,25 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           DATA(lv_att_type) = COND string( WHEN lv_ext IS INITIAL OR strlen( lv_ext ) > 3 THEN `BIN` ELSE lv_ext ).
           DATA(lv_att_name) = ls_att-name.
           DATA(lv_att_size) = |{ lv_size }|.
+          " the type has three characters, so report.xlsx goes as BIN: the
+          " file name is told in the header, or the recipient gets a file
+          " named by subject and type that no program opens
+          DATA lr_att_head TYPE REF TO data.
+          FIELD-SYMBOLS <att_head> TYPE STANDARD TABLE.
+          CREATE DATA lr_att_head TYPE (`SOLI_TAB`).
+          ASSIGN lr_att_head->* TO <att_head>.
+          ASSIGN lr_line->* TO <line>.
+          ASSIGN COMPONENT `LINE` OF STRUCTURE <line> TO <field>.
+          <field> = |&SO_FILENAME={ lv_att_name }|.
+          INSERT <line> INTO TABLE <att_head>.
           dyn_call( obj     = lo_doc
                     name    = `ADD_ATTACHMENT`
                     t_param = VALUE #( kind = cl_abap_objectdescr=>exporting
                                        ( name = `I_ATTACHMENT_TYPE`    value = REF #( lv_att_type ) )
                                        ( name = `I_ATTACHMENT_SUBJECT` value = REF #( lv_att_name ) )
                                        ( name = `I_ATTACHMENT_SIZE`    value = REF #( lv_att_size ) )
-                                       ( name = `I_ATT_CONTENT_HEX`    value = lr_hex ) ) ).
+                                       ( name = `I_ATT_CONTENT_HEX`    value = lr_hex )
+                                       ( name = `I_ATTACHMENT_HEADER`  value = lr_att_head ) ) ).
         ENDLOOP.
 
         dyn_call( obj  = lo_mail
@@ -22142,6 +22198,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD job_submit_report.
+
+    " a report cannot be submitted on ABAP Cloud and this method has no
+    " template to pass: the raise names this method, not a parameter of
+    " job_submit that the caller does not have
+    x_raise_on_cloud( `job_submit_report` ).
 
     result = job_submit( report          = report
                          variant         = variant
@@ -29309,6 +29370,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lr_object_a TYPE REF TO data.
     DATA lr_object_b TYPE REF TO data.
     DATA lv_doctype  TYPE c LENGTH 3.
+    DATA lv_doc_id   TYPE c LENGTH 46.
     DATA lv_reltype  TYPE c LENGTH 4 VALUE `ATTA`.
     DATA lv_region   TYPE c LENGTH 1 VALUE `B`.
     FIELD-SYMBOLS <folder>   TYPE any.
@@ -29436,6 +29498,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             error_message = 1
             OTHERS        = 1.
         IF sy-subrc <> 0.
+          " stored and not attached: no attachment list shows the document
+          " and the next commit of the caller would keep it - it goes
+          " again, without a commit, as gos_delete deletes one
+          TRY.
+              lv_fm = `SO_DOCUMENT_DELETE_API1`.
+              lv_doc_id = result.
+              CALL FUNCTION lv_fm
+                EXPORTING
+                  document_id   = lv_doc_id
+                  unread_delete = abap_true
+                EXCEPTIONS
+                  error_message = 1
+                  OTHERS        = 1.
+              IF sy-subrc <> 0.
+                CLEAR sy-subrc.
+              ENDIF.
+            CATCH cx_root ##NO_HANDLER.
+          ENDTRY.
           RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
             EXPORTING
               val = |gos_attach: { lv_file } could not be linked to { object_type } { object_key }|.
@@ -29510,6 +29590,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         TRY.
             CALL METHOD (lv_class)=>(lv_method)
               PARAMETER-TABLE lt_param.
+          CATCH cx_sy_dyn_call_error INTO DATA(x_call).
+            " the call itself was not made (no such method, a parameter it
+            " does not have): that says nothing about the attachments - it
+            " read as "none", and gos_delete as "not attached". The CATCH
+            " below wraps it
+            RAISE EXCEPTION x_call.
           CATCH cx_root.
             " no links at all is reported as an exception
             RETURN.

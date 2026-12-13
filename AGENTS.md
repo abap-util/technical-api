@@ -143,13 +143,22 @@ The context class has more than 20,000 lines: to find a method, or to see whethe
 read `API.md` (one line per method, with the types of its parameters), then the class.
 
 - **Every public method has ABAP Doc**, and its first sentence says what the method does - that
-  sentence is the row. Details, parameters and examples follow behind it; they stay in the class.
+  sentence is the row. Details, parameters and examples follow behind it; they are in `api-full.md`, which the
+  workflow publishes next to the page and `api.json` (`npm run api:html` writes all three to `_site/`): every
+  method with its whole ABAP Doc and the text of each `@parameter`.
+- **Two sentences of the ABAP Doc are marks** (`marks` in `.github/api-doc.json`): the row, the page and
+  `api.json` repeat them wherever in the comment they stand, because a reader - a model above all - must not miss them.
+  - `Standard ABAP only.` (or `Not on ABAP Cloud.`) - the method raises on ABAP Cloud. Every method that
+    calls `x_raise_on_cloud` or raises behind `check_abap_cloud( )` says so.
+  - `Not yet verified on a system.` - the method is written against the interface of the SAP objects it calls
+    and has only run in the transpiled runtime, where those objects do not exist. A new wrapper of that kind gets
+    the sentence; it is removed, and only then, when the method has run on an SAP system.
 - A new or changed public method: write the comment, run `npm run api`, commit `API.md` with the change.
 - Never edit `API.md` by hand. Texts that are not in a class - the introduction, the text of a class without
   ABAP Doc of its own, the topics the methods of the context class are sorted into by prefix - are in `.github/api-doc.json`.
 - The script is the same file in abap-util/technical-api and abap-util/business-api; change it in both.
-- The README stays short: what the repository is, the copy-don't-depend model, the link to the API. Calls by
-  topic are in [EXAMPLES.md](EXAMPLES.md).
+- The README stays short: what the repository is, how to feed the API to a language model, the
+  copy-don't-depend model, the link to the API.
 
 ## PDF: abap-util/abap-pdf
 

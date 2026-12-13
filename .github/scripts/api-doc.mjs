@@ -6,13 +6,16 @@
 //   node .github/scripts/api-doc.mjs           write API.md
 //   node .github/scripts/api-doc.mjs --check   fail if API.md is not current
 //   node .github/scripts/api-doc.mjs --html <dir>  write <dir>/index.html, the same content as a page,
-//                                                  and <dir>/api.json, the same as data
+//                                                  <dir>/api.json, the same as data, and <dir>/api-full.md,
+//                                                  every method with its whole ABAP Doc
 //   node .github/scripts/api-doc.mjs --missing     list public methods without ABAP Doc
 //
 // .github/api-doc.json: title and intro, the folders left out, the groups of
 // the class table (by folder), a text per class that has no ABAP Doc of its
-// own, the parameters every method has (named once, not per row) and, for a
-// class with many methods, the topics its methods are sorted into by prefix.
+// own, the parameters every method has (named once, not per row), for a
+// class with many methods the topics its methods are sorted into by prefix,
+// and the marks: what a row says behind its text when the ABAP Doc of the
+// method says it anywhere - { label, match (a regular expression), note }.
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +44,22 @@ function docText(lines) {
   }
   return text.join(' ').replace(/<\/?[a-z]+[^>]*>/gi, '').replace(/\s+/g, ' ').trim();
 }
+
+// the texts of the @parameter lines of a "! block: { name: text }
+function docParams(lines) {
+  const out = {}; let cur = null;
+  for (const l of lines) {
+    const m = /^@parameter\s+(\S+)\s*\|\s*(.*)$/i.exec(l);
+    if (m) { cur = m[1].toLowerCase(); out[cur] = m[2]; continue; }
+    if (/^@/.test(l)) { cur = null; continue; }
+    if (cur) out[cur] += ` ${l}`;
+  }
+  for (const k of Object.keys(out)) out[k] = out[k].replace(/<\/?[a-z]+[^>]*>/gi, '').replace(/\s+/g, ' ').trim();
+  return out;
+}
+
+// what the ABAP Doc of a method says anywhere and its row has to say too
+const marks = (cfg.marks || []).map((m) => ({ ...m, re: new RegExp(m.match, 'i') }));
 
 // what a row says: the first sentence, and of a long one the part in front of
 // its first colon, semicolon or dash - the rest is in the class
@@ -157,16 +176,18 @@ function parseFile(path) {
     const mm = /^(\S+)\s*(.*)$/.exec(m[2]);
     const mname = mm[1].toLowerCase();
     if (/\bREDEFINITION\b/i.test(mm[2]) || mname === 'class_constructor') continue;
-    methods.push({ name: mname, isStatic, text: docText(st.doc), line: st.line, implLine: impl.get(mname) || null, ...parseParams(mm[2]) });
+    methods.push({ name: mname, isStatic, text: docText(st.doc), paramText: docParams(st.doc), line: st.line, implLine: impl.get(mname) || null, ...parseParams(mm[2]) });
   }
   return { name, classDoc: docText(header.doc), methods, types, path: relative(root, path).replace(/\\/g, '/') };
 }
 
 const hidden = new Set(cfg.commonParams || []);
-const names = (list) => list.filter((p) => !hidden.has(p.name))
-  .map((p) => ({ name: p.optional ? `[${p.name}]` : p.name, type: p.type + (p.def !== null ? ` = ${p.def}` : '') }));
+const names = (list, texts) => list.filter((p) => !hidden.has(p.name))
+  .map((p) => ({ name: p.optional ? `[${p.name}]` : p.name, type: p.type + (p.def !== null ? ` = ${p.def}` : ''),
+                 ...(texts[p.name] ? { text: texts[p.name] } : {}) }));
 
-// classes -> [{ group, name, what, path, topics: [{ title, methods: [{ name, text, ins, outs, instance }] }] }]
+// classes -> [{ group, name, what, path, topics: [{ title, methods: [{ name, text, doc, marks, ins, outs, instance }] }] }]
+// text is the first sentence of the ABAP Doc, doc all of it, marks the labels of the marks it matches
 function model() {
   const files = walk(join(root, 'src')).filter((f) => !cfg.exclude.some((e) => relative(root, f).replace(/\\/g, '/').startsWith(e)));
   const classes = files.map(parseFile).filter((c) => c.name && c.methods.length);
@@ -179,8 +200,10 @@ function model() {
       const anyInstance = c.methods.some((m) => !m.isStatic && m.name !== 'constructor');
       const methods = c.methods.map((m) => {
         if (!m.text) problems.push(`${c.name}=>${m.name}: no ABAP Doc`);
-        return { name: m.name, text: brief(m.text), instance: anyInstance && !m.isStatic, line: m.line, implLine: m.implLine,
-                 ins: names([...m.IMPORTING, ...m.CHANGING]), outs: names([...m.EXPORTING, ...m.CHANGING, ...m.RETURNING]) };
+        return { name: m.name, text: brief(m.text), doc: m.text, marks: marks.filter((k) => k.re.test(m.text)).map((k) => k.label),
+                 instance: anyInstance && !m.isStatic, line: m.line, implLine: m.implLine,
+                 ins: names([...m.IMPORTING, ...m.CHANGING], m.paramText),
+                 outs: names([...m.EXPORTING, ...m.CHANGING, ...m.RETURNING], m.paramText) };
       });
       const spec = cfg.topics?.[c.name];
       let topics = [{ title: '', methods }];
@@ -206,6 +229,11 @@ function model() {
 const code = (list) => list.map((p) => `\`${p.name}\` ${esc(p.type)}`).join('<br>');
 const typeDef = (t) => (t.comps ? t.comps.map((c) => `\`${c.name}\` ${esc(c.type)}`).join('<br>') : esc(t.def));
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// the marks a row adds behind its text: those the text does not name itself
+const added = (m) => m.marks.filter((l) => !m.text.toLowerCase().includes(l.toLowerCase()));
+const behind = (m) => (added(m).length ? `${/[.!?]$/.test(m.text) ? '' : '.'}${added(m).map((l) => ` **${l}.**`).join('')}` : '');
+const typesTable = (c) => [`### <a id="${slug(`${c.name} types`)}"></a>Types`, '', '| Type | Definition |', '|---|---|',
+  ...c.types.map((t) => `| \`${t.name}\` | ${typeDef(t)} |`), ''];
 
 function markdown(classes) {
   const out = [`# ${cfg.title}`, '', ...cfg.intro.flatMap((p) => [p, '']), '## How to read this', ''];
@@ -213,6 +241,7 @@ function markdown(classes) {
   out.push('- **In** are the importing and changing parameters, **Out** the exporting, changing and returning ones, each with its type. `[name]` is optional, `= value` its default.');
   out.push('- A type `ty_...` is a public type of the same class, listed under **Types** at the end of its section; `class=>ty_...` is one of another class.');
   out.push('- Every method is static unless its row says *instance*.');
+  for (const k of marks) out.push(`- **${k.label}** behind a text: ${k.note}`);
   for (const l of cfg.notes || []) out.push(`- ${l}`);
   out.push('- This file is generated from the ABAP Doc of the classes (`npm run api`). Change the comment in the class, not this file.', '');
   out.push('## Classes', '', '| Area | Class | What it is for | Methods |', '|---|---|---|---|');
@@ -224,14 +253,38 @@ function markdown(classes) {
     for (const t of c.topics) {
       if (t.title) out.push(`### <a id="${slug(`${c.name} ${t.title}`)}"></a>${t.title}`, '');
       out.push('| Method | What it does | In | Out |', '|---|---|---|---|');
-      for (const m of t.methods) out.push(`| \`${m.name}\`${m.instance ? ' *(instance)*' : ''} | ${esc(m.text)} | ${code(m.ins)} | ${code(m.outs)} |`);
+      for (const m of t.methods) out.push(`| \`${m.name}\`${m.instance ? ' *(instance)*' : ''} | ${esc(m.text)}${behind(m)} | ${code(m.ins)} | ${code(m.outs)} |`);
       out.push('');
     }
-    if (c.types.length) {
-      out.push(`### <a id="${slug(`${c.name} types`)}"></a>Types`, '', '| Type | Definition |', '|---|---|');
-      for (const t of c.types) out.push(`| \`${t.name}\` | ${typeDef(t)} |`);
-      out.push('');
+    if (c.types.length) out.push(...typesTable(c));
+  }
+  return out.join('\n');
+}
+
+// the same methods, nothing shortened: the whole ABAP Doc of each method and
+// the text of each parameter - what a reader needs who does not open the class
+function full(classes) {
+  const out = [`# ${cfg.title} - every method in full`, '', ...cfg.intro.flatMap((p) => [p, '']), '## How to read this', ''];
+  out.push('- One section per class, one entry per public method, in the order of the source: its name, the whole ABAP Doc of the method, then its parameters.');
+  out.push('- `in` are the importing and changing parameters, `out` the exporting, changing and returning ones, each with its type and, where the class has one, its text. `[name]` is optional, `= value` its default.');
+  out.push('- A type `ty_...` is a public type of the same class, listed under **Types** at the end of its section; `class=>ty_...` is one of another class.');
+  out.push('- Every method is static unless its heading says *instance*.');
+  for (const k of marks) out.push(`- **${k.label}** in a heading: ${k.note}`);
+  for (const l of cfg.notes || []) out.push(`- ${l}`);
+  out.push('- This file is generated from the ABAP Doc of the classes. The same methods with one line each: [API.md](' + `${cfg.repository}/blob/${cfg.branch || 'main'}/API.md).`, '');
+  const param = (dir, p) => `- ${dir} \`${p.name}\` ${esc(p.type)}${p.text ? ` - ${esc(p.text)}` : ''}`;
+  for (const c of classes) {
+    out.push(`## ${c.name}`, '', `${c.what}. Source: [${c.path}](${cfg.repository}/blob/${cfg.branch || 'main'}/${c.path})`, '');
+    for (const t of c.topics) {
+      if (t.title) out.push(`### <a id="${slug(`${c.name} ${t.title}`)}"></a>${t.title}`, '');
+      for (const m of t.methods) {
+        const tags = [...(m.instance ? ['instance'] : []), ...m.marks];
+        out.push(`#### \`${m.name}\`${tags.length ? ` *(${tags.join(', ')})*` : ''}`, '', esc(m.doc), '');
+        const list = [...m.ins.map((p) => param('in', p)), ...m.outs.map((p) => param('out', p))];
+        if (list.length) out.push(...list, '');
+      }
     }
+    if (c.types.length) out.push(...typesTable(c));
   }
   return out.join('\n');
 }
@@ -261,7 +314,7 @@ function html(classes) {
       if (t.title) body.push(`<h3>${h(t.title)}</h3>`);
       body.push('<table><thead><tr><th>Method</th><th>What it does</th><th>In</th><th>Out</th></tr></thead><tbody>');
       for (const m of t.methods) {
-        body.push(`<tr data-s="${h(`${m.name} ${m.text}`.toLowerCase())}"><td><a class="m" href="${src}#L${m.line}" title="Definition in ${h(c.path)}"><code>${h(m.name)}</code></a>${m.instance ? ' <i>instance</i>' : ''}<div class="go"><a href="${src}#L${m.line}">definition</a>${m.implLine ? ` · <a href="${src}#L${m.implLine}">implementation</a>` : ''}</div></td><td>${h(m.text)}</td><td>${params(m.ins)}</td><td>${params(m.outs)}</td></tr>`);
+        body.push(`<tr data-s="${h(`${m.name} ${m.text} ${m.marks.join(' ')}`.toLowerCase())}"><td><a class="m" href="${src}#L${m.line}" title="Definition in ${h(c.path)}"><code>${h(m.name)}</code></a>${m.instance ? ' <i>instance</i>' : ''}<div class="go"><a href="${src}#L${m.line}">definition</a>${m.implLine ? ` · <a href="${src}#L${m.implLine}">implementation</a>` : ''}</div></td><td>${h(m.text)}${added(m).map((l) => ` <span class="mark">${h(l)}</span>`).join('')}</td><td>${params(m.ins)}</td><td>${params(m.outs)}</td></tr>`);
       }
       body.push('</tbody></table></div>');
     }
@@ -277,8 +330,11 @@ function html(classes) {
   }
   const notes = ['<b>In</b> are the importing and changing parameters, <b>Out</b> the exporting, changing and returning ones, each with its type. <code>[name]</code> is optional, <code>= value</code> its default.',
     'A method name opens its <b>definition</b> in the class on GitHub, the link below it the <b>implementation</b>.',
-    'A type <code>ty_...</code> is a public type of the same class, listed under <b>Types</b> at the end of its section. The whole API as data: <a href="api.json">api.json</a>.',
-    'Every method is static unless its row says <i>instance</i>.', ...(cfg.notes || []).map(inline)];
+    'A type <code>ty_...</code> is a public type of the same class, listed under <b>Types</b> at the end of its section.',
+    'Every method is static unless its row says <i>instance</i>.',
+    ...marks.map((k) => `<span class="mark">${h(k.label)}</span> behind a text: ${inline(k.note)}`),
+    ...(cfg.notes || []).map(inline),
+    'A row is the first sentence of the ABAP Doc of its method. Every method in full, with the text of each parameter: <a href="api-full.md">api-full.md</a>, and as data: <a href="api.json">api.json</a>.'];
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -320,6 +376,7 @@ details.types { margin-top:14px; } details.types summary { cursor:pointer; color
 .m, .m code { color:var(--acc); font-weight:600; }
 .go { font-size:12px; margin-top:2px; } .go, .go a { color:var(--mute); } .go a:hover { color:var(--acc); }
 i { color:var(--mute); font-size:12px; }
+.mark { display:inline-block; padding:0 7px; border:1px solid var(--line); border-radius:10px; color:var(--mute); font-size:11px; white-space:nowrap; }
 [hidden] { display:none !important; }
 @media (max-width:900px) { .layout { display:block; } nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); } main { padding:20px 14px 60px; } td:first-child { white-space:normal; } }
 </style>
@@ -376,8 +433,10 @@ if (process.argv.includes('--check')) {
   const dir = join(root, arg('--html'));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'index.html'), html(classes));
-  writeFileSync(join(dir, 'api.json'), `${JSON.stringify({ title: cfg.title, repository: cfg.repository, notes: cfg.notes || [], classes }, null, 1)}\n`);
-  console.log(`${arg('--html')}/index.html written (${classes.length} classes, ${total} methods).`);
+  writeFileSync(join(dir, 'api.json'), `${JSON.stringify({ title: cfg.title, repository: cfg.repository, notes: cfg.notes || [],
+    marks: marks.map((k) => ({ label: k.label, note: k.note })), classes }, null, 1)}\n`);
+  writeFileSync(join(dir, 'api-full.md'), full(classes));
+  console.log(`${arg('--html')}/index.html, api.json and api-full.md written (${classes.length} classes, ${total} methods).`);
 } else {
   writeFileSync(target, text);
   console.log(`API.md written (${classes.length} classes, ${total} methods).`);

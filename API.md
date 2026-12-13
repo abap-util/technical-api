@@ -10,6 +10,8 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 - **In** are the importing and changing parameters, **Out** the exporting, changing and returning ones, each with its type. `[name]` is optional, `= value` its default.
 - A type `ty_...` is a public type of the same class, listed under **Types** at the end of its section; `class=>ty_...` is one of another class.
 - Every method is static unless its row says *instance*.
+- **Standard ABAP only** behind a text: the method has no implementation on ABAP Cloud and raises there.
+- **Not verified on a system** behind a text: the method is written against the interface of the SAP objects it calls and has not run on an SAP system yet - test it before you rely on it.
 - A method that cannot do its work raises `zabaputil_cx_util_util_error` (no-check) - also where the current environment has no implementation for it.
 - This file is generated from the ABAP Doc of the classes (`npm run api`). Change the comment in the class, not this file.
 
@@ -210,9 +212,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 |---|---|---|---|
 | `jwt_create` | A signed JSON Web Token (RFC 7519, JWS compact) of a payload given as JSON, signed with a shared secret: HS256, HS384 or HS512 | `payload` clike<br>`secret` clike<br>`[algorithm]` clike = `HS256`<br>`[t_header]` ty_t_name_value | `result` string |
 | `jwt_decode` | Header and payload of a JSON Web Token - with a secret, `verified` says whether the signature is the one the secret makes (HS256, HS384, HS512; `none` ... | `token` clike<br>`[secret]` clike | `result` ty_s_jwt |
-| `crypt_aes_ctr` | AES in counter mode (CTR, CL_SEC_SXML_WRITER) - one call encrypts and decrypts | `val` xstring<br>`key` xstring<br>`iv` xstring | `result` xstring |
-| `crypt_aes_encrypt` | AES-CBC encryption of bytes with a random IV (CL_SEC_SXML_WRITER) - result: the 16 bytes of the IV followed by the cipher text | `val` xstring<br>`key` xstring | `result` xstring |
-| `crypt_aes_decrypt` | The bytes crypt_aes_encrypt encrypted - val: the IV followed by the cipher text (PKCS#7 padding is read as well) | `val` xstring<br>`key` xstring | `result` xstring |
+| `crypt_aes_ctr` | AES in counter mode (CTR, CL_SEC_SXML_WRITER) - one call encrypts and decrypts. **Not verified on a system.** | `val` xstring<br>`key` xstring<br>`iv` xstring | `result` xstring |
+| `crypt_aes_encrypt` | AES-CBC encryption of bytes with a random IV (CL_SEC_SXML_WRITER) - result: the 16 bytes of the IV followed by the cipher text. **Not verified on a system.** | `val` xstring<br>`key` xstring | `result` xstring |
+| `crypt_aes_decrypt` | The bytes crypt_aes_encrypt encrypted - val: the IV followed by the cipher text (PKCS#7 padding is read as well). **Not verified on a system.** | `val` xstring<br>`key` xstring | `result` xstring |
 | `random_int` | A random whole number from min to max, both included (CL_ABAP_RANDOM) - for test data and sampling, not for secrets | `[min]` i = 0<br>`max` i | `result` i |
 | `random_string` | A random text of length characters out of chars - letters and digits without chars | `[length]` i = 16<br>`[chars]` clike | `result` string |
 | `random_bytes` | Random bytes - test data, not key material | `length` i | `result` xstring |
@@ -238,7 +240,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `http_post` | Sends a POST request with a body to a URL and returns status, headers and body | `url` clike<br>`body` clike<br>`[content_type]` clike = `application/json`<br>`[t_header]` ty_t_name_value | `result` ty_s_http_response |
 | `url_unescape_x` | the bytes of percent-encoded val - %XX is the byte XX, every other character its UTF-8, a + stays a + (the data of a data URI, RFC 2397; not a form ... | `val` string | `result` xstring |
 | `url_escape` | val for a URL: every byte of its UTF-8 but the unreserved characters A-Z a-z 0-9 - _  | `val` string | `result` string |
-| `http_oauth_token` | Fetches an OAuth 2.0 access token from a token endpoint (RFC 6749) | `url` clike<br>`[client_id]` clike<br>`[client_secret]` clike<br>`[grant_type]` clike = `client_credentials`<br>`[scope]` clike<br>`[username]` clike<br>`[password]` clike<br>`[refresh_token]` clike<br>`[credentials_in_body]` abap_bool = abap_false<br>`[t_param]` ty_t_name_value | `result` ty_s_oauth_token |
+| `http_oauth_token` | Fetches an OAuth 2.0 access token from a token endpoint (RFC 6749). **Not verified on a system.** | `url` clike<br>`[client_id]` clike<br>`[client_secret]` clike<br>`[grant_type]` clike = `client_credentials`<br>`[scope]` clike<br>`[username]` clike<br>`[password]` clike<br>`[refresh_token]` clike<br>`[credentials_in_body]` abap_bool = abap_false<br>`[t_param]` ty_t_name_value | `result` ty_s_oauth_token |
 | `http_sign_aws_v4` | Signs a request with AWS Signature Version 4 and returns the headers to send | `[method]` clike = `GET`<br>`url` clike<br>`[body]` clike<br>`region` clike<br>`service` clike<br>`access_key` clike<br>`secret_key` clike<br>`[session_token]` clike<br>`[t_header]` ty_t_name_value<br>`[timestamp]` timestamp<br>`[payload_hash]` clike<br>`[content_sha256]` abap_bool = abap_true | `result` ty_t_name_value |
 
 ### <a id="zabaputil-cl-util-util-context-internal-tables-and-data-access"></a>Internal tables and data access
@@ -355,7 +357,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `bus_search_help_default` | Resolves the default of a search help parameter (DDSHFPROP-DEFAULTVAL) as the SAP F4 does | `iv_default` clike | `result` string |
 | `bus_search_help_read` | Reads the values a search help offers for a field, as the F4 help would list them | `[iv_max_rows]` i = 0<br>`ms_shlp` ty_shlp_descr<br>`mv_fname` string<br>`mv_table` string<br>`mr_data` REF TO data<br>`mt_result_desc` ty_t_dfies_2<br>`mv_shlpfield` string<br>`mt_data` REF TO data<br>`ms_data_row` REF TO data | `ms_shlp` ty_shlp_descr<br>`mv_fname` string<br>`mv_table` string<br>`mr_data` REF TO data<br>`mt_result_desc` ty_t_dfies_2<br>`mv_shlpfield` string<br>`mt_data` REF TO data<br>`ms_data_row` REF TO data |
 | `ddic_get_table_info` | What the dictionary and the repository say about a table | `tabname` clike | `result` ty_s_ddic_table_info |
-| `ddic_find_tables` | The names of the active transparent tables a select-option on the name finds (DD02L, TABCLASS TRANSP), sorted by name | `t_name` ty_t_range<br>`[max_rows]` i = 0 | `result` string_table |
+| `ddic_find_tables` | The names of the active transparent tables a select-option on the name finds (DD02L, TABCLASS TRANSP), sorted by name. **Standard ABAP only.** | `t_name` ty_t_range<br>`[max_rows]` i = 0 | `result` string_table |
 | `rtti_check_class_inherits` | abap_true if the class is superclass or inherits from it, over any number of levels | `class` clike<br>`superclass` clike | `result` abap_bool |
 | `rtti_check_class_impl_intf` | True if the class implements the interface | `class` clike<br>`intf` clike | `result` abap_bool |
 | `rtti_get_class_load_error` | The exception that loading a class raises; initial if it loads or does not exist | `class` clike | `result` REF TO cx_root |
@@ -375,7 +377,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_dtel_name` | the data element a value (or the LOW of a range) is typed with - empty for a built-in or local type | `val` any | `result` string |
 | `dtel_docu_check` | has the data element documentation (F1) - on premise | `name` clike | `result` abap_bool |
 | `dtel_docu_read` | the documentation of the data element as paragraphs of plain text - the SAPscript formatting dropped; in the logon language, else English | `name` clike | `result` string_table |
-| `cds_get_annotations` | The annotations of a CDS entity and of its elements as the dictionary stores them at activation (DDHEADANNO, DDFIELDANNO) | `entity` clike | `result` ty_t_cds_annotation |
+| `cds_get_annotations` | The annotations of a CDS entity and of its elements as the dictionary stores them at activation (DDHEADANNO, DDFIELDANNO). **Standard ABAP only.** **Not verified on a system.** | `entity` clike | `result` ty_t_cds_annotation |
 
 ### <a id="zabaputil-cl-util-util-context-messages-and-errors"></a>Messages and errors
 
@@ -464,7 +466,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `time_get_iso_by_stampl` | The same for a long time stamp, with its fraction | `val` timestampl | `result` string |
 | `time_diff_milliseconds` | Milliseconds from time_from to time_to - two time_get_timestampl( ) readings - negative when time_to lies before time_from, 0 when either is initial | `time_from` timestampl<br>`time_to` timestampl | `result` i |
 | `time_get_unix_by_stamp` | Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now without one - UNIX time, the NumericDate of a token (`exp`, `iat`) | `[val]` timestamp | `result` ty_unix_seconds |
-| `cal_is_holiday` | abap_true for a public holiday of a holiday calendar | `date` d<br>`calendar_id` clike | `result` abap_bool |
+| `cal_is_holiday` | abap_true for a public holiday of a holiday calendar. **Not verified on a system.** | `date` d<br>`calendar_id` clike | `result` abap_bool |
 
 ### <a id="zabaputil-cl-util-util-context-currency-units-languages"></a>Currency, units, languages
 
@@ -498,7 +500,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | Method | What it does | In | Out |
 |---|---|---|---|
 | `user_format_date_pattern` | The date format of the user as the pattern conv_string_to_date, conv_date_to_string and check_is_date_valid take (`DD.MM.YYYY`, `MM/DD/YYYY`, ...) |  | `result` string |
-| `dump_search` | Short dumps, newest first - what the list of ST22 shows | `[t_user]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 200 | `result` ty_t_dump |
+| `dump_search` | Short dumps, newest first - what the list of ST22 shows. **Standard ABAP only.** | `[t_user]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 200 | `result` ty_t_dump |
 | `context_get_callstack` | The ABAP call stack of the current position |  | `result` ty_t_stack |
 | `context_get_tenant` | The id of the tenant (ABAP Cloud) - empty on a system without tenants |  | `result` string |
 | `context_get_tenant_info` | The tenant of the system (ABAP Cloud): id, GUID (36 characters), subaccount and global account and the URL of its launchpad |  | `result` ty_s_tenant |
@@ -507,21 +509,21 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `context_get_user_tech` | Technical name of the current user |  | `result` string |
 | `auth_check` | AUTHORITY-CHECK of one field and the activity | `object` clike<br>`field` clike<br>`value` clike<br>`[activity]` clike = '03' | `result` abap_bool |
 | `auth_check_table_display` | May the user display the contents of a table - the check SE16 makes | `tabname` clike | `result` abap_bool |
-| `auth_check_tcode` | May the user start a transaction - S_TCODE for the code, the check the SAP GUI makes when a code is typed into the command field | `tcode` clike | `result` abap_bool |
+| `auth_check_tcode` | May the user start a transaction - S_TCODE for the code, the check the SAP GUI makes when a code is typed into the command field. **Standard ABAP only.** | `tcode` clike | `result` abap_bool |
 | `context_get_user_info` | Name, e-mail, language, time zone and formats of a user - initial uname is the current one | `[uname]` clike | `result` ty_s_user_info |
-| `context_get_terminal_info` | Network address and terminal name of the current user session (TH_USER_INFO) |  | `result` ty_s_terminal_info |
+| `context_get_terminal_info` | Network address and terminal name of the current user session (TH_USER_INFO). **Standard ABAP only.** |  | `result` ty_s_terminal_info |
 | `param_get_user_default` | Value of a user parameter (SU3, SPA/GPA) of a user | `val` clike<br>`[uname]` clike | `result` string |
-| `param_set_user_default` | Sets a user parameter (SPA/GPA, as in SU3) persistently - the counterpart of param_get_user_default | `val` clike<br>`value` clike<br>`[uname]` clike<br>`[with_commit]` abap_bool = abap_true |  |
+| `param_set_user_default` | Sets a user parameter (SPA/GPA, as in SU3) persistently - the counterpart of param_get_user_default. **Standard ABAP only.** | `val` clike<br>`value` clike<br>`[uname]` clike<br>`[with_commit]` abap_bool = abap_true |  |
 | `sys_get_clients` | The clients of the system (T000) with their names |  | `result` ty_t_client |
 | `sys_get_client_settings` | The settings of a client as SCC4 keeps them (T000): its role and the option for changes and transports of client-specific objects | `[client]` clike = sy-mandt | `result` ty_s_client_settings |
-| `user_get_list` | Users of the client (USR02) with their full names (USER_ADDR), sorted by name | `[t_name]` ty_t_range<br>`[only_valid]` abap_bool = abap_true<br>`[max_rows]` i = 200 | `result` ty_t_user |
-| `user_get_roles` | The roles assigned to a user (AGR_USERS) with their texts in the logon language (AGR_TEXTS), sorted by name | `[user]` clike = sy-uname<br>`[only_valid]` abap_bool = abap_true | `result` ty_t_user_role |
+| `user_get_list` | Users of the client (USR02) with their full names (USER_ADDR), sorted by name. **Standard ABAP only.** | `[t_name]` ty_t_range<br>`[only_valid]` abap_bool = abap_true<br>`[max_rows]` i = 200 | `result` ty_t_user |
+| `user_get_roles` | The roles assigned to a user (AGR_USERS) with their texts in the logon language (AGR_TEXTS), sorted by name. **Standard ABAP only.** | `[user]` clike = sy-uname<br>`[only_valid]` abap_bool = abap_true | `result` ty_t_user_role |
 | `param_get_profile` | The current value of a profile parameter, as RZ11 shows it (CL_SPFL_PROFILE_PARAMETER=&gt;GET_VALUE, named dynamically) | `name` clike | `result` string |
-| `sys_fm_check_exists` | abap_true if a function module of this name exists (TFDIR) | `function` clike | `result` abap_bool |
-| `sys_fm_get_text` | The short text of a function module (TFTIT) in langu, by default the logon language | `function` clike<br>`[langu]` clike | `result` string |
-| `param_get_tvarvc` | The value of a parameter of the selection variable table (TVARVC, transaction STVARV, type P) | `name` clike | `result` string |
-| `param_get_tvarvc_range` | The rows of a select option of the selection variable table (TVARVC, transaction STVARV, type S) as a range | `name` clike | `result` ty_t_range |
-| `context_get_work_process` | The work process the current session runs in (TH_GET_OWN_WP_NO) |  | `result` ty_s_work_process |
+| `sys_fm_check_exists` | abap_true if a function module of this name exists (TFDIR). **Standard ABAP only.** | `function` clike | `result` abap_bool |
+| `sys_fm_get_text` | The short text of a function module (TFTIT) in langu, by default the logon language. **Standard ABAP only.** | `function` clike<br>`[langu]` clike | `result` string |
+| `param_get_tvarvc` | The value of a parameter of the selection variable table (TVARVC, transaction STVARV, type P). **Standard ABAP only.** | `name` clike | `result` string |
+| `param_get_tvarvc_range` | The rows of a select option of the selection variable table (TVARVC, transaction STVARV, type S) as a range. **Standard ABAP only.** | `name` clike | `result` ty_t_range |
+| `context_get_work_process` | The work process the current session runs in (TH_GET_OWN_WP_NO). **Standard ABAP only.** |  | `result` ty_s_work_process |
 
 ### <a id="zabaputil-cl-util-util-context-database"></a>Database
 
@@ -530,7 +532,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `db_rollback` | Rolls back the database changes of the current LUW (ROLLBACK WORK) |  |  |
 | `numrange_get_next` | The next number of a number range object | `object` clike<br>`[subobject]` clike = `01`<br>`[nr_subobject]` clike<br>`[toyear]` clike | `result` string |
 | `numrange_get` | Numbers of a number range interval - quantity of them at once | `object` clike<br>`[subobject]` clike = `01`<br>`[nr_subobject]` clike<br>`[toyear]` clike<br>`[quantity]` i = 1 | `result` ty_s_numrange |
-| `numrange_get_intervals` | The intervals of number range objects with their current numbers (NRIV) - what SNRO / SNUM show | `[t_object]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_numrange_interval |
+| `numrange_get_intervals` | The intervals of number range objects with their current numbers (NRIV) - what SNRO / SNUM show. **Standard ABAP only.** | `[t_object]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_numrange_interval |
 | `changdoc_read` | Change documents of an object class and object id, with positions | `objectclass` clike<br>`objectid` clike<br>`[date_from]` d = '19000101'<br>`[date_to]` d = '99991231' | `result` ty_t_changdoc |
 | `db_reset_table_buffer` | Reset the table buffer of a database table on the application server, so a buffered customizing table shows a change at once and not only after the ... | `val` clike |  |
 | `db_check_table_exists` | True if a database table of that name exists | `val` clike | `result` abap_bool |
@@ -543,7 +545,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 |---|---|---|---|
 | `lock_call_function` | Calls an ENQUEUE_ / DEQUEUE_ module by name with its parameters; subrc, message and the lock owner come back | `val` clike<br>`[t_param]` ty_t_lock_param | `subrc` i<br>`result` abap_bool<br>`message` string<br>`owner` string |
 | `lock_check_function` | abap_true when val names the ENQUEUE_ or DEQUEUE_ module of an active lock object (DD25L, aggregate type E) | `val` clike | `result` abap_bool |
-| `lock_get_objects` | The active lock objects with their tables (DD25L, DD26S), one row per table, sorted by name | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_lock_object |
+| `lock_get_objects` | The active lock objects with their tables (DD25L, DD26S), one row per table, sorted by name. **Standard ABAP only.** | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_lock_object |
 | `lock_set` | Sets a lock with an ENQUEUE_ module; true if it was set | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
 | `lock_set_wait` | Sets a lock and retries with a delay while another user holds it | `val` clike<br>`[t_param]` ty_t_lock_param<br>`[retries]` i = 5<br>`[delay_ms]` i = 500 | `result` abap_bool |
 | `lock_is_locked` | True if another user holds the lock - sets and releases it to find out | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
@@ -558,7 +560,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `bal_get_headers` | The header fields of logs a search does not return (BALHDR by handle) | `t_handle` string_table | `result` ty_t_bal_header_count |
+| `bal_get_headers` | The header fields of logs a search does not return (BALHDR by handle). **Standard ABAP only.** | `t_handle` string_table | `result` ty_t_bal_header_count |
 | `bal_refresh` | Takes the logs behind the handles out of the memory of the session again (BAL_GLB_MEMORY_REFRESH) | `t_handle` string_table |  |
 | `bal_search` | Application logs by object, subobject, external id, date and user | `[object]` clike<br>`[subobject]` clike<br>`[id]` clike<br>`[date_from]` d<br>`[date_to]` d<br>`[user]` clike | `result` ty_t_bal_header |
 | `bal_read_latest` | Messages of the newest application log of an object, subobject and external id | `object` clike<br>`subobject` clike<br>`id` clike | `result` ty_s_msg |
@@ -582,38 +584,38 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `tr_get_description` | Short text of a transport request | `trkorr` clike | `result` string |
 | `tr_is_released` | True if the transport request is released | `trkorr` clike | `result` abap_bool |
 | `tr_add_object` | Adds an object (PGMID, object type, name) to a transport request | `trkorr` clike<br>`[pgmid]` clike = 'R3TR'<br>`object` clike<br>`obj_name` clike |  |
-| `tr_add_table_keys` | Records table entries on a task: per row the table as R3TR TABU with object function K (E071) and its key (E071K), through TR_APPEND_TO_COMM_OBJS_KEYS ... | `task` clike<br>`t_key` ty_t_tr_table_key |  |
+| `tr_add_table_keys` | Records table entries on a task: per row the table as R3TR TABU with object function K (E071) and its key (E071K), through TR_APPEND_TO_COMM_OBJS_KEYS ... **Standard ABAP only.** | `task` clike<br>`t_key` ty_t_tr_table_key |  |
 | `tr_create` | Creates a transport request and returns its number | `text` clike<br>`target` clike<br>`[type]` clike = `T` | `result` string |
 | `tr_release` | Releases a transport request or task | `trkorr` clike<br>`[ignore_locks]` abap_bool = abap_true |  |
-| `tr_copy_objects` | Copies the object list of one transport request to another | `source` clike<br>`destination` clike |  |
-| `tr_import` | Imports a request into a target system with TMS and returns the return code of tp (0 ok, 4 warnings, 152 not in the import queue yet) | `trkorr` clike<br>`target_system` clike<br>`[client]` clike<br>`[ignore_version]` abap_bool = abap_true<br>`[destination]` clike<br>`[max_wait_seconds]` i = 0 | `result` i |
+| `tr_copy_objects` | Copies the object list of one transport request to another (TR_COPY_COMM). **Standard ABAP only.** | `source` clike<br>`destination` clike |  |
+| `tr_import` | Imports a request into a target system with TMS and returns the return code of tp (0 ok, 4 warnings, 152 not in the import queue yet). **Standard ABAP only.** | `trkorr` clike<br>`target_system` clike<br>`[client]` clike<br>`[ignore_version]` abap_bool = abap_true<br>`[destination]` clike<br>`[max_wait_seconds]` i = 0 | `result` i |
 | `tr_check_status` | Import status and return code of a request in a system (transport log, Standard ABAP only) | `trkorr` clike<br>`system` clike | `imported` abap_bool<br>`rc` i |
-| `tr_get_target_systems` | The systems a transport target stands for, each as `SYSTEM.CLIENT` (`SYSTEM` where the target has no client) - the form tr_import takes | `target` clike | `result` string_table |
-| `tr_get_requests` | Requests (and tasks) from E070 with their text from E07T - the logon language, another one where it has none -, newest first | `[t_trkorr]` ty_t_range<br>`[t_owner]` ty_t_range<br>`[t_text]` ty_t_range<br>`[with_released]` abap_bool = abap_false<br>`[with_tasks]` abap_bool = abap_false<br>`[with_copies]` abap_bool = abap_false<br>`[max_rows]` i = 500 | `result` ty_t_tr_header |
+| `tr_get_target_systems` | The systems a transport target stands for, each as `SYSTEM.CLIENT` (`SYSTEM` where the target has no client) - the form tr_import takes. **Standard ABAP only.** | `target` clike | `result` string_table |
+| `tr_get_requests` | Requests (and tasks) from E070 with their text from E07T - the logon language, another one where it has none -, newest first. **Standard ABAP only.** | `[t_trkorr]` ty_t_range<br>`[t_owner]` ty_t_range<br>`[t_text]` ty_t_range<br>`[with_released]` abap_bool = abap_false<br>`[with_tasks]` abap_bool = abap_false<br>`[with_copies]` abap_bool = abap_false<br>`[max_rows]` i = 500 | `result` ty_t_tr_header |
 
 ### <a id="zabaputil-cl-util-util-context-background-parallel-rfc-messaging"></a>Background, parallel, RFC, messaging
 
 | Method | What it does | In | Out |
 |---|---|---|---|
 | `parallel_run` | Runs tasks in parallel sessions | `t_task` ty_t_object<br>`[tasks]` i = 0<br>`[timeout]` i = 0<br>`[sequential]` abap_bool = abap_false<br>`[method]` clike = `IF_ABAP_PARALLEL~DO` | `result` ty_t_parallel |
-| `rfc_call_dynamic` | Calls a function module by name, locally or via RFC, with its parameters as JSON: `{"IV_MATNR":"4711","IT_ITEMS":[{...}]}` | `function` clike<br>`[params]` clike<br>`[destination]` clike | `result` string |
+| `rfc_call_dynamic` | Calls a function module by name, locally or via RFC, with its parameters as JSON: `{"IV_MATNR":"4711","IT_ITEMS":[{...}]}`. **Standard ABAP only.** | `function` clike<br>`[params]` clike<br>`[destination]` clike | `result` string |
 | `rfc_ping` | Pings an RFC destination (RFC_PING) and raises zabaputil_cx_util_util_error with the communication or system failure text if it cannot be reached | `destination` clike |  |
 | `rfc_check_destination` | abap_true if the RFC destination can be reached - see rfc_ping | `destination` clike | `result` abap_bool |
-| `qrfc_in_get_overview` | The qRFC inbound queues with their status and number of entries (TRFC_QIN_OVERVIEW, the list of SMQ2) | `[qname]` clike = `*`<br>`[client]` clike | `result` ty_t_qrfc_queue |
-| `qrfc_in_restart` | Restarts a qRFC inbound queue (TRFC_QIN_RESTART) - e.g. one that stands in SYSFAIL, CPICERR or RETRY | `qname` clike |  |
-| `qrfc_in_set_name` | Sets the name of the inbound queue for the next qRFC call of this LUW (TRFC_SET_QIN_PROPERTIES) - call it in front of CALL FUNCTION . | `qname` clike |  |
-| `qrfc_out_get_overview` | The qRFC outbound queues with their status and number of entries (TRFC_QOUT_OVERVIEW, the list of SMQ1) - the counterpart of qrfc_in_get_overview | `[qname]` clike = `*`<br>`[dest]` clike<br>`[client]` clike | `result` ty_t_qrfc_queue |
-| `trfc_search` | The transactional RFC calls that are not through (table ARFCSSTATE, the list of SM58), newest first | `[t_dest]` ty_t_range<br>`[t_function]` ty_t_range<br>`[t_status]` ty_t_range<br>`[t_user]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_trfc |
-| `idoc_search` | IDoc control records (table EDIDC, the list of WE02 / WE05), newest first | `[t_docnum]` ty_t_range<br>`[t_status]` ty_t_range<br>`[t_direction]` ty_t_range<br>`[t_message_type]` ty_t_range<br>`[t_basic_type]` ty_t_range<br>`[t_partner]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_idoc |
-| `idoc_get_status` | The status records of an IDoc (table EDIDS), oldest first, each with the description of its status (TEDS2) and its message as a text | `docnum` clike | `result` ty_t_idoc_status |
-| `wf_get_worklist` | The work items in the inbox of a user (SAP_WAPI_CREATE_WORKLIST), newest first | `[user]` clike<br>`[t_task]` ty_t_range<br>`[only_open]` abap_bool = abap_true<br>`[max_rows]` i = 200 | `result` ty_t_wf_item |
-| `wf_get_detail` | What an approver needs to decide on a work item | `workitem_id` clike | `result` ty_s_wf_detail |
-| `wf_decide` | Completes a user decision with one of its alternatives (SAP_WAPI_DECISION_COMPLETE) | `workitem_id` clike<br>`decision_key` clike<br>`[note]` clike<br>`[with_commit]` abap_bool = abap_true |  |
-| `wf_complete` | Completes a dialog work item that is no user decision (SAP_WAPI_WORKITEM_COMPLETE) | `workitem_id` clike<br>`[t_container]` ty_t_name_value<br>`[with_commit]` abap_bool = abap_true |  |
-| `wf_reserve` | Reserves a work item for the current user (SAP_WAPI_RESERVE_WORKITEM) - it leaves the inboxes of the other recipients | `workitem_id` clike<br>`[with_commit]` abap_bool = abap_true |  |
-| `wf_release` | Puts a reserved work item back (SAP_WAPI_PUT_BACK_WORKITEM) - every recipient sees it again | `workitem_id` clike<br>`[with_commit]` abap_bool = abap_true |  |
-| `wf_forward` | Forwards a work item to another user (SAP_WAPI_FORWARD_WORKITEM) | `workitem_id` clike<br>`user` clike<br>`[with_commit]` abap_bool = abap_true |  |
-| `amc_send` | Sends a text message to an ABAP Messaging Channel - subscribers (e.g. a WebSocket via ABAP Push Channel) get it at once | `application_id` clike<br>`channel_id` clike<br>`message` clike<br>`[channel_extension_id]` clike |  |
+| `qrfc_in_get_overview` | The qRFC inbound queues with their status and number of entries (TRFC_QIN_OVERVIEW, the list of SMQ2). **Standard ABAP only.** | `[qname]` clike = `*`<br>`[client]` clike | `result` ty_t_qrfc_queue |
+| `qrfc_in_restart` | Restarts a qRFC inbound queue (TRFC_QIN_RESTART) - e.g. one that stands in SYSFAIL, CPICERR or RETRY. **Standard ABAP only.** | `qname` clike |  |
+| `qrfc_in_set_name` | Sets the name of the inbound queue for the next qRFC call of this LUW (TRFC_SET_QIN_PROPERTIES) - call it in front of CALL FUNCTION . **Standard ABAP only.** | `qname` clike |  |
+| `qrfc_out_get_overview` | The qRFC outbound queues with their status and number of entries (TRFC_QOUT_OVERVIEW, the list of SMQ1) - the counterpart of qrfc_in_get_overview. **Standard ABAP only.** | `[qname]` clike = `*`<br>`[dest]` clike<br>`[client]` clike | `result` ty_t_qrfc_queue |
+| `trfc_search` | The transactional RFC calls that are not through (table ARFCSSTATE, the list of SM58), newest first. **Standard ABAP only.** | `[t_dest]` ty_t_range<br>`[t_function]` ty_t_range<br>`[t_status]` ty_t_range<br>`[t_user]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_trfc |
+| `idoc_search` | IDoc control records (table EDIDC, the list of WE02 / WE05), newest first. **Standard ABAP only.** | `[t_docnum]` ty_t_range<br>`[t_status]` ty_t_range<br>`[t_direction]` ty_t_range<br>`[t_message_type]` ty_t_range<br>`[t_basic_type]` ty_t_range<br>`[t_partner]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_idoc |
+| `idoc_get_status` | The status records of an IDoc (table EDIDS), oldest first, each with the description of its status (TEDS2) and its message as a text. **Standard ABAP only.** | `docnum` clike | `result` ty_t_idoc_status |
+| `wf_get_worklist` | The work items in the inbox of a user (SAP_WAPI_CREATE_WORKLIST), newest first. **Standard ABAP only.** | `[user]` clike<br>`[t_task]` ty_t_range<br>`[only_open]` abap_bool = abap_true<br>`[max_rows]` i = 200 | `result` ty_t_wf_item |
+| `wf_get_detail` | What an approver needs to decide on a work item. **Standard ABAP only.** | `workitem_id` clike | `result` ty_s_wf_detail |
+| `wf_decide` | Completes a user decision with one of its alternatives (SAP_WAPI_DECISION_COMPLETE). **Standard ABAP only.** | `workitem_id` clike<br>`decision_key` clike<br>`[note]` clike<br>`[with_commit]` abap_bool = abap_true |  |
+| `wf_complete` | Completes a dialog work item that is no user decision (SAP_WAPI_WORKITEM_COMPLETE). **Standard ABAP only.** | `workitem_id` clike<br>`[t_container]` ty_t_name_value<br>`[with_commit]` abap_bool = abap_true |  |
+| `wf_reserve` | Reserves a work item for the current user (SAP_WAPI_RESERVE_WORKITEM) - it leaves the inboxes of the other recipients. **Standard ABAP only.** | `workitem_id` clike<br>`[with_commit]` abap_bool = abap_true |  |
+| `wf_release` | Puts a reserved work item back (SAP_WAPI_PUT_BACK_WORKITEM) - every recipient sees it again. **Standard ABAP only.** | `workitem_id` clike<br>`[with_commit]` abap_bool = abap_true |  |
+| `wf_forward` | Forwards a work item to another user (SAP_WAPI_FORWARD_WORKITEM). **Standard ABAP only.** | `workitem_id` clike<br>`user` clike<br>`[with_commit]` abap_bool = abap_true |  |
+| `amc_send` | Sends a text message to an ABAP Messaging Channel - subscribers (e.g. a WebSocket via ABAP Push Channel) get it at once. **Standard ABAP only.** | `application_id` clike<br>`channel_id` clike<br>`message` clike<br>`[channel_extension_id]` clike |  |
 | `mail_send` | Sends a mail | `to` string<br>`subject` string<br>`body` string<br>`[html]` abap_bool = abap_false<br>`[sender]` string<br>`[with_commit]` abap_bool = abap_true<br>`[cc]` string<br>`[bcc]` string<br>`[attachments]` ty_t_mail_attachment | `result` abap_bool |
 | `job_submit_report` | The name of the job started - job_get_status needs its count as well, which job_submit returns | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike | `result` string |
 | `job_submit` | Starts a background job and returns its name and count, the key job_get_status, job_cancel and job_get_log take | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike<br>`[start_date]` d<br>`[start_time]` t<br>`[period_minutes]` i = 0<br>`[period_hours]` i = 0<br>`[period_days]` i = 0<br>`[period_weeks]` i = 0<br>`[period_months]` i = 0<br>`[template]` clike<br>`[job_text]` clike<br>`[t_param]` ty_t_job_param | `result` ty_s_job |
@@ -621,47 +623,47 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `job_status_is_final` | abap_true for a status of job_get_status after which nothing happens any more: F finished, A cancelled / failed | `status` clike | `result` abap_bool |
 | `job_cancel` | Cancels a job: one that runs is aborted, one that has not started is deleted | `jobname` clike<br>`jobcount` clike |  |
 | `job_get_runtime_info` | The background job the code runs in - empty when it does not run in a job |  | `result` ty_s_job_runtime |
-| `job_search` | Background jobs (TBTCO), newest first - the list SM37 shows | `[t_name]` ty_t_range<br>`[t_user]` ty_t_range<br>`[t_status]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_job_info |
-| `job_event_raise` | Raises a background event (SM64), which starts the jobs waiting for it | `eventid` clike<br>`[param]` clike |  |
-| `job_get_log` | The job log of a background job (BP_JOBLOG_READ), oldest entry first | `jobname` clike<br>`jobcount` clike | `result` ty_t_job_log |
+| `job_search` | Background jobs (TBTCO), newest first - the list SM37 shows. **Standard ABAP only.** | `[t_name]` ty_t_range<br>`[t_user]` ty_t_range<br>`[t_status]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_job_info |
+| `job_event_raise` | Raises a background event (SM64), which starts the jobs waiting for it. **Standard ABAP only.** | `eventid` clike<br>`[param]` clike |  |
+| `job_get_log` | The job log of a background job (BP_JOBLOG_READ), oldest entry first. **Standard ABAP only.** | `jobname` clike<br>`jobcount` clike | `result` ty_t_job_log |
 | `bdc_add_screen` | Adds the start of a screen to a batch input recording: the program and the number of the screen the following fields belong to | `program` clike<br>`dynpro` clike<br>`t_bdc` ty_t_bdc | `t_bdc` ty_t_bdc |
 | `bdc_add_field` | Adds a field value to the current screen of a batch input recording - BDC_OKCODE for the function code, BDC_CURSOR for the cursor position | `name` clike<br>`value` clike<br>`t_bdc` ty_t_bdc | `t_bdc` ty_t_bdc |
-| `bdc_call_transaction` | Runs a transaction with a batch input recording (CALL TRANSACTION USING, through ABAP4_CALL_TRANSACTION with its check of the transaction ... | `tcode` clike<br>`t_bdc` ty_t_bdc<br>`[mode]` clike = `N`<br>`[update]` clike = `S` | `result` ty_t_msg |
-| `update_task_is_active` | abap_true while the program runs in the update task |  | `result` abap_bool |
-| `idoc_create` | Creates an IDoc from a control record and its segments and returns the IDoc number | `control` ty_s_idoc<br>`t_segment` ty_t_idoc_segment<br>`[with_commit]` abap_bool = abap_true | `result` string |
-| `idoc_set_status` | Writes a new status record to an IDoc (IDOC_STATUS_WRITE_TO_DATABASE), e.g. 68 to close one that needs no further processing, with an optional message ... | `docnum` clike<br>`status` clike<br>`[msg]` ty_s_msg<br>`[with_commit]` abap_bool = abap_true |  |
-| `idoc_reprocess` | Hands an inbound IDoc to its application again (APPLICATION_IDOC_POST_IMMEDIAT, as the reprocessing report for the status 64 does) and returns the ... | `docnum` clike | `result` string |
+| `bdc_call_transaction` | Runs a transaction with a batch input recording (CALL TRANSACTION USING, through ABAP4_CALL_TRANSACTION with its check of the transaction ... **Standard ABAP only.** **Not verified on a system.** | `tcode` clike<br>`t_bdc` ty_t_bdc<br>`[mode]` clike = `N`<br>`[update]` clike = `S` | `result` ty_t_msg |
+| `update_task_is_active` | abap_true while the program runs in the update task. **Not verified on a system.** |  | `result` abap_bool |
+| `idoc_create` | Creates an IDoc from a control record and its segments and returns the IDoc number. **Standard ABAP only.** **Not verified on a system.** | `control` ty_s_idoc<br>`t_segment` ty_t_idoc_segment<br>`[with_commit]` abap_bool = abap_true | `result` string |
+| `idoc_set_status` | Writes a new status record to an IDoc (IDOC_STATUS_WRITE_TO_DATABASE), e.g. 68 to close one that needs no further processing, with an optional message ... **Standard ABAP only.** **Not verified on a system.** | `docnum` clike<br>`status` clike<br>`[msg]` ty_s_msg<br>`[with_commit]` abap_bool = abap_true |  |
+| `idoc_reprocess` | Hands an inbound IDoc to its application again (APPLICATION_IDOC_POST_IMMEDIAT, as the reprocessing report for the status 64 does) and returns the ... **Standard ABAP only.** **Not verified on a system.** | `docnum` clike | `result` string |
 
 ### <a id="zabaputil-cl-util-util-context-files-documents-output"></a>Files, documents, output
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `longtext_read` | A long text (READ_TEXT) as one string, lines separated by newline | `object` clike<br>`id` clike<br>`name` clike<br>`[langu]` clike = sy-langu | `result` string |
-| `longtext_save` | Saves a long text (SAVE_TEXT), creating or replacing it | `object` clike<br>`id` clike<br>`name` clike<br>`val` clike<br>`[langu]` clike = sy-langu |  |
-| `longtext_delete` | Deletes a long text (DELETE_TEXT); a missing text is no error | `object` clike<br>`id` clike<br>`name` clike<br>`[langu]` clike = sy-langu |  |
+| `longtext_read` | A long text (READ_TEXT) as one string, lines separated by newline. **Standard ABAP only.** | `object` clike<br>`id` clike<br>`name` clike<br>`[langu]` clike = sy-langu | `result` string |
+| `longtext_save` | Saves a long text (SAVE_TEXT), creating or replacing it. **Standard ABAP only.** | `object` clike<br>`id` clike<br>`name` clike<br>`val` clike<br>`[langu]` clike = sy-langu |  |
+| `longtext_delete` | Deletes a long text (DELETE_TEXT); a missing text is no error. **Standard ABAP only.** | `object` clike<br>`id` clike<br>`name` clike<br>`[langu]` clike = sy-langu |  |
 | `longtext_to_lines` | A string as SAPscript lines: every newline starts a paragraph (`*`), lines longer than 132 characters continue with format `=` | `val` clike | `result` ty_t_longtext_line |
 | `longtext_from_lines` | SAPscript lines as a string - the inverse of longtext_to_lines | `val` ty_t_longtext_line | `result` string |
-| `docu_read` | The documentation of a repository object (DOCU_GET) as one string, lines joined as longtext_read joins them | `id` clike<br>`object` clike<br>`[langu]` clike = sy-langu | `result` string |
+| `docu_read` | The documentation of a repository object (DOCU_GET) as one string, lines joined as longtext_read joins them. **Standard ABAP only.** | `id` clike<br>`object` clike<br>`[langu]` clike = sy-langu | `result` string |
 | `docu_get_msg_object` | The DOCU_GET object name of a message long text: the message class padded to 20 characters, then the three-digit number | `msgid` clike<br>`msgno` clike | `result` string |
-| `mime_read` | Reads a file of the MIME repository, e.g. `/SAP/PUBLIC/ZMY/logo.png` | `url` clike | `result` xstring |
-| `mime_save` | Creates or replaces a file in the MIME repository | `url` clike<br>`content` xstring<br>`[package]` clike = `$TMP`<br>`[transport]` clike |  |
-| `spool_get_pdf` | A spool request as PDF: SAPscript/Smart Forms (OTF), ABAP lists and Adobe forms (ADS) | `spool_id` i<br>`[owner_only]` abap_bool = abap_false | `result` xstring |
-| `print_get_printers` | The output devices of the system (TSP03D) that are not locked in SPAD, sorted by long name | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_printer |
-| `print_get_default_printer` | The default output device of a user (USR01-SPLD, maintained in SU3), as its long name; empty when the user has none | `[user]` clike = sy-uname | `result` string |
-| `spool_create` | Creates a spool request from bytes that reach the printer as they are | `printer` clike<br>`content` xstring<br>`[title]` clike<br>`[doctype]` clike = `BIN`<br>`[copies]` i = 1<br>`[immediate]` abap_bool = abap_true<br>`[auto_delete]` abap_bool = abap_true | `result` i |
-| `form_get_pdf` | Renders an Adobe form (PDF-based print form, SFP) to PDF | `form_name` clike<br>`[data]` any<br>`[langu]` clike = sy-langu | `result` xstring |
-| `variant_list` | The variants of a report with their texts in langu | `report` clike<br>`[langu]` clike = sy-langu | `result` ty_t_variant |
-| `variant_read` | The values of a report variant (RS_VARIANT_CONTENTS) | `report` clike<br>`variant` clike | `result` ty_t_variant_value |
-| `gos_attach` | Attaches a file to a business object (GOS attachment list), e.g. object_type `BUS2012` with a purchase order number | `object_type` clike<br>`object_key` clike<br>`file_name` clike<br>`content` xstring<br>`[description]` clike | `result` string |
-| `gos_list` | The GOS attachments of a business object | `object_type` clike<br>`object_key` clike | `result` ty_t_gos |
-| `gos_read` | The content of a GOS attachment (doc_id from gos_list) | `doc_id` clike | `result` xstring |
-| `gos_delete` | Removes a GOS attachment (doc_id from gos_list) from a business object and deletes its document | `object_type` clike<br>`object_key` clike<br>`doc_id` clike |  |
-| `bds_list` | The documents of a BDS object (CL_BDS_DOCUMENT_SET=&gt;GET_INFO) - what transaction OAOR shows for classname / classtype / object_key | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike | `result` ty_t_bds |
-| `bds_read` | The content of a BDS document (doc_id from bds_list, CL_BDS_DOCUMENT_SET=&gt;GET_WITH_TABLE) | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike<br>`doc_id` clike | `result` xstring |
-| `bds_save` | Stores a file as a BDS document of an object (CL_BDS_DOCUMENT_SET=&gt;CREATE_WITH_TABLE) and returns its doc_id | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike<br>`file_name` clike<br>`content` xstring<br>`[description]` clike<br>`[mime_type]` clike<br>`[doc_type]` clike<br>`[replace_pattern]` clike<br>`[register]` abap_bool = abap_false<br>`[register_template]` clike = `SOFFICEINTEGRATION`<br>`[with_commit]` abap_bool = abap_true | `result` string |
-| `bds_delete` | Deletes a BDS document (doc_id from bds_list) of an object (CL_BDS_DOCUMENT_SET=&gt;DELETE) | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike<br>`doc_id` clike<br>`[with_commit]` abap_bool = abap_true |  |
-| `bds_list_classes` | The classes registered for BDS (table BDS_LOCL), for a value help | `[classname]` clike | `result` ty_t_bds_class |
-| `bds_list_keys` | The keys of the objects of a BDS class that have documents: read from the link table of the class (BDS_LOCL, BDS_CONN00 by default), sorted | `classname` clike<br>`[classtype]` clike = `OT`<br>`[max_rows]` i = 0 | `result` string_table |
+| `mime_read` | Reads a file of the MIME repository, e.g. `/SAP/PUBLIC/ZMY/logo.png`. **Standard ABAP only.** | `url` clike | `result` xstring |
+| `mime_save` | Creates or replaces a file in the MIME repository. **Standard ABAP only.** | `url` clike<br>`content` xstring<br>`[package]` clike = `$TMP`<br>`[transport]` clike |  |
+| `spool_get_pdf` | A spool request as PDF: SAPscript/Smart Forms (OTF), ABAP lists and Adobe forms (ADS). **Standard ABAP only.** | `spool_id` i<br>`[owner_only]` abap_bool = abap_false | `result` xstring |
+| `print_get_printers` | The output devices of the system (TSP03D) that are not locked in SPAD, sorted by long name. **Standard ABAP only.** | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_printer |
+| `print_get_default_printer` | The default output device of a user (USR01-SPLD, maintained in SU3), as its long name; empty when the user has none. **Standard ABAP only.** | `[user]` clike = sy-uname | `result` string |
+| `spool_create` | Creates a spool request from bytes that reach the printer as they are. **Standard ABAP only.** | `printer` clike<br>`content` xstring<br>`[title]` clike<br>`[doctype]` clike = `BIN`<br>`[copies]` i = 1<br>`[immediate]` abap_bool = abap_true<br>`[auto_delete]` abap_bool = abap_true | `result` i |
+| `form_get_pdf` | Renders an Adobe form (PDF-based print form, SFP) to PDF. **Standard ABAP only.** | `form_name` clike<br>`[data]` any<br>`[langu]` clike = sy-langu | `result` xstring |
+| `variant_list` | The variants of a report with their texts in langu. **Standard ABAP only.** | `report` clike<br>`[langu]` clike = sy-langu | `result` ty_t_variant |
+| `variant_read` | The values of a report variant (RS_VARIANT_CONTENTS). **Standard ABAP only.** | `report` clike<br>`variant` clike | `result` ty_t_variant_value |
+| `gos_attach` | Attaches a file to a business object (GOS attachment list), e.g. object_type `BUS2012` with a purchase order number. **Standard ABAP only.** | `object_type` clike<br>`object_key` clike<br>`file_name` clike<br>`content` xstring<br>`[description]` clike | `result` string |
+| `gos_list` | The GOS attachments of a business object. **Standard ABAP only.** | `object_type` clike<br>`object_key` clike | `result` ty_t_gos |
+| `gos_read` | The content of a GOS attachment (doc_id from gos_list). **Standard ABAP only.** | `doc_id` clike | `result` xstring |
+| `gos_delete` | Removes a GOS attachment (doc_id from gos_list) from a business object and deletes its document. **Standard ABAP only.** | `object_type` clike<br>`object_key` clike<br>`doc_id` clike |  |
+| `bds_list` | The documents of a BDS object (CL_BDS_DOCUMENT_SET=&gt;GET_INFO) - what transaction OAOR shows for classname / classtype / object_key. **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike | `result` ty_t_bds |
+| `bds_read` | The content of a BDS document (doc_id from bds_list, CL_BDS_DOCUMENT_SET=&gt;GET_WITH_TABLE). **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike<br>`doc_id` clike | `result` xstring |
+| `bds_save` | Stores a file as a BDS document of an object (CL_BDS_DOCUMENT_SET=&gt;CREATE_WITH_TABLE) and returns its doc_id. **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike<br>`file_name` clike<br>`content` xstring<br>`[description]` clike<br>`[mime_type]` clike<br>`[doc_type]` clike<br>`[replace_pattern]` clike<br>`[register]` abap_bool = abap_false<br>`[register_template]` clike = `SOFFICEINTEGRATION`<br>`[with_commit]` abap_bool = abap_true | `result` string |
+| `bds_delete` | Deletes a BDS document (doc_id from bds_list) of an object (CL_BDS_DOCUMENT_SET=&gt;DELETE). **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`object_key` clike<br>`doc_id` clike<br>`[with_commit]` abap_bool = abap_true |  |
+| `bds_list_classes` | The classes registered for BDS (table BDS_LOCL), for a value help. **Standard ABAP only.** | `[classname]` clike | `result` ty_t_bds_class |
+| `bds_list_keys` | The keys of the objects of a BDS class that have documents: read from the link table of the class (BDS_LOCL, BDS_CONN00 by default), sorted. **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`[max_rows]` i = 0 | `result` string_table |
 | `source_get_method` | Source lines of a method of a class | `iv_classname` clike<br>`iv_methodname` clike | `result` string_table |
 | `source_get_method2` | Source of a method as one text, the leading comment column removed | `iv_classname` clike<br>`iv_methodname` clike | `result` string |
 | `source_get_file_types` | The file types a code editor control knows |  | `result` string_table |
@@ -670,31 +672,31 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `file_get_name_by_path` | The file name of a path as a browser or an upload hands it over | `val` clike | `result` string |
 | `file_detect_type` | What a file is by its first bytes, not by its name - PDF, images, archives, Office documents, audio, video, fonts, XML, JSON, HTML and plain text | `val` xstring | `result` ty_s_file_type |
 | `file_detect_encoding` | The encoding of the bytes of a text file | `val` xstring | `result` string |
-| `source_get_program` | The source code of a program or an include, line by line - a report, an include of a function group (LZGROUPU01), an include of a class pool | `name` clike | `result` string_table |
-| `source_search` | Searches the source code of programs and includes for a text: every line that contains pattern, upper and lower case alike | `pattern` clike<br>`t_program` ty_t_range<br>`[max_hits]` i = 200<br>`[max_programs]` i = 2000 | `result` ty_t_source_hit |
-| `source_where_used` | Where-used list from the cross-reference index of the system | `name` clike<br>`[member]` clike<br>`[max_rows]` i = 500 | `result` ty_t_where_used |
-| `otr_get_text` | The text of an OTR alias (package/alias, as a class-based exception and a BSP page name it) in the logon language or in langu | `alias` clike<br>`[langu]` clike = sy-langu | `result` string |
-| `otr_get_text_by_id` | The text of an OTR concept - the 32 character id a class-based exception carries as its text id | `concept` clike<br>`[langu]` clike = sy-langu | `result` string |
+| `source_get_program` | The source code of a program or an include, line by line - a report, an include of a function group (LZGROUPU01), an include of a class pool. **Standard ABAP only.** **Not verified on a system.** | `name` clike | `result` string_table |
+| `source_search` | Searches the source code of programs and includes for a text: every line that contains pattern, upper and lower case alike. **Standard ABAP only.** **Not verified on a system.** | `pattern` clike<br>`t_program` ty_t_range<br>`[max_hits]` i = 200<br>`[max_programs]` i = 2000 | `result` ty_t_source_hit |
+| `source_where_used` | Where-used list from the cross-reference index of the system. **Standard ABAP only.** **Not verified on a system.** | `name` clike<br>`[member]` clike<br>`[max_rows]` i = 500 | `result` ty_t_where_used |
+| `otr_get_text` | The text of an OTR alias (package/alias, as a class-based exception and a BSP page name it) in the logon language or in langu. **Standard ABAP only.** **Not verified on a system.** | `alias` clike<br>`[langu]` clike = sy-langu | `result` string |
+| `otr_get_text_by_id` | The text of an OTR concept - the 32 character id a class-based exception carries as its text id. **Standard ABAP only.** **Not verified on a system.** | `concept` clike<br>`[langu]` clike = sy-langu | `result` string |
 
 ### <a id="zabaputil-cl-util-util-context-unit-tests-and-enhancements"></a>Unit tests and enhancements
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `aunit_run` | Runs the ABAP Unit tests of a class, a program or a function group and returns one row per test method: passed, or the texts of its alerts | `object_name` clike<br>`[object_type]` clike = `CLAS`<br>`[risk_level]` i = 11<br>`[duration]` i = 12 | `result` ty_t_aunit_result |
-| `enh_get_implementations` | The enhancements implemented in the system | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_enhancement |
+| `aunit_run` | Runs the ABAP Unit tests of a class, a program or a function group and returns one row per test method: passed, or the texts of its alerts. **Standard ABAP only.** **Not verified on a system.** | `object_name` clike<br>`[object_type]` clike = `CLAS`<br>`[risk_level]` i = 11<br>`[duration]` i = 12 | `result` ty_t_aunit_result |
+| `enh_get_implementations` | The enhancements implemented in the system. **Standard ABAP only.** **Not verified on a system.** | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_enhancement |
 
 ### <a id="zabaputil-cl-util-util-context-certificates-and-ftp"></a>Certificates and FTP
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `cert_parse` | Subject, issuer, serial number and validity of an X.509 certificate (SSFC_PARSE_CERTIFICATE) - DER bytes, or the PEM text as bytes | `certificate` xstring | `result` ty_s_certificate |
-| `cert_list` | The certificates in the certificate list of a PSE of the trust manager (STRUST) | `[context]` clike = `SSLC`<br>`[application]` clike = `ANONYM` | `result` ty_t_certificate |
-| `cert_add` | Adds a certificate to the certificate list of a PSE of the trust manager and saves the PSE | `certificate` xstring<br>`[context]` clike = `SSLC`<br>`[application]` clike = `ANONYM` |  |
-| `ftp_connect` | Opens an FTP connection through the FTP client of the application server and returns its handle for the other ftp_ methods | `host` clike<br>`user` clike<br>`password` clike<br>`[rfc_destination]` clike = `SAPFTPA` | `result` i |
-| `ftp_command` | Sends a command to the FTP server - cd, mkdir, delete, rename, ls, ascii, binary, passive - and returns the lines of its answer | `handle` i<br>`command` clike | `result` string_table |
-| `ftp_upload` | Writes bytes as a file on the FTP server | `handle` i<br>`name` clike<br>`content` xstring |  |
-| `ftp_download` | Reads a file of the FTP server as bytes | `handle` i<br>`name` clike | `result` xstring |
-| `ftp_disconnect` | Closes an FTP connection | `handle` i |  |
+| `cert_parse` | Subject, issuer, serial number and validity of an X.509 certificate (SSFC_PARSE_CERTIFICATE) - DER bytes, or the PEM text as bytes. **Standard ABAP only.** **Not verified on a system.** | `certificate` xstring | `result` ty_s_certificate |
+| `cert_list` | The certificates in the certificate list of a PSE of the trust manager (STRUST). **Standard ABAP only.** **Not verified on a system.** | `[context]` clike = `SSLC`<br>`[application]` clike = `ANONYM` | `result` ty_t_certificate |
+| `cert_add` | Adds a certificate to the certificate list of a PSE of the trust manager and saves the PSE. **Standard ABAP only.** **Not verified on a system.** | `certificate` xstring<br>`[context]` clike = `SSLC`<br>`[application]` clike = `ANONYM` |  |
+| `ftp_connect` | Opens an FTP connection through the FTP client of the application server and returns its handle for the other ftp_ methods. **Standard ABAP only.** **Not verified on a system.** | `host` clike<br>`user` clike<br>`password` clike<br>`[rfc_destination]` clike = `SAPFTPA` | `result` i |
+| `ftp_command` | Sends a command to the FTP server - cd, mkdir, delete, rename, ls, ascii, binary, passive - and returns the lines of its answer. **Standard ABAP only.** **Not verified on a system.** | `handle` i<br>`command` clike | `result` string_table |
+| `ftp_upload` | Writes bytes as a file on the FTP server. **Standard ABAP only.** **Not verified on a system.** | `handle` i<br>`name` clike<br>`content` xstring |  |
+| `ftp_download` | Reads a file of the FTP server as bytes. **Standard ABAP only.** **Not verified on a system.** | `handle` i<br>`name` clike | `result` xstring |
+| `ftp_disconnect` | Closes an FTP connection. **Standard ABAP only.** **Not verified on a system.** | `handle` i |  |
 
 ### <a id="zabaputil-cl-util-util-context-types"></a>Types
 

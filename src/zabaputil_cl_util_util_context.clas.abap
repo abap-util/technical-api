@@ -3908,6 +3908,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         ignore_locks TYPE abap_bool DEFAULT abap_true.
 
     "! Copies the object list of one transport request to another
+    "! (TR_COPY_COMM). Standard ABAP only.
     CLASS-METHODS tr_copy_objects
       IMPORTING
         source      TYPE clike
@@ -6188,7 +6189,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! bytes of the first counter block, never twice with the same key. No
     "! padding, no integrity check - sign the result (hash_hmac_raw) where
     "! it can be changed on its way. Raises where the system has no such
-    "! method.
+    "! method. Not yet verified on a system.
     CLASS-METHODS crypt_aes_ctr
       IMPORTING
         val           TYPE xstring
@@ -6201,7 +6202,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! result: the 16 bytes of the IV followed by the cipher text. key: 16,
     "! 24 or 32 bytes. The padding is the one of XML Encryption: the last
     "! byte of the last block is the number of padding bytes. Raises where
-    "! the system has no such class.
+    "! the system has no such class. Not yet verified on a system.
     CLASS-METHODS crypt_aes_encrypt
       IMPORTING
         val           TYPE xstring
@@ -6212,6 +6213,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The bytes crypt_aes_encrypt encrypted - val: the IV followed by the
     "! cipher text (PKCS#7 padding is read as well). Raises for a wrong key
     "! length and for bytes that cannot be decrypted.
+    "! Not yet verified on a system.
     CLASS-METHODS crypt_aes_decrypt
       IMPORTING
         val           TYPE xstring
@@ -6377,7 +6379,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! body instead, for a server that expects them there. Raises with the
     "! error and error_description of the server when no token comes back.
     "! The token goes into the header Authorization as token_type, a blank
-    "! and access_token.
+    "! and access_token. Not yet verified on a system.
     "! @parameter url                 | the token endpoint
     "! @parameter credentials_in_body | client id and secret as form fields instead of HTTP Basic
     "! @parameter t_param             | further form fields: audience, resource, assertion, code, ...
@@ -6433,6 +6435,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! an include of a function group (LZGROUPU01), an include of a class
     "! pool. Read with the repository function modules of the workbench,
     "! which check the developer authorization. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS source_get_program
       IMPORTING
         name          TYPE clike
@@ -6455,6 +6458,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! option CP), a function group by SAPLZGROUP and LZGROUP*. The search
     "! ends after max_hits lines and reads max_programs sources at most; a
     "! source that cannot be read is left out. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS source_search
       IMPORTING
         pattern       TYPE clike
@@ -6488,6 +6492,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! method, an attribute, a type; without member every use of the object
     "! and of its components is listed. The index is as current as the last
     "! activation of the using include. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS source_where_used
       IMPORTING
         name          TYPE clike
@@ -6517,6 +6522,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! ones only. Uses the test runner of the workbench, which is not a
     "! released interface: Standard ABAP only, raises where the runner is
     "! not there or its result cannot be read.
+    "! Not yet verified on a system.
     "! @parameter object_type | CLAS, PROG or FUGR
     "! @parameter risk_level  | 11 harmless, 22 dangerous, 33 critical
     "! @parameter duration    | 12 short, 24 medium, 36 long
@@ -6546,6 +6552,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! in the source of the view itself, not those of metadata extensions or
     "! inherited from the data source. Empty for an entity without
     "! annotations and for a name that is no CDS entity. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS cds_get_annotations
       IMPORTING
         entity        TYPE clike
@@ -6581,6 +6588,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! t_name selects the name of the implementation or project as
     "! select-options do, e.g. Z* for the customer's own; max_rows limits
     "! each of the four kinds. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS enh_get_implementations
       IMPORTING
         t_name        TYPE ty_t_range OPTIONAL
@@ -6623,6 +6631,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! sent; a run that fails without a message adds one with the return
     "! code. Without a recording the transaction cannot run in the
     "! background, so t_bdc is required. Standard ABAP only.
+    "! Not yet verified on a system.
     "! @parameter mode   | N no screens (default), E screens on error, A all screens, P no screens with debugging
     "! @parameter update | S synchronous (default), A asynchronous, L local
     CLASS-METHODS bdc_call_transaction
@@ -6637,7 +6646,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! abap_true while the program runs in the update task - in a function
     "! module called IN UPDATE TASK, where a COMMIT WORK, a screen and a
     "! message of type E are not allowed. abap_false on ABAP Cloud and
-    "! where the system does not tell.
+    "! where the system does not tell. Not yet verified on a system.
     CLASS-METHODS update_task_is_active
       RETURNING
         VALUE(result) TYPE abap_bool.
@@ -6661,7 +6670,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (IDOC_INBOUND_WRITE_TO_DB), ready for inbound processing;
     "! idoc_reprocess hands it to the application. Fill message_type and
     "! basic_type, for an inbound IDoc sender and receiver too. Standard
-    "! ABAP only.
+    "! ABAP only. Not yet verified on a system.
     "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
     CLASS-METHODS idoc_create
       IMPORTING
@@ -6674,6 +6683,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Writes a new status record to an IDoc (IDOC_STATUS_WRITE_TO_DATABASE),
     "! e.g. 68 to close one that needs no further processing, with an
     "! optional message for the status record. Standard ABAP only.
+    "! Not yet verified on a system.
     "! @parameter docnum      | with or without leading zeros
     "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
     CLASS-METHODS idoc_set_status
@@ -6687,6 +6697,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (APPLICATION_IDOC_POST_IMMEDIAT, as the reprocessing report for the
     "! status 64 does) and returns the status the IDoc has afterwards. The
     "! application commits its work itself. Standard ABAP only.
+    "! Not yet verified on a system.
     "! @parameter docnum | with or without leading zeros
     CLASS-METHODS idoc_reprocess
       IMPORTING
@@ -6710,7 +6721,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Subject, issuer, serial number and validity of an X.509 certificate
     "! (SSFC_PARSE_CERTIFICATE) - DER bytes, or the PEM text as bytes.
-    "! Standard ABAP only.
+    "! Standard ABAP only. Not yet verified on a system.
     CLASS-METHODS cert_parse
       IMPORTING
         certificate   TYPE xstring
@@ -6720,7 +6731,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The certificates in the certificate list of a PSE of the trust
     "! manager (STRUST) - by default the anonymous SSL client PSE, whose
     "! list decides which servers an outbound HTTPS call trusts. Read with
-    "! CL_ABAP_PSE. Standard ABAP only.
+    "! CL_ABAP_PSE. Standard ABAP only. Not yet verified on a system.
     "! @parameter context     | the PSE context: SSLC SSL client, SSLS SSL server, ...
     "! @parameter application | the PSE application: ANONYM, DFAULT, ...
     CLASS-METHODS cert_list
@@ -6734,7 +6745,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! manager and saves the PSE - what the import in STRUST does, so that
     "! an outbound HTTPS call trusts the server. certificate: DER bytes, or
     "! the PEM text as bytes. A certificate that is in the list already is
-    "! not added again. Standard ABAP only.
+    "! not added again. Standard ABAP only. Not yet verified on a system.
     "! @parameter context     | the PSE context: SSLC SSL client, SSLS SSL server, ...
     "! @parameter application | the PSE application: ANONYM, DFAULT, ...
     CLASS-METHODS cert_add
@@ -6747,6 +6758,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! server and returns its handle for the other ftp_ methods. The
     "! password is scrambled as the client expects it. Close the connection
     "! with ftp_disconnect. Standard ABAP only.
+    "! Not yet verified on a system.
     "! @parameter host            | host name or address, a port after a blank
     "! @parameter rfc_destination | SAPFTPA runs the client on the application server, SAPFTP on the front end
     CLASS-METHODS ftp_connect
@@ -6760,7 +6772,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Sends a command to the FTP server - cd, mkdir, delete, rename, ls,
     "! ascii, binary, passive - and returns the lines of its answer.
-    "! Standard ABAP only.
+    "! Standard ABAP only. Not yet verified on a system.
     CLASS-METHODS ftp_command
       IMPORTING
         handle        TYPE i
@@ -6769,6 +6781,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! Writes bytes as a file on the FTP server. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS ftp_upload
       IMPORTING
         handle  TYPE i
@@ -6776,6 +6789,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         content TYPE xstring.
 
     "! Reads a file of the FTP server as bytes. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS ftp_download
       IMPORTING
         handle        TYPE i
@@ -6784,6 +6798,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE xstring.
 
     "! Closes an FTP connection. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS ftp_disconnect
       IMPORTING
         handle TYPE i.
@@ -6792,7 +6807,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! runtime of ABAP Cloud (CL_FHC_CALENDAR_RUNTIME) where the system has
     "! it, the function module HOLIDAY_CHECK_AND_GET_INFO otherwise. Raises
     "! for a calendar the system does not know and for a date outside its
-    "! validity.
+    "! validity. Not yet verified on a system.
     "! @parameter calendar_id | the holiday calendar: DE, US, ...
     CLASS-METHODS cal_is_holiday
       IMPORTING
@@ -6804,6 +6819,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The text of an OTR alias (package/alias, as a class-based exception
     "! and a BSP page name it) in the logon language or in langu; initial
     "! for an alias without a text. Standard ABAP only.
+    "! Not yet verified on a system.
     CLASS-METHODS otr_get_text
       IMPORTING
         alias         TYPE clike
@@ -6815,7 +6831,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! exception carries as its text id - in the logon language or in
     "! langu, read from the short texts and then from the long texts;
     "! initial for a concept without a text in that language. Standard
-    "! ABAP only.
+    "! ABAP only. Not yet verified on a system.
     CLASS-METHODS otr_get_text_by_id
       IMPORTING
         concept       TYPE clike

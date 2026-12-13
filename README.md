@@ -7,12 +7,35 @@
 [![auto_downport](https://github.com/abap-util/technical-api/actions/workflows/auto_downport.yaml/badge.svg)](https://github.com/abap-util/technical-api/actions/workflows/auto_downport.yaml)
 
 # abap-util
-A wrapper around the SAP environment: static ABAP methods in front of the kernel classes, function modules and released APIs of the system
+A wrapper around the SAP environment: static ABAP methods in front of the kernel classes, function modules and released APIs of the system - and, in one document, what an AI needs to read to know what it can use of an SAP system
 
-**[API](https://abap-util.github.io/technical-api/)** - every class and method with one line on what it does ([API.md](API.md) is the same in the repository) · [Examples](EXAMPLES.md) · [Guides](https://abap-util.github.io/docs/)
+**[API](https://abap-util.github.io/technical-api/)** - every class and method with one line on what it does ([API.md](API.md) is the same in the repository) · [Guides](https://abap-util.github.io/docs/)
 
 #### What It Is
 abap-util adds no functionality of its own to a system. It puts one call signature in front of what the SAP environment already offers and decides at runtime which implementation to call - `cl_abap_context_info` on ABAP Cloud, `USR01` on-premise. Whatever does not exist in every target is called by name, so one source activates on NetWeaver 7.02, Standard ABAP and ABAP Cloud, and a failed call ends in one exception, `zabaputil_cx_util_util_error`.
+
+#### Feed It to an AI
+A language model that writes ABAP does not know what a system offers: it guesses the names of function modules, mixes up releases and calls on ABAP Cloud what only Standard ABAP has. The API of this repository tells it - every method with what it does, its parameters and their types, sorted by topic, in one file:
+
+| Give the model | What it is |
+|---|---|
+| [API.md](https://raw.githubusercontent.com/abap-util/technical-api/main/API.md) | the whole API as Markdown, one row per method - about 150 KB, small enough for the context of a current model |
+| [api-full.md](https://abap-util.github.io/technical-api/api-full.md) | every method in full: its whole ABAP Doc and the text of each parameter - about 200 KB |
+| [api.json](https://abap-util.github.io/technical-api/api.json) | both as data, with the line of every method in its class |
+
+Put the file where the assistant reads it - the instruction file of a project (`AGENTS.md`, `CLAUDE.md`), a knowledge base, or the prompt - together with a rule like this one:
+
+```text
+For everything that touches the SAP system - user and system data, JSON, HTTP, files, locks,
+application log, transports, RFC, IDocs - use a method of abap-util (API.md) instead of calling
+a kernel class, a function module or a table yourself. Look the method up in API.md, never guess
+a name or a parameter. A row marked "Standard ABAP only" raises on ABAP Cloud - do not call it
+there. A row marked "Not verified on a system" has not run on an SAP system yet - say so when
+you use it. If a row does not answer what a parameter takes, read the method in api-full.md.
+If no method fits, say so.
+```
+
+A row of `API.md` is one sentence, and it says behind that sentence what a model must not miss: **Standard ABAP only** for a method that raises on ABAP Cloud, **Not verified on a system** for one that has not run on an SAP system yet. The details - the values a parameter takes, what comes back in which case - are in `api-full.md`, which is the ABAP Doc of every method unshortened, so the model does not have to open a class of 36,000 lines. In a project that works with a renamed, trimmed copy (see below), the model calls the copy and takes a method the copy lacks from here.
 
 #### Copy, Don't Depend
 abap-util is not installed as a dependency. abapGit has no dependency management, so a project **copies the classes it needs into its own namespace** and ships them with its own code:
@@ -24,7 +47,7 @@ abap-util is not installed as a dependency. abapGit has no dependency management
 The rules of the sync are in [AGENTS.md](AGENTS.md).
 
 #### API
-`zabaputil_cl_util_util_context` is the façade: about 450 static methods, sorted by name prefix (`c_` strings, `json_`, `xml_`, `rtti_`, `time_`, `bal_`, `lock_`, `tr_`, `bapi_`, ...). HTTP, language models, persistence, logging, ranges, the XML builder and XLSX each have a class of their own. All of them are listed, with one line per method and its parameters, in the **[API](https://abap-util.github.io/technical-api/)**.
+`zabaputil_cl_util_util_context` is the façade: more than 500 static methods, sorted by name prefix (`c_` strings, `json_`, `xml_`, `rtti_`, `time_`, `bal_`, `lock_`, `tr_`, `bapi_`, ...). HTTP, language models, persistence, logging, ranges, the XML builder and XLSX each have a class of their own. All of them are listed, with one line per method and its parameters, in the **[API](https://abap-util.github.io/technical-api/)**.
 
 ```abap
 DATA(lv_json)  = zabaputil_cl_util_util_context=>json_stringify( ls_flight ).

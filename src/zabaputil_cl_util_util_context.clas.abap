@@ -6429,6 +6429,400 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result)  TYPE ty_t_name_value.
 
+    "! The source code of a program or an include, line by line - a report,
+    "! an include of a function group (LZGROUPU01), an include of a class
+    "! pool. Read with the repository function modules of the workbench,
+    "! which check the developer authorization. Standard ABAP only.
+    CLASS-METHODS source_get_program
+      IMPORTING
+        name          TYPE clike
+      RETURNING
+        VALUE(result) TYPE string_table.
+
+    TYPES:
+      BEGIN OF ty_s_source_hit,
+        program TYPE string,
+        "! the number of the line in the program, counted from 1
+        line    TYPE i,
+        text    TYPE string,
+      END OF ty_s_source_hit.
+    TYPES ty_t_source_hit TYPE STANDARD TABLE OF ty_s_source_hit WITH EMPTY KEY.
+
+    "! Searches the source code of programs and includes for a text: every
+    "! line that contains pattern, upper and lower case alike. t_program
+    "! selects the program names (TRDIR) as select-options do and is
+    "! required - a class is found by its includes (ZCL_CLASS* with the
+    "! option CP), a function group by SAPLZGROUP and LZGROUP*. The search
+    "! ends after max_hits lines and reads max_programs sources at most; a
+    "! source that cannot be read is left out. Standard ABAP only.
+    CLASS-METHODS source_search
+      IMPORTING
+        pattern       TYPE clike
+        t_program     TYPE ty_t_range
+        max_hits      TYPE i DEFAULT 200
+        max_programs  TYPE i DEFAULT 2000
+      RETURNING
+        VALUE(result) TYPE ty_t_source_hit.
+
+    TYPES:
+      BEGIN OF ty_s_where_used,
+        "! the kind of the use as the index names it - global types: TY
+        "! type, ME method, DA data, EV event; classic index: F function
+        "! module, R program, T transaction, N message, ...
+        kind    TYPE string,
+        "! the used object as the index writes it, a member of a class as
+        "! class, backslash, kind, colon and member
+        name    TYPE string,
+        "! the include the use is in
+        include TYPE string,
+        "! the main program of that include, where the index knows it
+        program TYPE string,
+      END OF ty_s_where_used.
+    TYPES ty_t_where_used TYPE STANDARD TABLE OF ty_s_where_used WITH EMPTY KEY.
+
+    "! Where-used list from the cross-reference index of the system: the
+    "! includes that use a class, an interface, a type or one of their
+    "! members (index of global types, WBCROSSGT), a function module, a
+    "! program, a transaction or a message (classic index, CROSS). name is
+    "! the object, member one component of a class or an interface - a
+    "! method, an attribute, a type; without member every use of the object
+    "! and of its components is listed. The index is as current as the last
+    "! activation of the using include. Standard ABAP only.
+    CLASS-METHODS source_where_used
+      IMPORTING
+        name          TYPE clike
+        member        TYPE clike OPTIONAL
+        max_rows      TYPE i DEFAULT 500
+      RETURNING
+        VALUE(result) TYPE ty_t_where_used.
+
+    TYPES:
+      BEGIN OF ty_s_aunit_result,
+        program   TYPE string,
+        class     TYPE string,
+        "! initial for an alert of the test class or of the program
+        method    TYPE string,
+        "! no alert at all - a warning and a skipped test are alerts too
+        passed    TYPE abap_bool,
+        "! the texts of the alerts, each led by its kind in brackets
+        t_message TYPE string_table,
+      END OF ty_s_aunit_result.
+    TYPES ty_t_aunit_result TYPE STANDARD TABLE OF ty_s_aunit_result WITH EMPTY KEY.
+
+    "! Runs the ABAP Unit tests of a class, a program or a function group
+    "! and returns one row per test method: passed, or the texts of its
+    "! alerts. An alert outside a method - a test class that does not load,
+    "! a failing class setup - comes as a row without a method. Tests up to
+    "! risk_level and duration run; the defaults take the harmless, short
+    "! ones only. Uses the test runner of the workbench, which is not a
+    "! released interface: Standard ABAP only, raises where the runner is
+    "! not there or its result cannot be read.
+    "! @parameter object_type | CLAS, PROG or FUGR
+    "! @parameter risk_level  | 11 harmless, 22 dangerous, 33 critical
+    "! @parameter duration    | 12 short, 24 medium, 36 long
+    CLASS-METHODS aunit_run
+      IMPORTING
+        object_name   TYPE clike
+        object_type   TYPE clike DEFAULT `CLAS`
+        risk_level    TYPE i DEFAULT 11
+        duration      TYPE i DEFAULT 12
+      RETURNING
+        VALUE(result) TYPE ty_t_aunit_result.
+
+    TYPES:
+      BEGIN OF ty_s_cds_annotation,
+        "! the element the annotation is at, initial for one of the entity
+        element TYPE string,
+        "! in upper case as the dictionary stores it, an array position
+        "! between dollar signs: UI.LINEITEM$1$.POSITION
+        name    TYPE string,
+        "! a text without its quotes
+        value   TYPE string,
+      END OF ty_s_cds_annotation.
+    TYPES ty_t_cds_annotation TYPE STANDARD TABLE OF ty_s_cds_annotation WITH EMPTY KEY.
+
+    "! The annotations of a CDS entity and of its elements as the dictionary
+    "! stores them at activation (DDHEADANNO, DDFIELDANNO) - the ones written
+    "! in the source of the view itself, not those of metadata extensions or
+    "! inherited from the data source. Empty for an entity without
+    "! annotations and for a name that is no CDS entity. Standard ABAP only.
+    CLASS-METHODS cds_get_annotations
+      IMPORTING
+        entity        TYPE clike
+      RETURNING
+        VALUE(result) TYPE ty_t_cds_annotation.
+
+    TYPES:
+      BEGIN OF ty_s_enhancement,
+        "! ENHANCEMENT an object of an enhancement implementation, BADI a
+        "! BAdI implementation in one, CLASSIC_BADI an implementation of a
+        "! classic BAdI, CUSTOMER_EXIT an enhancement of a customer exit
+        "! project
+        kind        TYPE string,
+        "! the enhancement implementation, the classic implementation, the
+        "! project
+        name        TYPE string,
+        "! the type of the enhanced object, where the kind knows one
+        object_type TYPE string,
+        "! what is enhanced: the enhanced object, the BAdI definition, the
+        "! enhancement of the customer exit
+        object      TYPE string,
+        "! the BAdI implementation within the enhancement implementation
+        element     TYPE string,
+        "! the implementing class of a BAdI implementation
+        class       TYPE string,
+      END OF ty_s_enhancement.
+    TYPES ty_t_enhancement TYPE STANDARD TABLE OF ty_s_enhancement WITH EMPTY KEY.
+
+    "! The enhancements implemented in the system: the objects of the active
+    "! enhancement implementations (ENHOBJ), the BAdI implementations in
+    "! them (BADIIMPL_ENH), the implementations of classic BAdIs (SXC_EXIT)
+    "! and the customer exit projects with their enhancements (MODACT).
+    "! t_name selects the name of the implementation or project as
+    "! select-options do, e.g. Z* for the customer's own; max_rows limits
+    "! each of the four kinds. Standard ABAP only.
+    CLASS-METHODS enh_get_implementations
+      IMPORTING
+        t_name        TYPE ty_t_range OPTIONAL
+        max_rows      TYPE i DEFAULT 500
+      RETURNING
+        VALUE(result) TYPE ty_t_enhancement.
+
+    TYPES:
+      BEGIN OF ty_s_bdc,
+        program  TYPE string,
+        dynpro   TYPE string,
+        "! abap_true in the row that starts a screen
+        dynbegin TYPE abap_bool,
+        fnam     TYPE string,
+        fval     TYPE string,
+      END OF ty_s_bdc.
+    TYPES ty_t_bdc TYPE STANDARD TABLE OF ty_s_bdc WITH EMPTY KEY.
+
+    "! Adds the start of a screen to a batch input recording: the program
+    "! and the number of the screen the following fields belong to.
+    CLASS-METHODS bdc_add_screen
+      IMPORTING
+        program TYPE clike
+        dynpro  TYPE clike
+      CHANGING
+        t_bdc   TYPE ty_t_bdc.
+
+    "! Adds a field value to the current screen of a batch input recording -
+    "! BDC_OKCODE for the function code, BDC_CURSOR for the cursor position.
+    CLASS-METHODS bdc_add_field
+      IMPORTING
+        name  TYPE clike
+        value TYPE clike
+      CHANGING
+        t_bdc TYPE ty_t_bdc.
+
+    "! Runs a transaction with a batch input recording (CALL TRANSACTION
+    "! USING, through ABAP4_CALL_TRANSACTION with its check of the
+    "! transaction authorization) and returns the messages the transaction
+    "! sent; a run that fails without a message adds one with the return
+    "! code. Without a recording the transaction cannot run in the
+    "! background, so t_bdc is required. Standard ABAP only.
+    "! @parameter mode   | N no screens (default), E screens on error, A all screens, P no screens with debugging
+    "! @parameter update | S synchronous (default), A asynchronous, L local
+    CLASS-METHODS bdc_call_transaction
+      IMPORTING
+        tcode         TYPE clike
+        t_bdc         TYPE ty_t_bdc
+        mode          TYPE clike DEFAULT `N`
+        update        TYPE clike DEFAULT `S`
+      RETURNING
+        VALUE(result) TYPE ty_t_msg.
+
+    "! abap_true while the program runs in the update task - in a function
+    "! module called IN UPDATE TASK, where a COMMIT WORK, a screen and a
+    "! message of type E are not allowed. abap_false on ABAP Cloud and
+    "! where the system does not tell.
+    CLASS-METHODS update_task_is_active
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    TYPES:
+      BEGIN OF ty_s_idoc_segment,
+        "! the segment type: E1MARAM, E1EDK01, ...
+        segnam TYPE string,
+        "! the data of the segment as one text in the layout of the segment
+        "! type - move the segment structure into it
+        sdata  TYPE string,
+      END OF ty_s_idoc_segment.
+    TYPES ty_t_idoc_segment TYPE STANDARD TABLE OF ty_s_idoc_segment WITH EMPTY KEY.
+
+    "! Creates an IDoc from a control record and its segments and returns
+    "! the IDoc number. Direction 1 (the default) hands an outbound IDoc to
+    "! the ALE layer (MASTER_IDOC_DISTRIBUTE), which sends it as the
+    "! distribution model and the partner profile say - the number of the
+    "! first IDoc it created comes back, initial when the model has no
+    "! receiver. Direction 2 writes an inbound IDoc to the database
+    "! (IDOC_INBOUND_WRITE_TO_DB), ready for inbound processing;
+    "! idoc_reprocess hands it to the application. Fill message_type and
+    "! basic_type, for an inbound IDoc sender and receiver too. Standard
+    "! ABAP only.
+    "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
+    CLASS-METHODS idoc_create
+      IMPORTING
+        control       TYPE ty_s_idoc
+        t_segment     TYPE ty_t_idoc_segment
+        with_commit   TYPE abap_bool DEFAULT abap_true
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! Writes a new status record to an IDoc (IDOC_STATUS_WRITE_TO_DATABASE),
+    "! e.g. 68 to close one that needs no further processing, with an
+    "! optional message for the status record. Standard ABAP only.
+    "! @parameter docnum      | with or without leading zeros
+    "! @parameter with_commit | COMMIT WORK at the end - abap_false for a caller that must not commit
+    CLASS-METHODS idoc_set_status
+      IMPORTING
+        docnum      TYPE clike
+        status      TYPE clike
+        msg         TYPE ty_s_msg OPTIONAL
+        with_commit TYPE abap_bool DEFAULT abap_true.
+
+    "! Hands an inbound IDoc to its application again
+    "! (APPLICATION_IDOC_POST_IMMEDIAT, as the reprocessing report for the
+    "! status 64 does) and returns the status the IDoc has afterwards. The
+    "! application commits its work itself. Standard ABAP only.
+    "! @parameter docnum | with or without leading zeros
+    CLASS-METHODS idoc_reprocess
+      IMPORTING
+        docnum        TYPE clike
+      RETURNING
+        VALUE(result) TYPE string.
+
+    TYPES:
+      BEGIN OF ty_s_certificate,
+        subject     TYPE string,
+        issuer      TYPE string,
+        serial      TYPE string,
+        "! valid from / to as the parser gives it: a UTC time stamp
+        "! YYYYMMDDHHMMSS
+        valid_from  TYPE string,
+        valid_to    TYPE string,
+        "! the certificate itself, DER encoded
+        certificate TYPE xstring,
+      END OF ty_s_certificate.
+    TYPES ty_t_certificate TYPE STANDARD TABLE OF ty_s_certificate WITH EMPTY KEY.
+
+    "! Subject, issuer, serial number and validity of an X.509 certificate
+    "! (SSFC_PARSE_CERTIFICATE) - DER bytes, or the PEM text as bytes.
+    "! Standard ABAP only.
+    CLASS-METHODS cert_parse
+      IMPORTING
+        certificate   TYPE xstring
+      RETURNING
+        VALUE(result) TYPE ty_s_certificate.
+
+    "! The certificates in the certificate list of a PSE of the trust
+    "! manager (STRUST) - by default the anonymous SSL client PSE, whose
+    "! list decides which servers an outbound HTTPS call trusts. Read with
+    "! CL_ABAP_PSE. Standard ABAP only.
+    "! @parameter context     | the PSE context: SSLC SSL client, SSLS SSL server, ...
+    "! @parameter application | the PSE application: ANONYM, DFAULT, ...
+    CLASS-METHODS cert_list
+      IMPORTING
+        context       TYPE clike DEFAULT `SSLC`
+        application   TYPE clike DEFAULT `ANONYM`
+      RETURNING
+        VALUE(result) TYPE ty_t_certificate.
+
+    "! Adds a certificate to the certificate list of a PSE of the trust
+    "! manager and saves the PSE - what the import in STRUST does, so that
+    "! an outbound HTTPS call trusts the server. certificate: DER bytes, or
+    "! the PEM text as bytes. A certificate that is in the list already is
+    "! not added again. Standard ABAP only.
+    "! @parameter context     | the PSE context: SSLC SSL client, SSLS SSL server, ...
+    "! @parameter application | the PSE application: ANONYM, DFAULT, ...
+    CLASS-METHODS cert_add
+      IMPORTING
+        certificate TYPE xstring
+        context     TYPE clike DEFAULT `SSLC`
+        application TYPE clike DEFAULT `ANONYM`.
+
+    "! Opens an FTP connection through the FTP client of the application
+    "! server and returns its handle for the other ftp_ methods. The
+    "! password is scrambled as the client expects it. Close the connection
+    "! with ftp_disconnect. Standard ABAP only.
+    "! @parameter host            | host name or address, a port after a blank
+    "! @parameter rfc_destination | SAPFTPA runs the client on the application server, SAPFTP on the front end
+    CLASS-METHODS ftp_connect
+      IMPORTING
+        host            TYPE clike
+        user            TYPE clike
+        password        TYPE clike
+        rfc_destination TYPE clike DEFAULT `SAPFTPA`
+      RETURNING
+        VALUE(result)   TYPE i.
+
+    "! Sends a command to the FTP server - cd, mkdir, delete, rename, ls,
+    "! ascii, binary, passive - and returns the lines of its answer.
+    "! Standard ABAP only.
+    CLASS-METHODS ftp_command
+      IMPORTING
+        handle        TYPE i
+        command       TYPE clike
+      RETURNING
+        VALUE(result) TYPE string_table.
+
+    "! Writes bytes as a file on the FTP server. Standard ABAP only.
+    CLASS-METHODS ftp_upload
+      IMPORTING
+        handle  TYPE i
+        name    TYPE clike
+        content TYPE xstring.
+
+    "! Reads a file of the FTP server as bytes. Standard ABAP only.
+    CLASS-METHODS ftp_download
+      IMPORTING
+        handle        TYPE i
+        name          TYPE clike
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! Closes an FTP connection. Standard ABAP only.
+    CLASS-METHODS ftp_disconnect
+      IMPORTING
+        handle TYPE i.
+
+    "! abap_true for a public holiday of a holiday calendar: the calendar
+    "! runtime of ABAP Cloud (CL_FHC_CALENDAR_RUNTIME) where the system has
+    "! it, the function module HOLIDAY_CHECK_AND_GET_INFO otherwise. Raises
+    "! for a calendar the system does not know and for a date outside its
+    "! validity.
+    "! @parameter calendar_id | the holiday calendar: DE, US, ...
+    CLASS-METHODS cal_is_holiday
+      IMPORTING
+        !date         TYPE d
+        calendar_id   TYPE clike
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! The text of an OTR alias (package/alias, as a class-based exception
+    "! and a BSP page name it) in the logon language or in langu; initial
+    "! for an alias without a text. Standard ABAP only.
+    CLASS-METHODS otr_get_text
+      IMPORTING
+        alias         TYPE clike
+        langu         TYPE clike DEFAULT sy-langu
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The text of an OTR concept - the 32 character id a class-based
+    "! exception carries as its text id - in the logon language or in
+    "! langu, read from the short texts and then from the long texts;
+    "! initial for a concept without a text in that language. Standard
+    "! ABAP only.
+    CLASS-METHODS otr_get_text_by_id
+      IMPORTING
+        concept       TYPE clike
+        langu         TYPE clike DEFAULT sy-langu
+      RETURNING
+        VALUE(result) TYPE string.
+
   PROTECTED SECTION.
 
     " Whether an elementary type can carry more significant digits than the
@@ -8210,6 +8604,133 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     CLASS-METHODS http_aws_sha256
       IMPORTING
         val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " binds one parameter of a function module for a dynamic call, typed as
+    " the interface says: the kind from the parameter class, value moved
+    " into the type, ref the bound data object. A parameter the function
+    " does not have raises - with optional it is left out and ref unbound
+    CLASS-METHODS sys_fm_bind
+      IMPORTING
+        function    TYPE clike
+        t_interface TYPE ty_t_fm_param
+        name        TYPE clike
+        value       TYPE any OPTIONAL
+        optional    TYPE abap_bool DEFAULT abap_false
+      EXPORTING
+        ref         TYPE REF TO data
+      CHANGING
+        t_param     TYPE abap_func_parmbind_tab.
+
+    " binds every mandatory parameter of the interface that is not bound
+    " yet, typed and initial - a call without one of them is refused
+    CLASS-METHODS sys_fm_bind_missing
+      IMPORTING
+        function    TYPE clike
+        t_interface TYPE ty_t_fm_param
+      CHANGING
+        t_param     TYPE abap_func_parmbind_tab.
+
+    " the parameters of a method of one kind (importing, exporting, ... as
+    " cl_abap_objectdescr names the kinds) in the order of the declaration;
+    " empty for a class or a method that is not there
+    CLASS-METHODS sys_method_param_names
+      IMPORTING
+        type_name     TYPE clike
+        method        TYPE clike
+        kind          TYPE clike
+      RETURNING
+        VALUE(result) TYPE string_table.
+
+    " sets a component of a row by its name - a component the row does not
+    " have is left out
+    CLASS-METHODS row_set
+      IMPORTING
+        name  TYPE clike
+        value TYPE any
+      CHANGING
+        row   TYPE any.
+
+    " a name as the operand of LIKE ... ESCAPE '#': the underscore and the
+    " percent sign of the name stand for themselves
+    CLASS-METHODS filter_sql_like_escape
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " the source of a program through RPY_PROGRAM_READ, the interface of
+    " the module read once by the caller
+    CLASS-METHODS source_read_program
+      IMPORTING
+        name          TYPE string
+        t_interface   TYPE ty_t_fm_param
+      RETURNING
+        VALUE(result) TYPE string_table.
+
+    " the text of one ABAP Unit alert: its kind, the header, the details
+    CLASS-METHODS aunit_alert_texts
+      IMPORTING
+        alert         TYPE any
+      RETURNING
+        VALUE(result) TYPE string_table.
+
+    " the words of a table of texts as one line
+    CLASS-METHODS aunit_join
+      IMPORTING
+        t_text        TYPE ANY TABLE
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " a text value of a CDS annotation without the quotes it is stored in
+    CLASS-METHODS cds_annotation_value
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " the control record of an IDoc into a row of EDIDC
+    CLASS-METHODS idoc_fill_control
+      IMPORTING
+        control   TYPE ty_s_idoc
+        direction TYPE string
+      CHANGING
+        row       TYPE any.
+
+    " a certificate as DER bytes: a PEM text loses its armor and base64
+    CLASS-METHODS cert_get_der
+      IMPORTING
+        certificate   TYPE xstring
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    " the PSE of the trust manager as an instance of CL_ABAP_PSE
+    CLASS-METHODS cert_open_pse
+      IMPORTING
+        context       TYPE clike
+        application   TYPE clike
+      RETURNING
+        VALUE(result) TYPE REF TO object.
+
+    " the certificate list of an opened PSE, DER encoded
+    CLASS-METHODS cert_read_pse
+      IMPORTING
+        pse           TYPE REF TO object
+        with_details  TYPE abap_bool
+      RETURNING
+        VALUE(result) TYPE ty_t_certificate.
+
+    " calls a module of the FTP client and raises with its exception
+    CLASS-METHODS ftp_call
+      IMPORTING
+        function TYPE string
+        t_param  TYPE abap_func_parmbind_tab.
+
+    " the value behind a data reference as text, `` for an unbound one
+    CLASS-METHODS sys_fm_text
+      IMPORTING
+        ref           TYPE REF TO data
       RETURNING
         VALUE(result) TYPE string.
 
@@ -34798,6 +35319,1864 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         n = `Authorization`
         v = |AWS4-HMAC-SHA256 Credential={ lv_key }/{ lv_scope }, SignedHeaders={ lv_signed_names }, | &&
             |Signature={ lv_signature }| ) INTO TABLE result.
+
+  ENDMETHOD.
+
+  METHOD sys_fm_bind.
+
+    DATA ls_interface TYPE ty_s_fm_param.
+    DATA lv_found     TYPE abap_bool.
+    FIELD-SYMBOLS <target> TYPE any.
+
+    CLEAR ref.
+    DATA(lv_name) = c_trim_upper( name ).
+    LOOP AT t_interface INTO ls_interface WHERE parameter = lv_name AND paramclass <> `X`.
+      lv_found = abap_true.
+      EXIT.
+    ENDLOOP.
+
+    IF lv_found = abap_true.
+      TRY.
+          ref = sys_fm_create_param( ls_interface ).
+        CATCH cx_root.
+          " a parameter without a type the dictionary knows
+          CLEAR ref.
+      ENDTRY.
+    ENDIF.
+    IF ref IS NOT BOUND.
+      IF optional = abap_true.
+        RETURN.
+      ENDIF.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |{ function }: no parameter { lv_name }|.
+    ENDIF.
+
+    IF value IS SUPPLIED.
+      ASSIGN ref->* TO <target>.
+      <target> = value.
+    ENDIF.
+
+    INSERT VALUE #( name  = lv_name
+                    kind  = SWITCH #( ls_interface-paramclass
+                                      WHEN `I` THEN abap_func_exporting
+                                      WHEN `E` THEN abap_func_importing
+                                      WHEN `C` THEN abap_func_changing
+                                      ELSE abap_func_tables )
+                    value = ref ) INTO TABLE t_param.
+
+  ENDMETHOD.
+
+  METHOD sys_fm_bind_missing.
+
+    " an exporting parameter of the module is never mandatory for a caller
+    LOOP AT t_interface INTO DATA(ls_interface)
+         WHERE optional = abap_false AND paramclass <> `X` AND paramclass <> `E`.
+      IF line_exists( t_param[ name = ls_interface-parameter ] ).
+        CONTINUE.
+      ENDIF.
+      sys_fm_bind( EXPORTING function    = function
+                             t_interface = t_interface
+                             name        = ls_interface-parameter
+                             optional    = abap_true
+                   CHANGING  t_param     = t_param ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD sys_method_param_names.
+
+    TRY.
+        DATA(lo_descr) = CAST cl_abap_objectdescr( rtti_describe_by_name( type_name ) ).
+        ASSIGN lo_descr->methods[ name = to_upper( method ) ] TO FIELD-SYMBOL(<ls_method>).
+        IF sy-subrc <> 0.
+          RETURN.
+        ENDIF.
+        LOOP AT <ls_method>-parameters INTO DATA(ls_parameter) WHERE parm_kind = kind.
+          INSERT CONV string( ls_parameter-name ) INTO TABLE result.
+        ENDLOOP.
+      CATCH cx_root.
+        CLEAR result.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD row_set.
+
+    FIELD-SYMBOLS <field> TYPE any.
+
+    DATA(lv_name) = to_upper( name ).
+    ASSIGN COMPONENT lv_name OF STRUCTURE row TO <field>.
+    IF sy-subrc = 0.
+      <field> = value.
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD filter_sql_like_escape.
+
+    result = replace( val  = val
+                      sub  = `#`
+                      with = `##`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = `_`
+                      with = `#_`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = `%`
+                      with = `#%`
+                      occ  = 0 ).
+
+  ENDMETHOD.
+
+  METHOD source_read_program.
+
+    DATA lv_function TYPE string VALUE `RPY_PROGRAM_READ`.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_source   TYPE REF TO data.
+    FIELD-SYMBOLS <lines> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <line>  TYPE any.
+    FIELD-SYMBOLS <text>  TYPE any.
+
+    TRY.
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = t_interface
+                               name        = `PROGRAM_NAME`
+                               value       = name
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = t_interface
+                               name        = `WITH_INCLUDELIST`
+                               value       = abap_false
+                               optional    = abap_true
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = t_interface
+                               name        = `ONLY_SOURCE`
+                               value       = abap_true
+                               optional    = abap_true
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = t_interface
+                               name        = `WITH_LOWERCASE`
+                               value       = abap_true
+                               optional    = abap_true
+                     CHANGING  t_param     = lt_param ).
+        " the lines in full length where the release has them, cut at 72
+        " characters otherwise
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = t_interface
+                               name        = `SOURCE_EXTENDED`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_source
+                     CHANGING  t_param     = lt_param ).
+        IF lr_source IS NOT BOUND.
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = t_interface
+                                 name        = `SOURCE`
+                       IMPORTING ref         = lr_source
+                       CHANGING  t_param     = lt_param ).
+        ENDIF.
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = t_interface
+                             CHANGING  t_param     = lt_param ).
+
+        DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `CANCELLED`        value = 1 )
+                                                            ( name = `NOT_FOUND`        value = 2 )
+                                                            ( name = `PERMISSION_ERROR` value = 3 )
+                                                            ( name = `ERROR_MESSAGE`    value = 4 )
+                                                            ( name = `OTHERS`           value = 5 ) ).
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+        ASSIGN lr_source->* TO <lines>.
+        LOOP AT <lines> ASSIGNING <line>.
+          ASSIGN COMPONENT 1 OF STRUCTURE <line> TO <text>.
+          IF sy-subrc <> 0.
+            ASSIGN <line> TO <text>.
+          ENDIF.
+          INSERT CONV string( <text> ) INTO TABLE result.
+        ENDLOOP.
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD source_get_program.
+
+    DATA(lv_name) = c_trim_upper( name ).
+    IF lv_name IS INITIAL.
+      x_raise( `source_get_program: the name of the program is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `source_get_program` ).
+
+    TRY.
+        DATA(lt_interface) = sys_fm_get_interface( `RPY_PROGRAM_READ` ).
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+    result = source_read_program( name        = lv_name
+                                  t_interface = lt_interface ).
+
+  ENDMETHOD.
+
+  METHOD source_search.
+
+    DATA lv_line_no TYPE i.
+    FIELD-SYMBOLS <rows> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>  TYPE any.
+
+    DATA(lv_pattern) = CONV string( pattern ).
+    IF lv_pattern IS INITIAL.
+      x_raise( `source_search: the text to search for is missing` ).
+    ENDIF.
+    DATA(lv_where) = filter_get_sql_where( VALUE #( ( name    = `NAME`
+                                                      t_range = t_program ) ) ).
+    IF lv_where IS INITIAL.
+      x_raise( `source_search: name the programs to search in t_program` ).
+    ENDIF.
+    x_raise_on_cloud( `source_search` ).
+
+    TRY.
+        DATA(lt_interface) = sys_fm_get_interface( `RPY_PROGRAM_READ` ).
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+    DATA(lr_rows) = db_select_ordered( tabname  = `TRDIR`
+                                       where    = lv_where
+                                       order_by = `NAME`
+                                       max_rows = max_programs ).
+    ASSIGN lr_rows->* TO <rows>.
+
+    LOOP AT <rows> ASSIGNING <row>.
+      DATA(lv_program) = row_get_text( row  = <row>
+                                       name = `NAME` ).
+      TRY.
+          DATA(lt_source) = source_read_program( name        = lv_program
+                                                 t_interface = lt_interface ).
+        CATCH zabaputil_cx_util_util_error.
+          " generated, protected or without an active version: left out
+          CONTINUE.
+      ENDTRY.
+
+      LOOP AT lt_source INTO DATA(lv_line).
+        lv_line_no = sy-tabix.
+        IF find( val  = lv_line
+                 sub  = lv_pattern
+                 case = abap_false ) < 0.
+          CONTINUE.
+        ENDIF.
+        INSERT VALUE #( program = lv_program
+                        line    = lv_line_no
+                        text    = lv_line ) INTO TABLE result.
+        IF max_hits > 0 AND lines( result ) >= max_hits.
+          RETURN.
+        ENDIF.
+      ENDLOOP.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD source_where_used.
+
+    FIELD-SYMBOLS <rows> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>  TYPE any.
+
+    DATA(lv_name) = c_trim_upper( name ).
+    DATA(lv_member) = c_trim_upper( member ).
+    IF lv_name IS INITIAL.
+      x_raise( `source_where_used: the name of the object is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `source_where_used` ).
+
+    " the index of global types writes a member as CLASS\ME:METHOD, the
+    " two letters being its kind
+    DATA(lv_like) = filter_sql_like_escape( lv_name ).
+    DATA(lv_where) = ``.
+    IF lv_member IS INITIAL.
+      lv_where = |NAME = { filter_sql_quote( lv_name ) } OR NAME LIKE { filter_sql_quote( lv_like && `\%` ) } ESCAPE '#'|.
+    ELSE.
+      lv_like = |{ lv_like }\\__:{ filter_sql_like_escape( lv_member ) }|.
+      lv_where = |NAME LIKE { filter_sql_quote( lv_like ) } ESCAPE '#'|.
+    ENDIF.
+
+    DATA(lr_rows) = db_select_ordered( tabname  = `WBCROSSGT`
+                                       where    = lv_where
+                                       order_by = `OTYPE, NAME, INCLUDE`
+                                       max_rows = max_rows ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( kind    = row_get_text( row  = <row>
+                                              name = `OTYPE` )
+                      name    = row_get_text( row  = <row>
+                                              name = `NAME` )
+                      include = row_get_text( row  = <row>
+                                              name = `INCLUDE` ) ) INTO TABLE result.
+    ENDLOOP.
+
+    " function modules, programs, transactions and messages: the classic
+    " index, which knows no members
+    IF lv_member IS NOT INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_rest) = max_rows.
+    IF max_rows > 0.
+      lv_rest = max_rows - lines( result ).
+      IF lv_rest <= 0.
+        RETURN.
+      ENDIF.
+    ENDIF.
+    UNASSIGN <rows>.
+    lr_rows = db_select_ordered( tabname  = `CROSS`
+                                 where    = |NAME = { filter_sql_quote( lv_name ) }|
+                                 order_by = `TYPE, NAME, INCLUDE`
+                                 max_rows = lv_rest ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( kind    = row_get_text( row  = <row>
+                                              name = `TYPE` )
+                      name    = row_get_text( row  = <row>
+                                              name = `NAME` )
+                      include = row_get_text( row  = <row>
+                                              name = `INCLUDE` )
+                      program = row_get_text( row  = <row>
+                                              name = `PROG` ) ) INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD aunit_join.
+
+    FIELD-SYMBOLS <text> TYPE any.
+
+    LOOP AT t_text ASSIGNING <text>.
+      DATA(lv_text) = condense( CONV string( <text> ) ).
+      IF lv_text IS INITIAL.
+        CONTINUE.
+      ENDIF.
+      IF result IS NOT INITIAL.
+        result = result && ` `.
+      ENDIF.
+      result = result && lv_text.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD aunit_alert_texts.
+
+    FIELD-SYMBOLS <header> TYPE any.
+    FIELD-SYMBOLS <params> TYPE ANY TABLE.
+    FIELD-SYMBOLS <infos>  TYPE ANY TABLE.
+    FIELD-SYMBOLS <info>   TYPE any.
+
+    DATA(lv_kind) = row_get_text( row  = alert
+                                  name = `KIND` ).
+    DATA(lv_header) = ``.
+    ASSIGN COMPONENT `HEADER` OF STRUCTURE alert TO <header>.
+    IF sy-subrc = 0.
+      ASSIGN COMPONENT `PARAMS` OF STRUCTURE <header> TO <params>.
+      IF sy-subrc = 0.
+        lv_header = aunit_join( <params> ).
+      ENDIF.
+    ENDIF.
+    INSERT |[{ lv_kind }] { lv_header }| INTO TABLE result.
+
+    ASSIGN COMPONENT `TEXT_INFOS` OF STRUCTURE alert TO <infos>.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    LOOP AT <infos> ASSIGNING <info>.
+      UNASSIGN <params>.
+      ASSIGN COMPONENT `PARAMS` OF STRUCTURE <info> TO <params>.
+      IF sy-subrc <> 0.
+        CONTINUE.
+      ENDIF.
+      DATA(lv_detail) = aunit_join( <params> ).
+      IF lv_detail IS NOT INITIAL.
+        INSERT lv_detail INTO TABLE result.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD aunit_run.
+
+    CONSTANTS lc_passport TYPE string VALUE `\PROGRAM=SAPLSAUCV_GUI_RUNNER\CLASS=PASSPORT`.
+    CONSTANTS lc_runner   TYPE string VALUE `CL_AUCV_TEST_RUNNER_STANDARD`.
+    CONSTANTS lc_run      TYPE string VALUE `RUN_FOR_PROGRAM_KEYS`.
+
+    TYPES:
+      BEGIN OF ty_s_key,
+        obj_type TYPE c LENGTH 4,
+        obj_name TYPE c LENGTH 40,
+      END OF ty_s_key.
+    TYPES:
+      BEGIN OF ty_s_index,
+        program_ndx TYPE i,
+        class_ndx   TYPE i,
+        method_ndx  TYPE i,
+        row         TYPE ty_s_aunit_result,
+      END OF ty_s_index.
+
+    DATA lt_key      TYPE STANDARD TABLE OF ty_s_key WITH EMPTY KEY.
+    DATA lt_index    TYPE STANDARD TABLE OF ty_s_index WITH EMPTY KEY.
+    DATA ls_index    TYPE ty_s_index.
+    DATA lo_passport TYPE REF TO object.
+    DATA lo_result   TYPE REF TO object.
+    FIELD-SYMBOLS <result>   TYPE any.
+    FIELD-SYMBOLS <task>     TYPE any.
+    FIELD-SYMBOLS <programs> TYPE ANY TABLE.
+    FIELD-SYMBOLS <program>  TYPE any.
+    FIELD-SYMBOLS <classes>  TYPE ANY TABLE.
+    FIELD-SYMBOLS <class>    TYPE any.
+    FIELD-SYMBOLS <methods>  TYPE ANY TABLE.
+    FIELD-SYMBOLS <method>   TYPE any.
+    FIELD-SYMBOLS <info>     TYPE any.
+    FIELD-SYMBOLS <entries>  TYPE ANY TABLE.
+    FIELD-SYMBOLS <entry>    TYPE any.
+    FIELD-SYMBOLS <alerts>   TYPE ANY TABLE.
+    FIELD-SYMBOLS <alert>    TYPE any.
+    FIELD-SYMBOLS <ls_index> TYPE ty_s_index.
+
+    DATA(lv_type) = c_trim_upper( object_type ).
+    DATA(lv_name) = c_trim_upper( object_name ).
+    IF lv_name IS INITIAL.
+      x_raise( `aunit_run: the name of the object is missing` ).
+    ENDIF.
+    IF lv_type <> `CLAS` AND lv_type <> `PROG` AND lv_type <> `FUGR`.
+      x_raise( |aunit_run: { lv_type } is no object type with tests - CLAS, PROG or FUGR| ).
+    ENDIF.
+    x_raise_on_cloud( `aunit_run` ).
+
+    TRY.
+        DATA(lt_out) = sys_method_param_names( type_name = lc_runner
+                                               method    = lc_run
+                                               kind      = cl_abap_objectdescr=>exporting ).
+        IF NOT line_exists( lt_out[ table_line = `E_AUNIT_RESULT` ] ).
+          x_raise( `aunit_run: the test runner of the workbench is not available in this release` ).
+        ENDIF.
+
+        CALL METHOD (lc_passport)=>(`GET`)
+          RECEIVING
+            result = lo_passport.
+        DATA(lo_runner) = dyn_call_obj( class_name = lc_runner
+                                        name       = `CREATE`
+                                        arg        = lo_passport ).
+
+        INSERT VALUE #( obj_type = lv_type
+                        obj_name = lv_name ) INTO TABLE lt_key.
+        DATA(lv_duration) = duration.
+        DATA(lv_risk) = risk_level.
+        DATA(lr_result) = sys_method_param( type_name = lc_runner
+                                            method    = lc_run
+                                            parameter = `E_AUNIT_RESULT` ).
+        dyn_call( obj     = lo_runner
+                  name    = lc_run
+                  t_param = VALUE #(
+                      ( name = `I_LIMIT_ON_DURATION_CATEGORY` kind = cl_abap_objectdescr=>exporting value = REF #( lv_duration ) )
+                      ( name = `I_LIMIT_ON_RISK_LEVEL`        kind = cl_abap_objectdescr=>exporting value = REF #( lv_risk ) )
+                      ( name = `I_PROGRAM_KEYS`               kind = cl_abap_objectdescr=>exporting value = REF #( lt_key ) )
+                      ( name = `E_AUNIT_RESULT`               kind = cl_abap_objectdescr=>importing value = lr_result ) ) ).
+
+        ASSIGN lr_result->* TO <result>.
+        lo_result ?= <result>.
+        IF lo_result IS BOUND.
+          ASSIGN lo_result->(`F_TASK_DATA`) TO <task>.
+        ENDIF.
+        IF <task> IS NOT ASSIGNED.
+          x_raise( `aunit_run: the result of the test runner cannot be read` ).
+        ENDIF.
+
+        " one row per test method, with its position in the result - the
+        " alerts name program, class and method by these positions
+        ASSIGN COMPONENT `PROGRAMS` OF STRUCTURE <task> TO <programs>.
+        IF sy-subrc <> 0.
+          x_raise( `aunit_run: the result of the test runner has no programs` ).
+        ENDIF.
+        LOOP AT <programs> ASSIGNING <program>.
+          CLEAR ls_index.
+          ls_index-program_ndx = sy-tabix.
+          ASSIGN COMPONENT `INFO` OF STRUCTURE <program> TO <info>.
+          IF sy-subrc = 0.
+            ls_index-row-program = row_get_text( row  = <info>
+                                                 name = `NAME` ).
+          ENDIF.
+          ASSIGN COMPONENT `CLASSES` OF STRUCTURE <program> TO <classes>.
+          IF sy-subrc <> 0.
+            CONTINUE.
+          ENDIF.
+          LOOP AT <classes> ASSIGNING <class>.
+            ls_index-class_ndx = sy-tabix.
+            ASSIGN COMPONENT `INFO` OF STRUCTURE <class> TO <info>.
+            IF sy-subrc = 0.
+              ls_index-row-class = row_get_text( row  = <info>
+                                                 name = `NAME` ).
+            ENDIF.
+            ASSIGN COMPONENT `METHODS` OF STRUCTURE <class> TO <methods>.
+            IF sy-subrc <> 0.
+              CONTINUE.
+            ENDIF.
+            LOOP AT <methods> ASSIGNING <method>.
+              ls_index-method_ndx = sy-tabix.
+              ASSIGN COMPONENT `INFO` OF STRUCTURE <method> TO <info>.
+              IF sy-subrc = 0.
+                ls_index-row-method = row_get_text( row  = <info>
+                                                    name = `NAME` ).
+              ENDIF.
+              ls_index-row-passed = abap_true.
+              INSERT ls_index INTO TABLE lt_index.
+            ENDLOOP.
+          ENDLOOP.
+        ENDLOOP.
+
+        ASSIGN COMPONENT `ALERTS_BY_INDICIES` OF STRUCTURE <task> TO <entries>.
+        IF sy-subrc = 0.
+          LOOP AT <entries> ASSIGNING <entry>.
+            CLEAR ls_index.
+            ls_index-program_ndx = row_get_text( row  = <entry>
+                                                 name = `PROGRAM_NDX` ).
+            ls_index-class_ndx   = row_get_text( row  = <entry>
+                                                 name = `CLASS_NDX` ).
+            ls_index-method_ndx  = row_get_text( row  = <entry>
+                                                 name = `METHOD_NDX` ).
+            ASSIGN COMPONENT `ALERTS` OF STRUCTURE <entry> TO <alerts>.
+            IF sy-subrc <> 0.
+              CONTINUE.
+            ENDIF.
+
+            UNASSIGN <ls_index>.
+            LOOP AT lt_index ASSIGNING <ls_index>
+                 WHERE     program_ndx = ls_index-program_ndx
+                       AND class_ndx   = ls_index-class_ndx
+                       AND method_ndx  = ls_index-method_ndx.
+              EXIT.
+            ENDLOOP.
+            IF <ls_index> IS NOT ASSIGNED.
+              " an alert of the class or of the program: a row of its own
+              " with the names the positions lead to
+              LOOP AT lt_index INTO DATA(ls_named) WHERE program_ndx = ls_index-program_ndx.
+                ls_index-row-program = ls_named-row-program.
+                IF ls_named-class_ndx = ls_index-class_ndx.
+                  ls_index-row-class = ls_named-row-class.
+                  EXIT.
+                ENDIF.
+              ENDLOOP.
+              INSERT ls_index INTO TABLE lt_index ASSIGNING <ls_index>.
+            ENDIF.
+
+            LOOP AT <alerts> ASSIGNING <alert>.
+              <ls_index>-row-passed = abap_false.
+              INSERT LINES OF aunit_alert_texts( <alert> ) INTO TABLE <ls_index>-row-t_message.
+            ENDLOOP.
+          ENDLOOP.
+        ENDIF.
+
+        LOOP AT lt_index INTO ls_index.
+          INSERT ls_index-row INTO TABLE result.
+        ENDLOOP.
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD cds_annotation_value.
+
+    result = val.
+    DATA(lv_length) = strlen( result ).
+    IF lv_length < 2.
+      RETURN.
+    ENDIF.
+    DATA(lv_last) = lv_length - 1.
+    IF result(1) = `'` AND result+lv_last(1) = `'`.
+      lv_length = lv_length - 2.
+      result = result+1(lv_length).
+      result = replace( val  = result
+                        sub  = `''`
+                        with = `'`
+                        occ  = 0 ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD cds_get_annotations.
+
+    FIELD-SYMBOLS <rows> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>  TYPE any.
+
+    DATA(lv_entity) = c_trim_upper( entity ).
+    IF lv_entity IS INITIAL.
+      x_raise( `cds_get_annotations: the name of the entity is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `cds_get_annotations` ).
+
+    DATA(lv_where) = |STRUCOBJN = { filter_sql_quote( lv_entity ) }|.
+
+    DATA(lr_rows) = db_select_ordered( tabname  = `DDHEADANNO`
+                                       where    = lv_where
+                                       order_by = `NAME`
+                                       max_rows = 0 ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( name  = row_get_text( row  = <row>
+                                            name = `NAME` )
+                      value = cds_annotation_value( row_get_text( row  = <row>
+                                                                  name = `VALUE` ) ) ) INTO TABLE result.
+    ENDLOOP.
+
+    UNASSIGN <rows>.
+    lr_rows = db_select_ordered( tabname  = `DDFIELDANNO`
+                                 where    = lv_where
+                                 order_by = `LFIELDNAME, NAME`
+                                 max_rows = 0 ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( element = row_get_text( row  = <row>
+                                              name = `LFIELDNAME` )
+                      name    = row_get_text( row  = <row>
+                                              name = `NAME` )
+                      value   = cds_annotation_value( row_get_text( row  = <row>
+                                                                    name = `VALUE` ) ) ) INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD enh_get_implementations.
+
+    FIELD-SYMBOLS <rows> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>  TYPE any.
+
+    x_raise_on_cloud( `enh_get_implementations` ).
+
+    " the objects of the active enhancement implementations
+    DATA(lv_names) = filter_get_sql_where( VALUE #( ( name    = `ENHNAME`
+                                                      t_range = t_name ) ) ).
+    DATA(lv_where) = `VERSION = 'A'`.
+    IF lv_names IS NOT INITIAL.
+      lv_where = |{ lv_where } AND ( { lv_names } )|.
+    ENDIF.
+    DATA(lr_rows) = db_select_ordered( tabname  = `ENHOBJ`
+                                       where    = lv_where
+                                       order_by = `ENHNAME, OBJ_TYPE, OBJ_NAME`
+                                       max_rows = max_rows ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( kind        = `ENHANCEMENT`
+                      name        = row_get_text( row  = <row>
+                                                  name = `ENHNAME` )
+                      object_type = row_get_text( row  = <row>
+                                                  name = `OBJ_TYPE` )
+                      object      = row_get_text( row  = <row>
+                                                  name = `OBJ_NAME` ) ) INTO TABLE result.
+    ENDLOOP.
+
+    " the BAdI implementations in them
+    UNASSIGN <rows>.
+    lr_rows = db_select_ordered( tabname  = `BADIIMPL_ENH`
+                                 where    = lv_where
+                                 order_by = `ENHNAME, BADI_IMPL`
+                                 max_rows = max_rows ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( kind        = `BADI`
+                      name        = row_get_text( row  = <row>
+                                                  name = `ENHNAME` )
+                      object_type = `BADI`
+                      object      = row_get_text( row  = <row>
+                                                  name = `BADI_NAME` )
+                      element     = row_get_text( row  = <row>
+                                                  name = `BADI_IMPL` )
+                      class       = row_get_text( row  = <row>
+                                                  name = `IMPL_CLASS` ) ) INTO TABLE result.
+    ENDLOOP.
+
+    " the implementations of classic BAdIs
+    UNASSIGN <rows>.
+    lr_rows = db_select_ordered( tabname  = `SXC_EXIT`
+                                 where    = filter_get_sql_where( VALUE #( ( name    = `IMP_NAME`
+                                                                             t_range = t_name ) ) )
+                                 order_by = `IMP_NAME, EXIT_NAME`
+                                 max_rows = max_rows ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( kind        = `CLASSIC_BADI`
+                      name        = row_get_text( row  = <row>
+                                                  name = `IMP_NAME` )
+                      object_type = `BADI`
+                      object      = row_get_text( row  = <row>
+                                                  name = `EXIT_NAME` ) ) INTO TABLE result.
+    ENDLOOP.
+
+    " the customer exit projects: one row per enhancement of a project
+    UNASSIGN <rows>.
+    lv_names = filter_get_sql_where( VALUE #( ( name    = `NAME`
+                                                t_range = t_name ) ) ).
+    lv_where = `MEMBER <> ''`.
+    IF lv_names IS NOT INITIAL.
+      lv_where = |{ lv_where } AND ( { lv_names } )|.
+    ENDIF.
+    lr_rows = db_select_ordered( tabname  = `MODACT`
+                                 where    = lv_where
+                                 order_by = `NAME, MEMBER`
+                                 max_rows = max_rows ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      INSERT VALUE #( kind   = `CUSTOMER_EXIT`
+                      name   = row_get_text( row  = <row>
+                                             name = `NAME` )
+                      object = row_get_text( row  = <row>
+                                             name = `MEMBER` ) ) INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD bdc_add_screen.
+
+    INSERT VALUE #( program  = c_trim_upper( program )
+                    dynpro   = c_trim( dynpro )
+                    dynbegin = abap_true ) INTO TABLE t_bdc.
+
+  ENDMETHOD.
+
+  METHOD bdc_add_field.
+
+    INSERT VALUE #( fnam = c_trim( name )
+                    fval = value ) INTO TABLE t_bdc.
+
+  ENDMETHOD.
+
+  METHOD bdc_call_transaction.
+
+    DATA lv_function TYPE string VALUE `ABAP4_CALL_TRANSACTION`.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_subrc    TYPE REF TO data.
+    DATA lr_using    TYPE REF TO data.
+    DATA lr_messages TYPE REF TO data.
+    DATA lr_row      TYPE REF TO data.
+    DATA lv_subrc    TYPE i.
+    DATA lv_failed   TYPE abap_bool.
+    FIELD-SYMBOLS <using>    TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <messages> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>      TYPE any.
+    FIELD-SYMBOLS <subrc>    TYPE any.
+
+    DATA(lv_tcode) = c_trim_upper( tcode ).
+    DATA(lv_mode) = c_trim_upper( mode ).
+    DATA(lv_update) = c_trim_upper( update ).
+    IF lv_tcode IS INITIAL.
+      x_raise( `bdc_call_transaction: the transaction code is missing` ).
+    ENDIF.
+    IF t_bdc IS INITIAL.
+      x_raise( `bdc_call_transaction: the recording t_bdc is empty` ).
+    ENDIF.
+    IF strlen( lv_mode ) <> 1 OR lv_mode NA `AENP`.
+      x_raise( |bdc_call_transaction: { lv_mode } is no mode - A, E, N or P| ).
+    ENDIF.
+    IF strlen( lv_update ) <> 1 OR lv_update NA `ASL`.
+      x_raise( |bdc_call_transaction: { lv_update } is no update mode - A, S or L| ).
+    ENDIF.
+    x_raise_on_cloud( `bdc_call_transaction` ).
+
+    TRY.
+        DATA(lt_interface) = sys_fm_get_interface( lv_function ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `TCODE`
+                               value       = lv_tcode
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `MODE_VAL`
+                               value       = lv_mode
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `UPDATE_VAL`
+                               value       = lv_update
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `SUBRC`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_subrc
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `USING_TAB`
+                     IMPORTING ref         = lr_using
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `MESS_TAB`
+                     IMPORTING ref         = lr_messages
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = lt_interface
+                             CHANGING  t_param     = lt_param ).
+
+        ASSIGN lr_using->* TO <using>.
+        LOOP AT t_bdc INTO DATA(ls_bdc).
+          CREATE DATA lr_row LIKE LINE OF <using>.
+          ASSIGN lr_row->* TO <row>.
+          row_set( EXPORTING name  = `PROGRAM`
+                             value = ls_bdc-program
+                   CHANGING  row   = <row> ).
+          row_set( EXPORTING name  = `DYNPRO`
+                             value = ls_bdc-dynpro
+                   CHANGING  row   = <row> ).
+          row_set( EXPORTING name  = `DYNBEGIN`
+                             value = ls_bdc-dynbegin
+                   CHANGING  row   = <row> ).
+          row_set( EXPORTING name  = `FNAM`
+                             value = ls_bdc-fnam
+                   CHANGING  row   = <row> ).
+          row_set( EXPORTING name  = `FVAL`
+                             value = ls_bdc-fval
+                   CHANGING  row   = <row> ).
+          INSERT <row> INTO TABLE <using>.
+        ENDLOOP.
+
+        DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `CALL_TRANSACTION_DENIED` value = 1 )
+                                                            ( name = `TCODE_INVALID`           value = 2 )
+                                                            ( name = `ERROR_MESSAGE`           value = 3 )
+                                                            ( name = `OTHERS`                  value = 4 ) ).
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+        ASSIGN lr_messages->* TO <messages>.
+        LOOP AT <messages> ASSIGNING <row>.
+          DATA(ls_msg) = msg_get_by_msg( id = row_get_text( row  = <row>
+                                                            name = `MSGID` )
+                                         no = row_get_text( row  = <row>
+                                                            name = `MSGNR` )
+                                         v1 = row_get_text( row  = <row>
+                                                            name = `MSGV1` )
+                                         v2 = row_get_text( row  = <row>
+                                                            name = `MSGV2` )
+                                         v3 = row_get_text( row  = <row>
+                                                            name = `MSGV3` )
+                                         v4 = row_get_text( row  = <row>
+                                                            name = `MSGV4` ) ).
+          ls_msg-type = row_get_text( row  = <row>
+                                      name = `MSGTYP` ).
+          IF ls_msg-type IS NOT INITIAL AND ls_msg-type CA `EAX`.
+            lv_failed = abap_true.
+          ENDIF.
+          INSERT ls_msg INTO TABLE result.
+        ENDLOOP.
+
+        " a run that failed without saying why: the return code as message
+        IF lr_subrc IS BOUND.
+          ASSIGN lr_subrc->* TO <subrc>.
+          lv_subrc = <subrc>.
+        ENDIF.
+        IF lv_subrc <> 0 AND lv_failed = abap_false.
+          INSERT VALUE #( type = `E`
+                          text = |{ lv_tcode }: the transaction ended with return code { lv_subrc }| )
+                 INTO TABLE result.
+        ENDIF.
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD update_task_is_active.
+
+    FIELD-SYMBOLS <state> TYPE any.
+
+    IF check_abap_cloud( ).
+      RETURN.
+    ENDIF.
+
+    TRY.
+        DATA(lr_state) = dyn_call( class_name = `CL_SYSTEM_TRANSACTION_STATE`
+                                   name       = `GET_IN_UPDATE_TASK` ).
+        IF lr_state IS BOUND.
+          ASSIGN lr_state->* TO <state>.
+          result = xsdbool( <state> = 1 ).
+        ENDIF.
+      CATCH cx_root.
+        " a release or a runtime without the class
+        result = abap_false.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_fill_control.
+
+    row_set( EXPORTING name  = `DIRECT`
+                       value = direction
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `MESTYP`
+                       value = control-message_type
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `IDOCTP`
+                       value = control-basic_type
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `CIMTYP`
+                       value = control-extension
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `SNDPOR`
+                       value = control-sender_port
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `SNDPRT`
+                       value = control-sender_type
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `SNDPRN`
+                       value = control-sender_partner
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `RCVPOR`
+                       value = control-receiver_port
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `RCVPRT`
+                       value = control-receiver_type
+             CHANGING  row   = row ).
+    row_set( EXPORTING name  = `RCVPRN`
+                       value = control-receiver_partner
+             CHANGING  row   = row ).
+
+  ENDMETHOD.
+
+  METHOD idoc_create.
+
+    DATA lv_function TYPE string.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_control  TYPE REF TO data.
+    DATA lr_data     TYPE REF TO data.
+    DATA lr_created  TYPE REF TO data.
+    DATA lr_number   TYPE REF TO data.
+    DATA lr_row      TYPE REF TO data.
+    DATA lv_segment  TYPE i.
+    FIELD-SYMBOLS <control> TYPE any.
+    FIELD-SYMBOLS <data>    TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <created> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>     TYPE any.
+    FIELD-SYMBOLS <number>  TYPE any.
+
+    DATA(lv_direction) = c_trim( control-direction ).
+    IF lv_direction IS INITIAL.
+      lv_direction = `1`.
+    ENDIF.
+    IF lv_direction <> `1` AND lv_direction <> `2`.
+      x_raise( |idoc_create: { lv_direction } is no direction - 1 outbound, 2 inbound| ).
+    ENDIF.
+    IF control-message_type IS INITIAL OR control-basic_type IS INITIAL.
+      x_raise( `idoc_create: message_type and basic_type of the control record are required` ).
+    ENDIF.
+    IF t_segment IS INITIAL.
+      x_raise( `idoc_create: an IDoc needs at least one segment` ).
+    ENDIF.
+    x_raise_on_cloud( `idoc_create` ).
+
+    TRY.
+        IF lv_direction = `2`.
+          lv_function = `IDOC_INBOUND_WRITE_TO_DB`.
+          DATA(lt_interface) = sys_fm_get_interface( lv_function ).
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = lt_interface
+                                 name        = `PC_CONTROL_RECORD`
+                       IMPORTING ref         = lr_control
+                       CHANGING  t_param     = lt_param ).
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = lt_interface
+                                 name        = `T_DATA_RECORDS`
+                       IMPORTING ref         = lr_data
+                       CHANGING  t_param     = lt_param ).
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = lt_interface
+                                 name        = `PE_IDOC_NUMBER`
+                       IMPORTING ref         = lr_number
+                       CHANGING  t_param     = lt_param ).
+          DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `IDOC_NOT_SAVED` value = 1 )
+                                                              ( name = `ERROR_MESSAGE`  value = 2 )
+                                                              ( name = `OTHERS`         value = 3 ) ).
+        ELSE.
+          lv_function = `MASTER_IDOC_DISTRIBUTE`.
+          lt_interface = sys_fm_get_interface( lv_function ).
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = lt_interface
+                                 name        = `MASTER_IDOC_CONTROL`
+                       IMPORTING ref         = lr_control
+                       CHANGING  t_param     = lt_param ).
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = lt_interface
+                                 name        = `MASTER_IDOC_DATA`
+                       IMPORTING ref         = lr_data
+                       CHANGING  t_param     = lt_param ).
+          sys_fm_bind( EXPORTING function    = lv_function
+                                 t_interface = lt_interface
+                                 name        = `COMMUNICATION_IDOC_CONTROL`
+                       IMPORTING ref         = lr_created
+                       CHANGING  t_param     = lt_param ).
+          lt_exception = VALUE #( ( name = `ERROR_IN_IDOC_CONTROL`          value = 1 )
+                                  ( name = `ERROR_WRITING_IDOC_STATUS`      value = 2 )
+                                  ( name = `ERROR_IN_IDOC_DATA`             value = 3 )
+                                  ( name = `SENDING_LOGICAL_SYSTEM_UNKNOWN` value = 4 )
+                                  ( name = `ERROR_MESSAGE`                  value = 5 )
+                                  ( name = `OTHERS`                         value = 6 ) ).
+        ENDIF.
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = lt_interface
+                             CHANGING  t_param     = lt_param ).
+
+        ASSIGN lr_control->* TO <control>.
+        idoc_fill_control( EXPORTING control   = control
+                                     direction = lv_direction
+                           CHANGING  row       = <control> ).
+
+        ASSIGN lr_data->* TO <data>.
+        LOOP AT t_segment INTO DATA(ls_segment).
+          lv_segment = sy-tabix.
+          CREATE DATA lr_row LIKE LINE OF <data>.
+          ASSIGN lr_row->* TO <row>.
+          row_set( EXPORTING name  = `SEGNAM`
+                             value = to_upper( ls_segment-segnam )
+                   CHANGING  row   = <row> ).
+          row_set( EXPORTING name  = `SDATA`
+                             value = ls_segment-sdata
+                   CHANGING  row   = <row> ).
+          IF lv_direction = `2`.
+            " inbound data records are stored as they come, with their number
+            row_set( EXPORTING name  = `SEGNUM`
+                               value = lv_segment
+                     CHANGING  row   = <row> ).
+          ENDIF.
+          INSERT <row> INTO TABLE <data>.
+        ENDLOOP.
+
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+        IF lv_direction = `2`.
+          ASSIGN lr_number->* TO <number>.
+          result = <number>.
+        ELSE.
+          ASSIGN lr_created->* TO <created>.
+          LOOP AT <created> ASSIGNING <row>.
+            result = row_get_text( row  = <row>
+                                   name = `DOCNUM` ).
+            EXIT.
+          ENDLOOP.
+        ENDIF.
+
+        IF with_commit = abap_true.
+          COMMIT WORK.
+        ENDIF.
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_set_status.
+
+    DATA lv_function TYPE string VALUE `IDOC_STATUS_WRITE_TO_DATABASE`.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_status   TYPE REF TO data.
+    DATA lr_row      TYPE REF TO data.
+    FIELD-SYMBOLS <status> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>    TYPE any.
+
+    DATA(lv_docnum) = idoc_docnum_in( docnum ).
+    DATA(lv_status) = c_trim( status ).
+    IF lv_docnum IS INITIAL.
+      x_raise( `idoc_set_status: the IDoc number is missing` ).
+    ENDIF.
+    IF strlen( lv_status ) <> 2 OR lv_status CN `0123456789`.
+      x_raise( |idoc_set_status: { lv_status } is no IDoc status - two digits| ).
+    ENDIF.
+    x_raise_on_cloud( `idoc_set_status` ).
+
+    TRY.
+        DATA(lt_interface) = sys_fm_get_interface( lv_function ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `IDOC_NUMBER`
+                               value       = lv_docnum
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `IDOC_STATUS`
+                     IMPORTING ref         = lr_status
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = lt_interface
+                             CHANGING  t_param     = lt_param ).
+
+        ASSIGN lr_status->* TO <status>.
+        CREATE DATA lr_row LIKE LINE OF <status>.
+        ASSIGN lr_row->* TO <row>.
+        row_set( EXPORTING name  = `DOCNUM`
+                           value = lv_docnum
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `STATUS`
+                           value = lv_status
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGTY`
+                           value = msg-type
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGID`
+                           value = msg-id
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGNO`
+                           value = msg-no
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGV1`
+                           value = msg-v1
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGV2`
+                           value = msg-v2
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGV3`
+                           value = msg-v3
+                 CHANGING  row   = <row> ).
+        row_set( EXPORTING name  = `MSGV4`
+                           value = msg-v4
+                 CHANGING  row   = <row> ).
+        INSERT <row> INTO TABLE <status>.
+
+        DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `IDOC_FOREIGN_LOCK`         value = 1 )
+                                                            ( name = `IDOC_NOT_FOUND`            value = 2 )
+                                                            ( name = `IDOC_STATUS_RECORDS_EMPTY` value = 3 )
+                                                            ( name = `IDOC_STATUS_INVALID`       value = 4 )
+                                                            ( name = `DB_ERROR`                  value = 5 )
+                                                            ( name = `ERROR_MESSAGE`             value = 6 )
+                                                            ( name = `OTHERS`                    value = 7 ) ).
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+        IF with_commit = abap_true.
+          COMMIT WORK.
+        ENDIF.
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_reprocess.
+
+    DATA lv_function TYPE string VALUE `APPLICATION_IDOC_POST_IMMEDIAT`.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_control  TYPE REF TO data.
+    DATA lv_table    TYPE string.
+    FIELD-SYMBOLS <rows>     TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>      TYPE any.
+    FIELD-SYMBOLS <controls> TYPE STANDARD TABLE.
+
+    DATA(lv_docnum) = idoc_docnum_in( docnum ).
+    IF lv_docnum IS INITIAL.
+      x_raise( `idoc_reprocess: the IDoc number is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `idoc_reprocess` ).
+
+    DATA(lv_where) = |DOCNUM = { filter_sql_quote( lv_docnum ) }|.
+    DATA(lr_rows) = db_select_ordered( tabname  = `EDIDC`
+                                       where    = lv_where
+                                       order_by = `DOCNUM`
+                                       max_rows = 1 ).
+    ASSIGN lr_rows->* TO <rows>.
+    IF <rows> IS INITIAL.
+      x_raise( |idoc_reprocess: no IDoc { lv_docnum }| ).
+    ENDIF.
+    LOOP AT <rows> ASSIGNING <row>.
+      EXIT.
+    ENDLOOP.
+    IF row_get_text( row  = <row>
+                     name = `DIRECT` ) <> `2`.
+      x_raise( |idoc_reprocess: IDoc { lv_docnum } is not inbound| ).
+    ENDIF.
+
+    TRY.
+        " the table of control records: found by its type, whatever the
+        " release names the parameter
+        DATA(lt_interface) = sys_fm_get_interface( lv_function ).
+        LOOP AT lt_interface INTO DATA(ls_interface) WHERE paramclass = `T` AND typename = `EDIDC`.
+          lv_table = ls_interface-parameter.
+          EXIT.
+        ENDLOOP.
+        IF lv_table IS INITIAL.
+          x_raise( |{ lv_function }: no table of control records in this release| ).
+        ENDIF.
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = lv_table
+                     IMPORTING ref         = lr_control
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = lt_interface
+                             CHANGING  t_param     = lt_param ).
+        ASSIGN lr_control->* TO <controls>.
+        INSERT <row> INTO TABLE <controls>.
+
+        DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `ERROR_MESSAGE` value = 1 )
+                                                            ( name = `OTHERS`        value = 2 ) ).
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+    " the status the application left the IDoc in
+    UNASSIGN <rows>.
+    lr_rows = db_select_ordered( tabname  = `EDIDC`
+                                 where    = lv_where
+                                 order_by = `DOCNUM`
+                                 max_rows = 1 ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      result = row_get_text( row  = <row>
+                             name = `STATUS` ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD sys_fm_text.
+
+    FIELD-SYMBOLS <value> TYPE any.
+
+    IF ref IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    ASSIGN ref->* TO <value>.
+    result = <value>.
+
+  ENDMETHOD.
+
+  METHOD cert_get_der.
+
+    DATA lv_head  TYPE x LENGTH 5.
+    DATA lv_armor TYPE x LENGTH 5 VALUE '2D2D2D2D2D'.
+
+    result = certificate.
+
+    " a PEM text starts with five hyphens, DER with the tag of a sequence
+    IF xstrlen( certificate ) < 5.
+      RETURN.
+    ENDIF.
+    lv_head = certificate(5).
+    IF lv_head <> lv_armor.
+      RETURN.
+    ENDIF.
+
+    DATA(lv_text) = conv_get_string_by_xstring( certificate ).
+    lv_text = replace( val  = lv_text
+                       sub  = cv_char_util_cr_lf(1)
+                       with = ``
+                       occ  = 0 ).
+    SPLIT lv_text AT cv_char_util_newline INTO TABLE DATA(lt_line).
+
+    " the base64 lines between the armor - of the first certificate, when
+    " the text is a chain
+    DATA(lv_base64) = ``.
+    LOOP AT lt_line INTO DATA(lv_line).
+      IF lv_line CS `-----`.
+        IF lv_base64 IS NOT INITIAL.
+          EXIT.
+        ENDIF.
+        CONTINUE.
+      ENDIF.
+      lv_base64 = lv_base64 && condense( val  = lv_line
+                                         from = ` `
+                                         to   = `` ).
+    ENDLOOP.
+
+    result = conv_decode_x_base64( lv_base64 ).
+
+  ENDMETHOD.
+
+  METHOD cert_parse.
+
+    DATA lv_function TYPE string VALUE `SSFC_PARSE_CERTIFICATE`.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_subject  TYPE REF TO data.
+    DATA lr_issuer   TYPE REF TO data.
+    DATA lr_serial   TYPE REF TO data.
+    DATA lr_from     TYPE REF TO data.
+    DATA lr_to       TYPE REF TO data.
+
+    result-certificate = cert_get_der( certificate ).
+    IF result-certificate IS INITIAL.
+      x_raise( `cert_parse: the certificate is empty` ).
+    ENDIF.
+    x_raise_on_cloud( `cert_parse` ).
+
+    TRY.
+        DATA(lt_interface) = sys_fm_get_interface( lv_function ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `CERTIFICATE`
+                               value       = result-certificate
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `SUBJECT`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_subject
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `ISSUER`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_issuer
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `SERIALNO`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_serial
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `VALIDFROM`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_from
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `VALIDTO`
+                               optional    = abap_true
+                     IMPORTING ref         = lr_to
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = lt_interface
+                             CHANGING  t_param     = lt_param ).
+
+        DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `SSF_KRN_ERROR`       value = 1 )
+                                                            ( name = `SSF_KRN_NOMEMORY`    value = 2 )
+                                                            ( name = `SSF_KRN_NOSSFLIB`    value = 3 )
+                                                            ( name = `SSF_KRN_INVALID_PAR` value = 4 )
+                                                            ( name = `ERROR_MESSAGE`       value = 5 )
+                                                            ( name = `OTHERS`              value = 6 ) ).
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+        result-subject    = sys_fm_text( lr_subject ).
+        result-issuer     = sys_fm_text( lr_issuer ).
+        result-serial     = sys_fm_text( lr_serial ).
+        result-valid_from = sys_fm_text( lr_from ).
+        result-valid_to   = sys_fm_text( lr_to ).
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD cert_open_pse.
+
+    CONSTANTS lc_pse TYPE string VALUE `CL_ABAP_PSE`.
+
+    DATA lt_param TYPE abap_parmbind_tab.
+
+    " the two parameters of the constructor by what their names say - the
+    " prefix is the one thing a release may write differently
+    DATA(lt_name) = sys_method_param_names( type_name = lc_pse
+                                            method    = `CONSTRUCTOR`
+                                            kind      = cl_abap_objectdescr=>importing ).
+    LOOP AT lt_name INTO DATA(lv_name).
+      IF lv_name CS `CONTEXT`.
+        INSERT VALUE #( name  = lv_name
+                        kind  = cl_abap_objectdescr=>exporting
+                        value = sys_method_param( type_name = lc_pse
+                                                  method    = `CONSTRUCTOR`
+                                                  parameter = lv_name
+                                                  value     = c_trim_upper( context ) ) ) INTO TABLE lt_param.
+      ELSEIF lv_name CS `APPL`.
+        INSERT VALUE #( name  = lv_name
+                        kind  = cl_abap_objectdescr=>exporting
+                        value = sys_method_param( type_name = lc_pse
+                                                  method    = `CONSTRUCTOR`
+                                                  parameter = lv_name
+                                                  value     = c_trim_upper( application ) ) ) INTO TABLE lt_param.
+      ENDIF.
+    ENDLOOP.
+    IF lines( lt_param ) <> 2.
+      x_raise( `CL_ABAP_PSE is not available in this release, or not with a context and an application` ).
+    ENDIF.
+
+    CREATE OBJECT result TYPE (lc_pse)
+      PARAMETER-TABLE lt_param.
+
+  ENDMETHOD.
+
+  METHOD cert_read_pse.
+
+    CONSTANTS lc_pse    TYPE string VALUE `CL_ABAP_PSE`.
+    CONSTANTS lc_method TYPE string VALUE `GET_TRUSTED_CERTIFICATES`.
+
+    DATA lr_list TYPE REF TO data.
+    DATA ls_cert TYPE ty_s_certificate.
+    FIELD-SYMBOLS <list>  TYPE ANY TABLE.
+    FIELD-SYMBOLS <line>  TYPE any.
+    FIELD-SYMBOLS <bytes> TYPE any.
+
+    " the list as an exporting parameter, or as the returning one
+    DATA(lt_out) = sys_method_param_names( type_name = lc_pse
+                                           method    = lc_method
+                                           kind      = cl_abap_objectdescr=>exporting ).
+    IF lt_out IS INITIAL.
+      lr_list = dyn_call( obj  = pse
+                          name = lc_method ).
+    ELSE.
+      DATA(lv_out) = lt_out[ 1 ].
+      lr_list = sys_method_param( type_name = lc_pse
+                                  method    = lc_method
+                                  parameter = lv_out ).
+      dyn_call( obj     = pse
+                name    = lc_method
+                t_param = VALUE #( ( name  = lv_out
+                                     kind  = cl_abap_objectdescr=>importing
+                                     value = lr_list ) ) ).
+    ENDIF.
+    IF lr_list IS NOT BOUND.
+      RETURN.
+    ENDIF.
+
+    ASSIGN lr_list->* TO <list>.
+    LOOP AT <list> ASSIGNING <line>.
+      ASSIGN COMPONENT 1 OF STRUCTURE <line> TO <bytes>.
+      IF sy-subrc <> 0.
+        ASSIGN <line> TO <bytes>.
+      ENDIF.
+      CLEAR ls_cert.
+      ls_cert-certificate = <bytes>.
+      IF with_details = abap_true.
+        TRY.
+            ls_cert = cert_parse( ls_cert-certificate ).
+          CATCH zabaputil_cx_util_util_error.
+            " a certificate the parser refuses stays in the list, bytes only
+            CLEAR ls_cert-subject.
+        ENDTRY.
+      ENDIF.
+      INSERT ls_cert INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD cert_list.
+
+    IF c_trim( context ) IS INITIAL OR c_trim( application ) IS INITIAL.
+      x_raise( `cert_list: context and application of the PSE are required` ).
+    ENDIF.
+    x_raise_on_cloud( `cert_list` ).
+
+    TRY.
+        result = cert_read_pse( pse          = cert_open_pse( context     = context
+                                                              application = application )
+                                with_details = abap_true ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD cert_add.
+
+    DATA(lv_der) = cert_get_der( certificate ).
+    IF lv_der IS INITIAL.
+      x_raise( `cert_add: the certificate is empty` ).
+    ENDIF.
+    IF c_trim( context ) IS INITIAL OR c_trim( application ) IS INITIAL.
+      x_raise( `cert_add: context and application of the PSE are required` ).
+    ENDIF.
+    x_raise_on_cloud( `cert_add` ).
+
+    TRY.
+        DATA(lo_pse) = cert_open_pse( context     = context
+                                      application = application ).
+        DATA(lt_known) = cert_read_pse( pse          = lo_pse
+                                        with_details = abap_false ).
+        IF line_exists( lt_known[ certificate = lv_der ] ).
+          RETURN.
+        ENDIF.
+        dyn_call( obj  = lo_pse
+                  name = `ADD_TRUSTED_CERTIFICATE`
+                  arg  = lv_der ).
+        dyn_call( obj  = lo_pse
+                  name = `SAVE` ).
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD ftp_call.
+
+    DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `NOT_CONNECTED` value = 1 )
+                                                        ( name = `TCPIP_ERROR`   value = 2 )
+                                                        ( name = `COMMAND_ERROR` value = 3 )
+                                                        ( name = `DATA_ERROR`    value = 4 )
+                                                        ( name = `ERROR_MESSAGE` value = 5 )
+                                                        ( name = `OTHERS`        value = 6 ) ).
+    TRY.
+        sys_fm_raise_subrc( function    = function
+                            subrc       = sys_fm_call( function    = function
+                                                       t_param     = t_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD ftp_connect.
+
+    " the parameters of the FTP client are generic character fields
+    DATA lv_user        TYPE c LENGTH 64.
+    DATA lv_password    TYPE c LENGTH 128.
+    DATA lv_scrambled   TYPE c LENGTH 128.
+    DATA lv_host        TYPE c LENGTH 255.
+    DATA lv_destination TYPE c LENGTH 32.
+    DATA lv_length      TYPE i.
+    DATA lv_key         TYPE i VALUE 26101957.
+    DATA lv_handle      TYPE i.
+
+    IF c_trim( host ) IS INITIAL OR c_trim( user ) IS INITIAL.
+      x_raise( `ftp_connect: host and user are required` ).
+    ENDIF.
+    IF c_trim( rfc_destination ) IS INITIAL.
+      x_raise( `ftp_connect: the RFC destination of the FTP client is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `ftp_connect` ).
+
+    lv_user        = user.
+    lv_password    = password.
+    lv_host        = host.
+    lv_destination = rfc_destination.
+    lv_length      = strlen( lv_password ).
+
+    " the client takes the password scrambled with its own key
+    ftp_call( function = `HTTP_SCRAMBLE`
+              t_param  = VALUE #( ( name = `SOURCE`      kind = abap_func_exporting value = REF #( lv_password ) )
+                                  ( name = `SOURCELEN`   kind = abap_func_exporting value = REF #( lv_length ) )
+                                  ( name = `KEY`         kind = abap_func_exporting value = REF #( lv_key ) )
+                                  ( name = `DESTINATION` kind = abap_func_importing value = REF #( lv_scrambled ) ) ) ).
+
+    ftp_call( function = `FTP_CONNECT`
+              t_param  = VALUE #( ( name = `USER`            kind = abap_func_exporting value = REF #( lv_user ) )
+                                  ( name = `PASSWORD`        kind = abap_func_exporting value = REF #( lv_scrambled ) )
+                                  ( name = `HOST`            kind = abap_func_exporting value = REF #( lv_host ) )
+                                  ( name = `RFC_DESTINATION` kind = abap_func_exporting value = REF #( lv_destination ) )
+                                  ( name = `HANDLE`          kind = abap_func_importing value = REF #( lv_handle ) ) ) ).
+    result = lv_handle.
+
+  ENDMETHOD.
+
+  METHOD ftp_command.
+
+    TYPES ty_line TYPE c LENGTH 512.
+
+    DATA lv_handle  TYPE i.
+    DATA lv_command TYPE c LENGTH 1024.
+    DATA lt_data    TYPE STANDARD TABLE OF ty_line WITH EMPTY KEY.
+
+    IF c_trim( command ) IS INITIAL.
+      x_raise( `ftp_command: the command is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `ftp_command` ).
+
+    lv_handle  = handle.
+    lv_command = command.
+    ftp_call( function = `FTP_COMMAND`
+              t_param  = VALUE #( ( name = `HANDLE`  kind = abap_func_exporting value = REF #( lv_handle ) )
+                                  ( name = `COMMAND` kind = abap_func_exporting value = REF #( lv_command ) )
+                                  ( name = `DATA`    kind = abap_func_tables    value = REF #( lt_data ) ) ) ).
+
+    LOOP AT lt_data INTO DATA(lv_line).
+      INSERT CONV string( lv_line ) INTO TABLE result.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD ftp_upload.
+
+    TYPES ty_x255 TYPE x LENGTH 255.
+
+    DATA lv_handle TYPE i.
+    DATA lv_name   TYPE c LENGTH 1024.
+    DATA lv_length TYPE i.
+    DATA lt_blob   TYPE STANDARD TABLE OF ty_x255 WITH EMPTY KEY.
+
+    IF c_trim( name ) IS INITIAL.
+      x_raise( `ftp_upload: the name of the file is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `ftp_upload` ).
+
+    lv_handle = handle.
+    lv_name   = name.
+    lv_length = xstrlen( content ).
+    conv_get_bintab_by_xstring( EXPORTING val    = content
+                                IMPORTING result = lt_blob ).
+
+    ftp_call( function = `FTP_R3_TO_SERVER`
+              t_param  = VALUE #( ( name = `HANDLE`      kind = abap_func_exporting value = REF #( lv_handle ) )
+                                  ( name = `FNAME`       kind = abap_func_exporting value = REF #( lv_name ) )
+                                  ( name = `BLOB_LENGTH` kind = abap_func_exporting value = REF #( lv_length ) )
+                                  ( name = `BLOB`        kind = abap_func_tables    value = REF #( lt_blob ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD ftp_download.
+
+    TYPES ty_x255 TYPE x LENGTH 255.
+
+    DATA lv_handle TYPE i.
+    DATA lv_name   TYPE c LENGTH 1024.
+    DATA lv_length TYPE i.
+    DATA lt_blob   TYPE STANDARD TABLE OF ty_x255 WITH EMPTY KEY.
+
+    IF c_trim( name ) IS INITIAL.
+      x_raise( `ftp_download: the name of the file is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `ftp_download` ).
+
+    lv_handle = handle.
+    lv_name   = name.
+    ftp_call( function = `FTP_SERVER_TO_R3`
+              t_param  = VALUE #( ( name = `HANDLE`      kind = abap_func_exporting value = REF #( lv_handle ) )
+                                  ( name = `FNAME`       kind = abap_func_exporting value = REF #( lv_name ) )
+                                  ( name = `BLOB_LENGTH` kind = abap_func_importing value = REF #( lv_length ) )
+                                  ( name = `BLOB`        kind = abap_func_tables    value = REF #( lt_blob ) ) ) ).
+
+    result = conv_get_xstring_by_bintab( val    = lt_blob
+                                         length = lv_length ).
+
+  ENDMETHOD.
+
+  METHOD ftp_disconnect.
+
+    DATA lv_handle TYPE i.
+
+    x_raise_on_cloud( `ftp_disconnect` ).
+
+    lv_handle = handle.
+    ftp_call( function = `FTP_DISCONNECT`
+              t_param  = VALUE #( ( name = `HANDLE` kind = abap_func_exporting value = REF #( lv_handle ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_is_holiday.
+
+    CONSTANTS lc_runtime TYPE string VALUE `CL_FHC_CALENDAR_RUNTIME`.
+
+    DATA lv_function TYPE string VALUE `HOLIDAY_CHECK_AND_GET_INFO`.
+    DATA lt_param    TYPE abap_func_parmbind_tab.
+    DATA lr_found    TYPE REF TO data.
+    FIELD-SYMBOLS <flag> TYPE any.
+
+    DATA(lv_calendar) = c_trim_upper( calendar_id ).
+    IF lv_calendar IS INITIAL.
+      x_raise( `cal_is_holiday: the holiday calendar is missing` ).
+    ENDIF.
+    IF date IS INITIAL.
+      x_raise( `cal_is_holiday: the date is missing` ).
+    ENDIF.
+
+    TRY.
+        " the calendar runtime, released for ABAP Cloud
+        IF rtti_check_class_exists( lc_runtime ) = abap_true.
+          DATA(lo_calendar) = dyn_call_obj( class_name = lc_runtime
+                                            name       = `CREATE_HOLIDAYCALENDAR_RUNTIME`
+                                            arg        = lv_calendar ).
+          DATA(lr_holiday) = dyn_call( obj  = lo_calendar
+                                       name = `IS_HOLIDAY`
+                                       arg  = date ).
+          ASSIGN lr_holiday->* TO <flag>.
+          result = xsdbool( <flag> IS NOT INITIAL ).
+          RETURN.
+        ENDIF.
+
+        x_raise_on_cloud( `cal_is_holiday` ).
+
+        DATA(lt_interface) = sys_fm_get_interface( lv_function ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `DATE`
+                               value       = date
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `HOLIDAY_CALENDAR_ID`
+                               value       = lv_calendar
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind( EXPORTING function    = lv_function
+                               t_interface = lt_interface
+                               name        = `HOLIDAY_FOUND`
+                     IMPORTING ref         = lr_found
+                     CHANGING  t_param     = lt_param ).
+        sys_fm_bind_missing( EXPORTING function    = lv_function
+                                       t_interface = lt_interface
+                             CHANGING  t_param     = lt_param ).
+
+        DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `CALENDAR_BUFFER_NOT_LOADABLE` value = 1 )
+                                                            ( name = `DATE_AFTER_RANGE`             value = 2 )
+                                                            ( name = `DATE_BEFORE_RANGE`            value = 3 )
+                                                            ( name = `DATE_INVALID`                 value = 4 )
+                                                            ( name = `HOLIDAY_CALENDAR_ID_MISSING`  value = 5 )
+                                                            ( name = `HOLIDAY_CALENDAR_NOT_FOUND`   value = 6 )
+                                                            ( name = `ERROR_MESSAGE`                value = 7 )
+                                                            ( name = `OTHERS`                       value = 8 ) ).
+        sys_fm_raise_subrc( function    = lv_function
+                            subrc       = sys_fm_call( function    = lv_function
+                                                       t_param     = lt_param
+                                                       t_exception = lt_exception )
+                            t_exception = lt_exception ).
+
+        ASSIGN lr_found->* TO <flag>.
+        result = xsdbool( <flag> IS NOT INITIAL ).
+
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD otr_get_text.
+
+    FIELD-SYMBOLS <text> TYPE any.
+
+    DATA(lv_alias) = c_trim_upper( alias ).
+    IF lv_alias IS INITIAL.
+      x_raise( `otr_get_text: the alias is missing` ).
+    ENDIF.
+    x_raise_on_cloud( `otr_get_text` ).
+
+    DATA(lv_langu) = sys_langu( langu ).
+    TRY.
+        DATA(lr_text) = dyn_call(
+            class_name = `CL_BSP_GET_TEXT_BY_ALIAS`
+            name       = `GET_TEXT`
+            t_param    = VALUE #( ( name = `LANGUAGE` kind = cl_abap_objectdescr=>exporting value = REF #( lv_langu ) )
+                                  ( name = `ALIAS`    kind = cl_abap_objectdescr=>exporting value = REF #( lv_alias ) ) ) ).
+        IF lr_text IS BOUND.
+          ASSIGN lr_text->* TO <text>.
+          result = <text>.
+        ENDIF.
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        RAISE EXCEPTION lx.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD otr_get_text_by_id.
+
+    FIELD-SYMBOLS <rows> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <row>  TYPE any.
+
+    DATA(lv_concept) = c_trim_upper( concept ).
+    IF strlen( lv_concept ) <> 32 OR lv_concept CN `0123456789ABCDEF`.
+      x_raise( |otr_get_text_by_id: { lv_concept } is no OTR concept - 32 hexadecimal characters| ).
+    ENDIF.
+    x_raise_on_cloud( `otr_get_text_by_id` ).
+
+    DATA(lv_where) = |CONCEPT = { filter_sql_quote( lv_concept ) } AND LANGU = { filter_sql_quote( sys_langu( langu ) ) }|.
+
+    " the short texts, then the long ones
+    DATA(lr_rows) = db_select_ordered( tabname  = `SOTR_TEXT`
+                                       where    = lv_where
+                                       order_by = `CONCEPT`
+                                       max_rows = 1 ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      result = row_get_text( row  = <row>
+                             name = `TEXT` ).
+    ENDLOOP.
+    IF result IS NOT INITIAL.
+      RETURN.
+    ENDIF.
+
+    UNASSIGN <rows>.
+    lr_rows = db_select_ordered( tabname  = `SOTR_TEXTU`
+                                 where    = lv_where
+                                 order_by = `CONCEPT`
+                                 max_rows = 1 ).
+    ASSIGN lr_rows->* TO <rows>.
+    LOOP AT <rows> ASSIGNING <row>.
+      result = row_get_text( row  = <row>
+                             name = `TEXT` ).
+    ENDLOOP.
 
   ENDMETHOD.
 

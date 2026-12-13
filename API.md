@@ -18,10 +18,10 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 494 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 520 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
-| util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 18 |
+| util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 20 |
 | util | [`zabaputil_cl_util_util_msg`](#zabaputil_cl_util_util_msg) | Message handling - kept for callers of the class; the same methods are in the context class | 5 |
 | util | [`zabaputil_cl_util_util_range`](#zabaputil_cl_util_util_range) | Builds range rows (select-options) and renders ranges as a WHERE clause | 11 |
 | util | [`zabaputil_cl_util_util_xlsx`](#zabaputil_cl_util_util_xlsx) | util - xlsx reader and writer An Excel workbook (.xlsx, Office Open XML) written from internal tables and read into them - no abap2xlsx, no XCO. What the class needs of the system (ZIP, UTF-8, the XML reader, RTTI) it takes from zabaputil_cl_util_util_context, so it runs on every release down to 7.02 and on ABAP Cloud | 31 |
@@ -54,7 +54,7 @@ A language model behind one call. Source: [src/zabaputil_cl_util_util_ai.clas.ab
 
 The façade: every wrapper that needs no state, as a static method, sorted by name prefix. Source: [src/zabaputil_cl_util_util_context.clas.abap](src/zabaputil_cl_util_util_context.clas.abap)
 
-[Strings, regular expressions, escaping](#zabaputil-cl-util-util-context-strings-regular-expressions-escaping) · [Validation and checks](#zabaputil-cl-util-util-context-validation-and-checks) · [Conversion, base64, numbers](#zabaputil-cl-util-util-context-conversion-base64-numbers) · [JSON, XML, CSV](#zabaputil-cl-util-util-context-json-xml-csv) · [UUID, hashing, compression](#zabaputil-cl-util-util-context-uuid-hashing-compression) · [Tokens, encryption, random values](#zabaputil-cl-util-util-context-tokens-encryption-random-values) · [URL and outbound HTTP](#zabaputil-cl-util-util-context-url-and-outbound-http) · [Internal tables and data access](#zabaputil-cl-util-util-context-internal-tables-and-data-access) · [Ranges, filters, tokens](#zabaputil-cl-util-util-context-ranges-filters-tokens) · [RTTI and DDIC](#zabaputil-cl-util-util-context-rtti-and-ddic) · [Messages and errors](#zabaputil-cl-util-util-context-messages-and-errors) · [BAPI calls](#zabaputil-cl-util-util-context-bapi-calls) · [Time, calendar, factory calendar](#zabaputil-cl-util-util-context-time-calendar-factory-calendar) · [Currency, units, languages](#zabaputil-cl-util-util-context-currency-units-languages) · [Barcodes](#zabaputil-cl-util-util-context-barcodes) · [Context: user, system, session](#zabaputil-cl-util-util-context-context-user-system-session) · [Database](#zabaputil-cl-util-util-context-database) · [Locks](#zabaputil-cl-util-util-context-locks) · [Application log (BAL)](#zabaputil-cl-util-util-context-application-log-bal) · [Transport requests](#zabaputil-cl-util-util-context-transport-requests) · [Background, parallel, RFC, messaging](#zabaputil-cl-util-util-context-background-parallel-rfc-messaging) · [Files, documents, output](#zabaputil-cl-util-util-context-files-documents-output)
+[Strings, regular expressions, escaping](#zabaputil-cl-util-util-context-strings-regular-expressions-escaping) · [Validation and checks](#zabaputil-cl-util-util-context-validation-and-checks) · [Conversion, base64, numbers](#zabaputil-cl-util-util-context-conversion-base64-numbers) · [JSON, XML, CSV](#zabaputil-cl-util-util-context-json-xml-csv) · [UUID, hashing, compression](#zabaputil-cl-util-util-context-uuid-hashing-compression) · [Tokens, encryption, random values](#zabaputil-cl-util-util-context-tokens-encryption-random-values) · [URL and outbound HTTP](#zabaputil-cl-util-util-context-url-and-outbound-http) · [Internal tables and data access](#zabaputil-cl-util-util-context-internal-tables-and-data-access) · [Ranges, filters, tokens](#zabaputil-cl-util-util-context-ranges-filters-tokens) · [RTTI and DDIC](#zabaputil-cl-util-util-context-rtti-and-ddic) · [Messages and errors](#zabaputil-cl-util-util-context-messages-and-errors) · [BAPI calls](#zabaputil-cl-util-util-context-bapi-calls) · [Time, calendar, factory calendar](#zabaputil-cl-util-util-context-time-calendar-factory-calendar) · [Currency, units, languages](#zabaputil-cl-util-util-context-currency-units-languages) · [Barcodes](#zabaputil-cl-util-util-context-barcodes) · [Context: user, system, session](#zabaputil-cl-util-util-context-context-user-system-session) · [Database](#zabaputil-cl-util-util-context-database) · [Locks](#zabaputil-cl-util-util-context-locks) · [Application log (BAL)](#zabaputil-cl-util-util-context-application-log-bal) · [Transport requests](#zabaputil-cl-util-util-context-transport-requests) · [Background, parallel, RFC, messaging](#zabaputil-cl-util-util-context-background-parallel-rfc-messaging) · [Files, documents, output](#zabaputil-cl-util-util-context-files-documents-output) · [Unit tests and enhancements](#zabaputil-cl-util-util-context-unit-tests-and-enhancements) · [Certificates and FTP](#zabaputil-cl-util-util-context-certificates-and-ftp)
 
 ### <a id="zabaputil-cl-util-util-context-strings-regular-expressions-escaping"></a>Strings, regular expressions, escaping
 
@@ -238,6 +238,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `http_post` | Sends a POST request with a body to a URL and returns status, headers and body | `url` clike<br>`body` clike<br>`[content_type]` clike = `application/json`<br>`[t_header]` ty_t_name_value | `result` ty_s_http_response |
 | `url_unescape_x` | the bytes of percent-encoded val - %XX is the byte XX, every other character its UTF-8, a + stays a + (the data of a data URI, RFC 2397; not a form ... | `val` string | `result` xstring |
 | `url_escape` | val for a URL: every byte of its UTF-8 but the unreserved characters A-Z a-z 0-9 - _  | `val` string | `result` string |
+| `http_oauth_token` | Fetches an OAuth 2.0 access token from a token endpoint (RFC 6749) | `url` clike<br>`[client_id]` clike<br>`[client_secret]` clike<br>`[grant_type]` clike = `client_credentials`<br>`[scope]` clike<br>`[username]` clike<br>`[password]` clike<br>`[refresh_token]` clike<br>`[credentials_in_body]` abap_bool = abap_false<br>`[t_param]` ty_t_name_value | `result` ty_s_oauth_token |
+| `http_sign_aws_v4` | Signs a request with AWS Signature Version 4 and returns the headers to send | `[method]` clike = `GET`<br>`url` clike<br>`[body]` clike<br>`region` clike<br>`service` clike<br>`access_key` clike<br>`secret_key` clike<br>`[session_token]` clike<br>`[t_header]` ty_t_name_value<br>`[timestamp]` timestamp<br>`[payload_hash]` clike<br>`[content_sha256]` abap_bool = abap_true | `result` ty_t_name_value |
 
 ### <a id="zabaputil-cl-util-util-context-internal-tables-and-data-access"></a>Internal tables and data access
 
@@ -373,6 +375,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_dtel_name` | the data element a value (or the LOW of a range) is typed with - empty for a built-in or local type | `val` any | `result` string |
 | `dtel_docu_check` | has the data element documentation (F1) - on premise | `name` clike | `result` abap_bool |
 | `dtel_docu_read` | the documentation of the data element as paragraphs of plain text - the SAPscript formatting dropped; in the logon language, else English | `name` clike | `result` string_table |
+| `cds_get_annotations` | The annotations of a CDS entity and of its elements as the dictionary stores them at activation (DDHEADANNO, DDFIELDANNO) | `entity` clike | `result` ty_t_cds_annotation |
 
 ### <a id="zabaputil-cl-util-util-context-messages-and-errors"></a>Messages and errors
 
@@ -461,6 +464,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `time_get_iso_by_stampl` | The same for a long time stamp, with its fraction | `val` timestampl | `result` string |
 | `time_diff_milliseconds` | Milliseconds from time_from to time_to - two time_get_timestampl( ) readings - negative when time_to lies before time_from, 0 when either is initial | `time_from` timestampl<br>`time_to` timestampl | `result` i |
 | `time_get_unix_by_stamp` | Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now without one - UNIX time, the NumericDate of a token (`exp`, `iat`) | `[val]` timestamp | `result` ty_unix_seconds |
+| `cal_is_holiday` | abap_true for a public holiday of a holiday calendar | `date` d<br>`calendar_id` clike | `result` abap_bool |
 
 ### <a id="zabaputil-cl-util-util-context-currency-units-languages"></a>Currency, units, languages
 
@@ -620,6 +624,13 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `job_search` | Background jobs (TBTCO), newest first - the list SM37 shows | `[t_name]` ty_t_range<br>`[t_user]` ty_t_range<br>`[t_status]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_job_info |
 | `job_event_raise` | Raises a background event (SM64), which starts the jobs waiting for it | `eventid` clike<br>`[param]` clike |  |
 | `job_get_log` | The job log of a background job (BP_JOBLOG_READ), oldest entry first | `jobname` clike<br>`jobcount` clike | `result` ty_t_job_log |
+| `bdc_add_screen` | Adds the start of a screen to a batch input recording: the program and the number of the screen the following fields belong to | `program` clike<br>`dynpro` clike<br>`t_bdc` ty_t_bdc | `t_bdc` ty_t_bdc |
+| `bdc_add_field` | Adds a field value to the current screen of a batch input recording - BDC_OKCODE for the function code, BDC_CURSOR for the cursor position | `name` clike<br>`value` clike<br>`t_bdc` ty_t_bdc | `t_bdc` ty_t_bdc |
+| `bdc_call_transaction` | Runs a transaction with a batch input recording (CALL TRANSACTION USING, through ABAP4_CALL_TRANSACTION with its check of the transaction ... | `tcode` clike<br>`t_bdc` ty_t_bdc<br>`[mode]` clike = `N`<br>`[update]` clike = `S` | `result` ty_t_msg |
+| `update_task_is_active` | abap_true while the program runs in the update task |  | `result` abap_bool |
+| `idoc_create` | Creates an IDoc from a control record and its segments and returns the IDoc number | `control` ty_s_idoc<br>`t_segment` ty_t_idoc_segment<br>`[with_commit]` abap_bool = abap_true | `result` string |
+| `idoc_set_status` | Writes a new status record to an IDoc (IDOC_STATUS_WRITE_TO_DATABASE), e.g. 68 to close one that needs no further processing, with an optional message ... | `docnum` clike<br>`status` clike<br>`[msg]` ty_s_msg<br>`[with_commit]` abap_bool = abap_true |  |
+| `idoc_reprocess` | Hands an inbound IDoc to its application again (APPLICATION_IDOC_POST_IMMEDIAT, as the reprocessing report for the status 64 does) and returns the ... | `docnum` clike | `result` string |
 
 ### <a id="zabaputil-cl-util-util-context-files-documents-output"></a>Files, documents, output
 
@@ -659,6 +670,31 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `file_get_name_by_path` | The file name of a path as a browser or an upload hands it over | `val` clike | `result` string |
 | `file_detect_type` | What a file is by its first bytes, not by its name - PDF, images, archives, Office documents, audio, video, fonts, XML, JSON, HTML and plain text | `val` xstring | `result` ty_s_file_type |
 | `file_detect_encoding` | The encoding of the bytes of a text file | `val` xstring | `result` string |
+| `source_get_program` | The source code of a program or an include, line by line - a report, an include of a function group (LZGROUPU01), an include of a class pool | `name` clike | `result` string_table |
+| `source_search` | Searches the source code of programs and includes for a text: every line that contains pattern, upper and lower case alike | `pattern` clike<br>`t_program` ty_t_range<br>`[max_hits]` i = 200<br>`[max_programs]` i = 2000 | `result` ty_t_source_hit |
+| `source_where_used` | Where-used list from the cross-reference index of the system | `name` clike<br>`[member]` clike<br>`[max_rows]` i = 500 | `result` ty_t_where_used |
+| `otr_get_text` | The text of an OTR alias (package/alias, as a class-based exception and a BSP page name it) in the logon language or in langu | `alias` clike<br>`[langu]` clike = sy-langu | `result` string |
+| `otr_get_text_by_id` | The text of an OTR concept - the 32 character id a class-based exception carries as its text id | `concept` clike<br>`[langu]` clike = sy-langu | `result` string |
+
+### <a id="zabaputil-cl-util-util-context-unit-tests-and-enhancements"></a>Unit tests and enhancements
+
+| Method | What it does | In | Out |
+|---|---|---|---|
+| `aunit_run` | Runs the ABAP Unit tests of a class, a program or a function group and returns one row per test method: passed, or the texts of its alerts | `object_name` clike<br>`[object_type]` clike = `CLAS`<br>`[risk_level]` i = 11<br>`[duration]` i = 12 | `result` ty_t_aunit_result |
+| `enh_get_implementations` | The enhancements implemented in the system | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_enhancement |
+
+### <a id="zabaputil-cl-util-util-context-certificates-and-ftp"></a>Certificates and FTP
+
+| Method | What it does | In | Out |
+|---|---|---|---|
+| `cert_parse` | Subject, issuer, serial number and validity of an X.509 certificate (SSFC_PARSE_CERTIFICATE) - DER bytes, or the PEM text as bytes | `certificate` xstring | `result` ty_s_certificate |
+| `cert_list` | The certificates in the certificate list of a PSE of the trust manager (STRUST) | `[context]` clike = `SSLC`<br>`[application]` clike = `ANONYM` | `result` ty_t_certificate |
+| `cert_add` | Adds a certificate to the certificate list of a PSE of the trust manager and saves the PSE | `certificate` xstring<br>`[context]` clike = `SSLC`<br>`[application]` clike = `ANONYM` |  |
+| `ftp_connect` | Opens an FTP connection through the FTP client of the application server and returns its handle for the other ftp_ methods | `host` clike<br>`user` clike<br>`password` clike<br>`[rfc_destination]` clike = `SAPFTPA` | `result` i |
+| `ftp_command` | Sends a command to the FTP server - cd, mkdir, delete, rename, ls, ascii, binary, passive - and returns the lines of its answer | `handle` i<br>`command` clike | `result` string_table |
+| `ftp_upload` | Writes bytes as a file on the FTP server | `handle` i<br>`name` clike<br>`content` xstring |  |
+| `ftp_download` | Reads a file of the FTP server as bytes | `handle` i<br>`name` clike | `result` xstring |
+| `ftp_disconnect` | Closes an FTP connection | `handle` i |  |
 
 ### <a id="zabaputil-cl-util-util-context-types"></a>Types
 
@@ -821,6 +857,23 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `ty_s_text_diff` | `operation` string<br>`line` string<br>`old_index` i<br>`new_index` i |
 | `ty_t_text_diff` | STANDARD TABLE OF ty_s_text_diff WITH EMPTY KEY |
 | `ty_s_file_type` | `extension` string<br>`mimetype` string |
+| `ty_s_oauth_token` | `access_token` string<br>`token_type` string<br>`expires_in` i<br>`expires_at` timestamp<br>`refresh_token` string<br>`scope` string<br>`id_token` string<br>`raw` string |
+| `ty_s_source_hit` | `program` string<br>`line` i<br>`text` string |
+| `ty_t_source_hit` | STANDARD TABLE OF ty_s_source_hit WITH EMPTY KEY |
+| `ty_s_where_used` | `kind` string<br>`name` string<br>`include` string<br>`program` string |
+| `ty_t_where_used` | STANDARD TABLE OF ty_s_where_used WITH EMPTY KEY |
+| `ty_s_aunit_result` | `program` string<br>`class` string<br>`method` string<br>`passed` abap_bool<br>`t_message` string_table |
+| `ty_t_aunit_result` | STANDARD TABLE OF ty_s_aunit_result WITH EMPTY KEY |
+| `ty_s_cds_annotation` | `element` string<br>`name` string<br>`value` string |
+| `ty_t_cds_annotation` | STANDARD TABLE OF ty_s_cds_annotation WITH EMPTY KEY |
+| `ty_s_enhancement` | `kind` string<br>`name` string<br>`object_type` string<br>`object` string<br>`element` string<br>`class` string |
+| `ty_t_enhancement` | STANDARD TABLE OF ty_s_enhancement WITH EMPTY KEY |
+| `ty_s_bdc` | `program` string<br>`dynpro` string<br>`dynbegin` abap_bool<br>`fnam` string<br>`fval` string |
+| `ty_t_bdc` | STANDARD TABLE OF ty_s_bdc WITH EMPTY KEY |
+| `ty_s_idoc_segment` | `segnam` string<br>`sdata` string |
+| `ty_t_idoc_segment` | STANDARD TABLE OF ty_s_idoc_segment WITH EMPTY KEY |
+| `ty_s_certificate` | `subject` string<br>`issuer` string<br>`serial` string<br>`valid_from` string<br>`valid_to` string<br>`certificate` xstring |
+| `ty_t_certificate` | STANDARD TABLE OF ty_s_certificate WITH EMPTY KEY |
 
 ## zabaputil_cl_util_util_db
 
@@ -896,6 +949,8 @@ A message collector: takes messages of any kind and hands them back as table, te
 | `to_msg` *(instance)* | The log as message table |  | `result` zabaputil_cl_util_util_context=&gt;ty_t_msg |
 | `to_bapiret` *(instance)* | The messages in the shape of BAPIRET2 (the fields of the same name) - MOVE-CORRESPONDING to a BAPIRET2 table |  | `result` ty_t_bapiret |
 | `to_string` *(instance)* | The log as text, one line per message |  | `result` string |
+| `to_otlp` *(instance)* | The log as an OpenTelemetry logs payload (OTLP over HTTP, JSON) | `[service_name]` clike = `abap`<br>`[scope_name]` clike = `log` | `result` string |
+| `to_prometheus` *(instance)* | The message counts of the log in the Prometheus text exposition format | `[metric]` clike = `abap_log_messages`<br>`[t_label]` zabaputil_cl_util_util_context=&gt;ty_t_name_value | `result` string |
 
 ### <a id="zabaputil-cl-util-util-log-types"></a>Types
 

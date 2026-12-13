@@ -13704,3 +13704,587 @@ CLASS ltcl_http_sign_oauth IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_sap_wrappers DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_sap_wrappers.
+
+CLASS ltcl_sap_wrappers DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS bdc_recording          FOR TESTING.
+    METHODS bdc_rejects            FOR TESTING.
+    METHODS source_rejects         FOR TESTING.
+    METHODS where_used_escape      FOR TESTING.
+    METHODS aunit_rejects          FOR TESTING.
+    METHODS aunit_alert_as_text    FOR TESTING.
+    METHODS cds_annotation_values  FOR TESTING.
+    METHODS idoc_rejects           FOR TESTING.
+    METHODS idoc_control_to_row    FOR TESTING.
+    METHODS cert_pem_to_der        FOR TESTING.
+    METHODS cert_rejects           FOR TESTING.
+    METHODS ftp_rejects            FOR TESTING.
+    METHODS holiday_rejects        FOR TESTING.
+    METHODS otr_rejects            FOR TESTING.
+    METHODS update_task_outside    FOR TESTING.
+    METHODS method_param_names     FOR TESTING.
+    METHODS row_set_by_name        FOR TESTING.
+    METHODS without_the_system     FOR TESTING.
+
+    METHODS raised
+      IMPORTING
+        error TYPE REF TO zabaputil_cx_util_util_error
+        text  TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_sap_wrappers IMPLEMENTATION.
+
+  METHOD raised.
+
+    cl_abap_unit_assert=>assert_true( act = xsdbool( error->get_text( ) CS text )
+                                      msg = error->get_text( ) ).
+
+  ENDMETHOD.
+
+  METHOD bdc_recording.
+
+    DATA lt_bdc TYPE zabaputil_cl_util_util_context=>ty_t_bdc.
+
+    zabaputil_cl_util_util_context=>bdc_add_screen( EXPORTING program = `sapmm03m`
+                                                              dynpro  = `0100`
+                                                    CHANGING  t_bdc   = lt_bdc ).
+    zabaputil_cl_util_util_context=>bdc_add_field( EXPORTING name  = `RM03M-MATNR`
+                                                             value = `4711`
+                                                   CHANGING  t_bdc = lt_bdc ).
+    zabaputil_cl_util_util_context=>bdc_add_field( EXPORTING name  = `BDC_OKCODE`
+                                                             value = `/00`
+                                                   CHANGING  t_bdc = lt_bdc ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_bdc ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_bdc( program  = `SAPMM03M`
+                                                              dynpro   = `0100`
+                                                              dynbegin = abap_true )
+        act = lt_bdc[ 1 ] ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_bdc( fnam = `BDC_OKCODE`
+                                                              fval = `/00` )
+        act = lt_bdc[ 3 ] ).
+
+  ENDMETHOD.
+
+  METHOD bdc_rejects.
+
+    DATA lt_bdc TYPE zabaputil_cl_util_util_context=>ty_t_bdc.
+
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = `MM03`
+                                                              t_bdc = lt_bdc ).
+        cl_abap_unit_assert=>fail( `a transaction ran without a recording` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_empty).
+        raised( error = lx_empty
+                text  = `recording` ).
+    ENDTRY.
+
+    zabaputil_cl_util_util_context=>bdc_add_screen( EXPORTING program = `SAPMM03M`
+                                                              dynpro  = `0100`
+                                                    CHANGING  t_bdc   = lt_bdc ).
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = ``
+                                                              t_bdc = lt_bdc ).
+        cl_abap_unit_assert=>fail( `a recording ran without a transaction` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_tcode).
+        raised( error = lx_tcode
+                text  = `transaction code` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = `MM03`
+                                                              t_bdc = lt_bdc
+                                                              mode  = `Q` ).
+        cl_abap_unit_assert=>fail( `the mode Q was taken` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_mode).
+        raised( error = lx_mode
+                text  = `no mode` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode  = `MM03`
+                                                              t_bdc  = lt_bdc
+                                                              update = `AS` ).
+        cl_abap_unit_assert=>fail( `the update mode AS was taken` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_update).
+        raised( error = lx_update
+                text  = `no update mode` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD source_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>source_get_program( `` ).
+        cl_abap_unit_assert=>fail( `a program without a name was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_name).
+        raised( error = lx_name
+                text  = `name of the program` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>source_search(
+            pattern   = ``
+            t_program = VALUE #( ( sign = `I` option = `CP` low = `Z*` ) ) ).
+        cl_abap_unit_assert=>fail( `an empty text was searched` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_pattern).
+        raised( error = lx_pattern
+                text  = `text to search` ).
+    ENDTRY.
+    " every program of the system is no search
+    TRY.
+        zabaputil_cl_util_util_context=>source_search( pattern   = `SELECT`
+                                                       t_program = VALUE #( ) ).
+        cl_abap_unit_assert=>fail( `a search without programs started` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_programs).
+        raised( error = lx_programs
+                text  = `t_program` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>source_where_used( `` ).
+        cl_abap_unit_assert=>fail( `a where-used list without an object` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_object).
+        raised( error = lx_object
+                text  = `name of the object` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD where_used_escape.
+
+    " the underscore of a name is no wildcard of LIKE
+    cl_abap_unit_assert=>assert_equals( exp = `ZCL#_MY#_CLASS`
+                                        act = zabaputil_cl_util_util_context=>filter_sql_like_escape( `ZCL_MY_CLASS` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `A#%B##C`
+                                        act = zabaputil_cl_util_util_context=>filter_sql_like_escape( `A%B#C` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `PLAIN`
+                                        act = zabaputil_cl_util_util_context=>filter_sql_like_escape( `PLAIN` ) ).
+
+  ENDMETHOD.
+
+  METHOD aunit_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>aunit_run( `` ).
+        cl_abap_unit_assert=>fail( `tests ran without an object` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_name).
+        raised( error = lx_name
+                text  = `name of the object` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>aunit_run( object_name = `ZCL_ANY`
+                                                   object_type = `TABL` ).
+        cl_abap_unit_assert=>fail( `tests of a table ran` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_type).
+        raised( error = lx_type
+                text  = `CLAS, PROG or FUGR` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD aunit_alert_as_text.
+
+    TYPES:
+      BEGIN OF ty_s_text_info,
+        id     TYPE c LENGTH 4,
+        params TYPE string_table,
+      END OF ty_s_text_info.
+    TYPES:
+      BEGIN OF ty_s_alert,
+        kind       TYPE c LENGTH 1,
+        header     TYPE ty_s_text_info,
+        text_infos TYPE STANDARD TABLE OF ty_s_text_info WITH EMPTY KEY,
+      END OF ty_s_alert.
+
+    DATA(ls_alert) = VALUE ty_s_alert(
+        kind       = `F`
+        header     = VALUE #( params = VALUE #( ( `Critical Assertion Error:` ) ( `'Equals'` ) ) )
+        text_infos = VALUE #( ( params = VALUE #( ( `Expected [1]` ) ( `Actual [2]` ) ) )
+                              ( params = VALUE #( ) )
+                              ( params = VALUE #( ( `  Test 'LTCL=>M'  ` ) ) ) ) ).
+
+    DATA(lt_text) = zabaputil_cl_util_util_context=>aunit_alert_texts( ls_alert ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_text ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `[F] Critical Assertion Error: 'Equals'`
+                                        act = lt_text[ 1 ] ).
+    cl_abap_unit_assert=>assert_equals( exp = `Expected [1] Actual [2]`
+                                        act = lt_text[ 2 ] ).
+    cl_abap_unit_assert=>assert_equals( exp = `Test 'LTCL=>M'`
+                                        act = lt_text[ 3 ] ).
+
+  ENDMETHOD.
+
+  METHOD cds_annotation_values.
+
+    cl_abap_unit_assert=>assert_equals( exp = `Sales Order`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `'Sales Order'` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `it's`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `'it''s'` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `#CHECK`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `#CHECK` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `true`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `true` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `''` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `'`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `'` ) ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>cds_get_annotations( `` ).
+        cl_abap_unit_assert=>fail( `annotations of no entity were read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_entity).
+        raised( error = lx_entity
+                text  = `name of the entity` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_rejects.
+
+    DATA(lt_segment) = VALUE zabaputil_cl_util_util_context=>ty_t_idoc_segment( ( segnam = `E1MARAM`
+                                                                                 sdata  = `X` ) ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_create( control   = VALUE #( message_type = `MATMAS` )
+                                                     t_segment = lt_segment ).
+        cl_abap_unit_assert=>fail( `an IDoc without a basic type was created` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_type).
+        raised( error = lx_type
+                text  = `basic_type` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_create( control   = VALUE #( message_type = `MATMAS`
+                                                                          basic_type   = `MATMAS05` )
+                                                     t_segment = VALUE #( ) ).
+        cl_abap_unit_assert=>fail( `an IDoc without segments was created` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_segment).
+        raised( error = lx_segment
+                text  = `segment` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_create( control   = VALUE #( message_type = `MATMAS`
+                                                                          basic_type   = `MATMAS05`
+                                                                          direction    = `3` )
+                                                     t_segment = lt_segment ).
+        cl_abap_unit_assert=>fail( `an IDoc of direction 3 was created` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_direction).
+        raised( error = lx_direction
+                text  = `no direction` ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_set_status( docnum = ``
+                                                         status = `68` ).
+        cl_abap_unit_assert=>fail( `a status was written to no IDoc` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_docnum).
+        raised( error = lx_docnum
+                text  = `IDoc number` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_set_status( docnum = `4711`
+                                                         status = `6A` ).
+        cl_abap_unit_assert=>fail( `the status 6A was written` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_status).
+        raised( error = lx_status
+                text  = `no IDoc status` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_reprocess( `` ).
+        cl_abap_unit_assert=>fail( `no IDoc was reprocessed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_reprocess).
+        raised( error = lx_reprocess
+                text  = `IDoc number` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_control_to_row.
+
+    TYPES:
+      BEGIN OF ty_s_edidc,
+        docnum TYPE n LENGTH 16,
+        direct TYPE c LENGTH 1,
+        mestyp TYPE c LENGTH 30,
+        idoctp TYPE c LENGTH 30,
+        sndprt TYPE c LENGTH 2,
+        sndprn TYPE c LENGTH 10,
+        rcvprt TYPE c LENGTH 2,
+        rcvprn TYPE c LENGTH 10,
+      END OF ty_s_edidc.
+    DATA ls_row TYPE ty_s_edidc.
+
+    " a row without the port fields: what is not there is left out
+    zabaputil_cl_util_util_context=>idoc_fill_control(
+      EXPORTING control   = VALUE #( message_type     = `MATMAS`
+                                     basic_type       = `MATMAS05`
+                                     sender_port      = `SAPDEV`
+                                     sender_type      = `LS`
+                                     sender_partner   = `DEVCLNT100`
+                                     receiver_type    = `LS`
+                                     receiver_partner = `QASCLNT200` )
+                direction = `2`
+      CHANGING  row       = ls_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = VALUE ty_s_edidc( direct = `2`
+                                                                mestyp = `MATMAS`
+                                                                idoctp = `MATMAS05`
+                                                                sndprt = `LS`
+                                                                sndprn = `DEVCLNT100`
+                                                                rcvprt = `LS`
+                                                                rcvprn = `QASCLNT200` )
+                                        act = ls_row ).
+
+  ENDMETHOD.
+
+  METHOD cert_pem_to_der.
+
+    DATA(lv_der) = CONV xstring( `3082010A0282010100C1D2E3F405` ).
+    DATA(lv_base64) = zabaputil_cl_util_util_context=>conv_encode_x_base64( lv_der ).
+
+    " DER passes as it is
+    cl_abap_unit_assert=>assert_equals( exp = lv_der
+                                        act = zabaputil_cl_util_util_context=>cert_get_der( lv_der ) ).
+
+    " PEM: the armor and the line breaks go, with LF and with CR LF
+    DATA(lv_pem) = |-----BEGIN CERTIFICATE-----\n{ lv_base64(8) }\n{ lv_base64+8 }\n-----END CERTIFICATE-----\n|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_der
+        act = zabaputil_cl_util_util_context=>cert_get_der(
+                  zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_pem ) ) ).
+    lv_pem = |-----BEGIN CERTIFICATE-----\r\n{ lv_base64 }\r\n-----END CERTIFICATE-----\r\n|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_der
+        act = zabaputil_cl_util_util_context=>cert_get_der(
+                  zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_pem ) ) ).
+
+    " a chain: the first certificate
+    lv_pem = |-----BEGIN CERTIFICATE-----\n{ lv_base64 }\n-----END CERTIFICATE-----\n| &&
+             |-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_der
+        act = zabaputil_cl_util_util_context=>cert_get_der(
+                  zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_pem ) ) ).
+
+    " too short for either
+    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `3082` )
+                                        act = zabaputil_cl_util_util_context=>cert_get_der( CONV xstring( `3082` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD cert_rejects.
+
+    DATA lv_empty TYPE xstring.
+
+    TRY.
+        zabaputil_cl_util_util_context=>cert_parse( lv_empty ).
+        cl_abap_unit_assert=>fail( `an empty certificate was parsed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_parse).
+        raised( error = lx_parse
+                text  = `certificate is empty` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>cert_add( lv_empty ).
+        cl_abap_unit_assert=>fail( `an empty certificate was added` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_add).
+        raised( error = lx_add
+                text  = `certificate is empty` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>cert_list( context = `` ).
+        cl_abap_unit_assert=>fail( `a PSE without a context was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_list).
+        raised( error = lx_list
+                text  = `context and application` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD ftp_rejects.
+
+    DATA lv_empty TYPE xstring.
+
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_connect( host     = ``
+                                                     user     = `u`
+                                                     password = `p` ).
+        cl_abap_unit_assert=>fail( `a connection to no host was opened` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_host).
+        raised( error = lx_host
+                text  = `host and user` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_command( handle  = 1
+                                                     command = `` ).
+        cl_abap_unit_assert=>fail( `an empty command was sent` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_command).
+        raised( error = lx_command
+                text  = `command is missing` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_upload( handle  = 1
+                                                    name    = ``
+                                                    content = lv_empty ).
+        cl_abap_unit_assert=>fail( `a file without a name was written` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_upload).
+        raised( error = lx_upload
+                text  = `name of the file` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_download( handle = 1
+                                                      name   = `` ).
+        cl_abap_unit_assert=>fail( `a file without a name was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_download).
+        raised( error = lx_download
+                text  = `name of the file` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD holiday_rejects.
+
+    DATA lv_no_date TYPE d.
+
+    TRY.
+        zabaputil_cl_util_util_context=>cal_is_holiday( date        = '20241225'
+                                                        calendar_id = `` ).
+        cl_abap_unit_assert=>fail( `a holiday without a calendar` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_calendar).
+        raised( error = lx_calendar
+                text  = `holiday calendar is missing` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>cal_is_holiday( date        = lv_no_date
+                                                        calendar_id = `DE` ).
+        cl_abap_unit_assert=>fail( `a holiday without a date` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_date).
+        raised( error = lx_date
+                text  = `date is missing` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD otr_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>otr_get_text( `` ).
+        cl_abap_unit_assert=>fail( `a text without an alias was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_alias).
+        raised( error = lx_alias
+                text  = `alias is missing` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>otr_get_text_by_id( `NOT-A-GUID` ).
+        cl_abap_unit_assert=>fail( `a concept that is no id was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_concept).
+        raised( error = lx_concept
+                text  = `no OTR concept` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD update_task_outside.
+
+    " a unit test never runs in the update task
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>update_task_is_active( ) ).
+
+  ENDMETHOD.
+
+  METHOD method_param_names.
+
+    DATA(lt_importing) = zabaputil_cl_util_util_context=>sys_method_param_names(
+                             type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                             method    = `bdc_add_field`
+                             kind      = cl_abap_objectdescr=>importing ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `NAME` ) ( `VALUE` ) )
+                                        act = lt_importing ).
+
+    DATA(lt_changing) = zabaputil_cl_util_util_context=>sys_method_param_names(
+                            type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                            method    = `BDC_ADD_FIELD`
+                            kind      = cl_abap_objectdescr=>changing ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `T_BDC` ) )
+                                        act = lt_changing ).
+
+    " no such method, no such class: empty, no dump
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>sys_method_param_names(
+                                             type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                             method    = `NO_SUCH_METHOD`
+                                             kind      = cl_abap_objectdescr=>importing ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>sys_method_param_names(
+                                             type_name = `ZCL_ABAPUTIL_NO_SUCH_CLASS`
+                                             method    = `ANY`
+                                             kind      = cl_abap_objectdescr=>importing ) ).
+
+  ENDMETHOD.
+
+  METHOD row_set_by_name.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        fnam   TYPE c LENGTH 10,
+        number TYPE n LENGTH 6,
+      END OF ty_s_row.
+    DATA ls_row TYPE ty_s_row.
+
+    zabaputil_cl_util_util_context=>row_set( EXPORTING name  = `fnam`
+                                                       value = `MATNR`
+                                             CHANGING  row   = ls_row ).
+    zabaputil_cl_util_util_context=>row_set( EXPORTING name  = `NUMBER`
+                                                       value = 7
+                                             CHANGING  row   = ls_row ).
+    zabaputil_cl_util_util_context=>row_set( EXPORTING name  = `NOT_THERE`
+                                                       value = `x`
+                                             CHANGING  row   = ls_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = VALUE ty_s_row( fnam   = `MATNR`
+                                                              number = `000007` )
+                                        act = ls_row ).
+
+  ENDMETHOD.
+
+  METHOD without_the_system.
+
+    " a runtime without the repository tables and function modules, and a
+    " system without the object: an exception of this catalog or an empty
+    " answer, never a dump
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>source_where_used( `ZABAPUTIL_NO_SUCH_OBJECT` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>cds_get_annotations( `ZABAPUTIL_NO_SUCH_VIEW` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>enh_get_implementations(
+            t_name = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NONE` ) ) ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>otr_get_text_by_id(
+                                                 concept = `00000000000000000000000000000000`
+                                                 langu   = `E` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>source_search(
+            pattern   = `ZABAPUTIL_NO_SUCH_TEXT`
+            t_program = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NO_SUCH_PROGRAM` ) ) ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.

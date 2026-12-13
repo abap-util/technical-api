@@ -32,7 +32,7 @@
       { "title": "URL and outbound HTTP", "prefixes": ["url_", "http_", "app_"] },
       { "title": "Internal tables and data access", "prefixes": ["itab_", "tab_", "data_", "unassign_", "expand_"] },
       { "title": "Ranges, filters, tokens", "prefixes": ["filter_", "range_", "sql_", "search_"] },
-      { "title": "RTTI and DDIC", "prefixes": ["rtti_", "ddic_", "dtel_", "enum_", "attri_", "class_", "bus_search_help_"] },
+      { "title": "RTTI and DDIC", "prefixes": ["rtti_", "ddic_", "dtel_", "enum_", "attri_", "class_", "bus_search_help_", "cds_"] },
       { "title": "Messages and errors", "prefixes": ["msg_", "x_", "error_", "ui5_"] },
       { "title": "BAPI calls", "prefixes": ["bapi_"] },
       { "title": "Time, calendar, factory calendar", "prefixes": ["time_", "cal_"] },
@@ -43,8 +43,10 @@
       { "title": "Locks", "prefixes": ["lock_"] },
       { "title": "Application log (BAL)", "prefixes": ["bal_"] },
       { "title": "Transport requests", "prefixes": ["tr_", "bus_tr_"] },
-      { "title": "Background, parallel, RFC, messaging", "prefixes": ["job_", "parallel_", "rfc_", "qrfc_", "trfc_", "amc_", "wf_", "idoc_", "mail_"] },
-      { "title": "Files, documents, output", "prefixes": ["file_", "mime_", "gos_", "bds_", "longtext_", "spool_", "print_", "form_", "variant_", "docu_", "source_"] }
+      { "title": "Background, parallel, RFC, messaging", "prefixes": ["job_", "parallel_", "rfc_", "qrfc_", "trfc_", "amc_", "wf_", "idoc_", "mail_", "bdc_", "update_"] },
+      { "title": "Files, documents, output", "prefixes": ["file_", "mime_", "gos_", "bds_", "longtext_", "spool_", "print_", "form_", "variant_", "docu_", "source_", "otr_"] },
+      { "title": "Unit tests and enhancements", "prefixes": ["aunit_", "enh_"] },
+      { "title": "Certificates and FTP", "prefixes": ["cert_", "ftp_"] }
     ]
   }
 }

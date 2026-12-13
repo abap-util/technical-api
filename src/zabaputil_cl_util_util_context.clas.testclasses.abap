@@ -14298,6 +14298,9 @@ CLASS ltcl_fix_a DEFINITION FINAL
 "! REVIEW FINDINGS: URL, HTTP, UUID, FILE DETECTION, XML, SOURCE CODE
 "! ================================================================
 CLASS ltcl_fix_b DEFINITION FINAL
+"! Review fixes: time stamps, calendar and change documents refuse what
+"! they cannot work with instead of answering with a wrong value
+CLASS ltcl_fix_d DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 
   PRIVATE SECTION.
@@ -14759,6 +14762,195 @@ CLASS ltcl_fix_b IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `payload-value`
                                         act = <name> ).
 
+    METHODS diff_ms_no_time_stamp      FOR TESTING.
+    METHODS text_by_stampl_known_zone  FOR TESTING.
+    METHODS text_by_stampl_long_zone   FOR TESTING.
+    METHODS unix_by_stamp_valid        FOR TESTING.
+    METHODS add_workdays_invalid_date  FOR TESTING.
+    METHODS changdoc_without_objectid  FOR TESTING.
+    METHODS date_by_stampl             FOR TESTING.
+    METHODS time_by_stampl             FOR TESTING.
+    METHODS stampl_by_date_time        FOR TESTING.
+    METHODS add_seconds                FOR TESTING.
+    METHODS subtract_seconds           FOR TESTING.
+    METHODS diff_seconds_initial       FOR TESTING.
+    METHODS diff_seconds_no_time_stamp FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_fix_d IMPLEMENTATION.
+
+  METHOD diff_ms_no_time_stamp.
+    " eight digits are a date, not a time stamp: it was counted as 0
+    " seconds, the first of January 1970
+    TRY.
+        DATA(lv_ms) = zabaputil_cl_util_util_context=>time_diff_milliseconds( time_from = `20261003.0000000`
+                                                                              time_to   = `20261003101500.0000000` ).
+        cl_abap_unit_assert=>fail( |no exception, { lv_ms } ms| ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*no time stamp*`
+                                             act = lx->get_text( ) ).
+    ENDTRY.
+    TRY.
+        lv_ms = zabaputil_cl_util_util_context=>time_diff_milliseconds( time_from = `20261003101500.0000000`
+                                                                        time_to   = `-20261003101500.0000000` ).
+        cl_abap_unit_assert=>fail( |no exception, { lv_ms } ms| ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    " two valid ones are counted as before
+    cl_abap_unit_assert=>assert_equals(
+        exp = 1500
+        act = zabaputil_cl_util_util_context=>time_diff_milliseconds( time_from = `20261003101500.0000000`
+                                                                      time_to   = `20261003101501.5000000` ) ).
+  ENDMETHOD.
+
+  METHOD text_by_stampl_known_zone.
+    " a zone the system knows passes the check - the hour is the zone's
+    " (15 on a system, 14 where the template does not convert)
+    cl_abap_unit_assert=>assert_char_cp(
+        exp = `2026-11-23 1+:05:09`
+        act = zabaputil_cl_util_util_context=>time_get_text_by_stampl( val       = CONV timestampl( `20261123140509` )
+                                                                       time_zone = `CET` ) ).
+  ENDMETHOD.
+
+  METHOD text_by_stampl_long_zone.
+    TRY.
+        DATA(lv_text) = zabaputil_cl_util_util_context=>time_get_text_by_stampl(
+                            val       = CONV timestampl( `20261123140509` )
+                            time_zone = `Europe/Berlin` ).
+        cl_abap_unit_assert=>fail( |no exception, { lv_text }| ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD unix_by_stamp_valid.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV zabaputil_cl_util_util_context=>ty_unix_seconds( 946684800 )
+        act = zabaputil_cl_util_util_context=>time_get_unix_by_stamp( CONV timestamp( `20000101000000` ) ) ).
+  ENDMETHOD.
+
+  METHOD add_workdays_invalid_date.
+    " 30 February and no date at all were counted on from as they were - a
+    " variable, so the syntax check does not reject the literal
+    DATA(lv_invalid) = `20240230`.
+    TRY.
+        DATA(lv_date) = zabaputil_cl_util_util_context=>cal_add_workdays( date = CONV d( lv_invalid )
+                                                                          days = 1 ).
+        cl_abap_unit_assert=>fail( |invalid date - must raise, not { lv_date }| ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*invalid date*`
+                                             act = lx->get_text( ) ).
+    ENDTRY.
+    TRY.
+        lv_date = zabaputil_cl_util_util_context=>cal_add_workdays( date = VALUE d( )
+                                                                    days = -3 ).
+        cl_abap_unit_assert=>fail( |initial date - must raise, not { lv_date }| ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    " a valid date goes back over the weekend as before
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240315` )
+        act = zabaputil_cl_util_util_context=>cal_add_workdays( date = CONV d( `20240318` )
+                                                                days = -1 ) ).
+  ENDMETHOD.
+
+  METHOD changdoc_without_objectid.
+    " refused before either API is asked for the whole object class
+    TRY.
+        DATA(lt_doc) = zabaputil_cl_util_util_context=>changdoc_read( objectclass = `MATERIAL`
+                                                                      objectid    = `` ).
+        cl_abap_unit_assert=>fail( |no object id - must raise, not { lines( lt_doc ) } rows| ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_char_cp( exp = `*no object id*`
+                                             act = lx->get_text( ) ).
+    ENDTRY.
+    TRY.
+        lt_doc = zabaputil_cl_util_util_context=>changdoc_read( objectclass = `MATERIAL`
+                                                                objectid    = `   ` ).
+        cl_abap_unit_assert=>fail( |blank object id - must raise, not { lines( lt_doc ) } rows| ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD date_by_stampl.
+    " no time stamp stays no date
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>time_get_date_by_stampl( VALUE timestampl( ) ) ).
+    " noon in UTC is the 23rd or, far in the east, the 24th
+    cl_abap_unit_assert=>assert_char_cp(
+        exp = `2026112+`
+        act = |{ zabaputil_cl_util_util_context=>time_get_date_by_stampl( CONV timestampl( `20261123120000` ) ) }| ).
+  ENDMETHOD.
+
+  METHOD time_by_stampl.
+    " no time stamp stays no time
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>time_get_time_by_stampl( VALUE timestampl( ) ) ).
+    " the hour is the zone's, and so are the minutes of a zone with a
+    " quarter - the seconds are not
+    cl_abap_unit_assert=>assert_char_cp(
+        exp = `++++15`
+        act = |{ zabaputil_cl_util_util_context=>time_get_time_by_stampl( CONV timestampl( `20261123123015` ) ) }| ).
+  ENDMETHOD.
+
+  METHOD stampl_by_date_time.
+    " no date and no time stay no time stamp
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>time_get_stampl_by_date_time( date = VALUE d( )
+                                                                      time = VALUE t( ) ) ).
+    " and the way back gives the date and the time that went in
+    DATA(lv_stamp) = zabaputil_cl_util_util_context=>time_get_stampl_by_date_time( date = CONV d( `20240615` )
+                                                                                   time = CONV t( `123015` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240615` )
+        act = zabaputil_cl_util_util_context=>time_get_date_by_stampl( lv_stamp ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV t( `123015` )
+        act = zabaputil_cl_util_util_context=>time_get_time_by_stampl( lv_stamp ) ).
+  ENDMETHOD.
+
+  METHOD add_seconds.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestampl( `20261123140609` )
+        act = zabaputil_cl_util_util_context=>time_add_seconds( time    = CONV timestampl( `20261123140509` )
+                                                                seconds = 60 ) ).
+  ENDMETHOD.
+
+  METHOD subtract_seconds.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestampl( `20261123140439` )
+        act = zabaputil_cl_util_util_context=>time_subtract_seconds( time    = CONV timestampl( `20261123140509` )
+                                                                     seconds = 30 ) ).
+  ENDMETHOD.
+
+  METHOD diff_seconds_initial.
+    " nothing to count from or to is 0, as in time_diff_milliseconds - the
+    " exception of CL_ABAP_TSTMP left the method unwrapped
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = VALUE timestampl( )
+                                                                 time_to   = CONV timestampl( `20261123140509` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = CONV timestampl( `20261123140509` )
+                                                                 time_to   = VALUE timestampl( ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = 90
+        act = zabaputil_cl_util_util_context=>time_diff_seconds( time_from = CONV timestampl( `20261123140509` )
+                                                                 time_to   = CONV timestampl( `20261123140639` ) ) ).
+  ENDMETHOD.
+
+  METHOD diff_seconds_no_time_stamp.
+    " eight digits are a date, not a time stamp: what CL_ABAP_TSTMP raises
+    " for it arrives as the exception of this catalog
+    TRY.
+        DATA(lv_seconds) = zabaputil_cl_util_util_context=>time_diff_seconds(
+                               time_from = CONV timestampl( `20261003` )
+                               time_to   = CONV timestampl( `20261123140509` ) ).
+        cl_abap_unit_assert=>fail( |no exception, { lv_seconds } s| ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
   ENDMETHOD.
 
 ENDCLASS.

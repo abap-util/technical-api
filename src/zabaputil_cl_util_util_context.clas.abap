@@ -990,7 +990,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE timestamp.
 
-    "! Subtracts seconds from a timestamp
+    "! Subtracts seconds from a timestamp.
+    "! Raises for a time stamp that is no valid point in time.
     "! @parameter time    | the time stamp to go back from, e.g. of time_get_timestampl
     "! @parameter seconds | the number of whole seconds to go back
     "! @parameter result  | the time stamp that many seconds earlier
@@ -1366,10 +1367,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         !tab TYPE STANDARD TABLE.
 
     "! Time of a timestamp in the time zone of the user.
-    "! Never raises: the return code of the conversion is not checked.
-    "! time_stampl_to_tz raises instead and takes the zone as a
-    "! parameter.
-    "! @parameter val    | the UTC time stamp; an initial one, or one that is no valid point in time, gives an initial time
+    "! Raises for a time stamp that is no valid point in time and for a
+    "! zone of the user the system does not know. time_stampl_to_tz
+    "! takes the zone as a parameter.
+    "! @parameter val    | the UTC time stamp; an initial one gives an initial time
     "! @parameter result | the time of day in the zone of the user: SY-ZONLO, on ABAP Cloud the time zone of the user
     CLASS-METHODS time_get_time_by_stampl
       IMPORTING
@@ -1378,10 +1379,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE t.
 
     "! Date of a timestamp in the time zone of the user.
-    "! Never raises: the return code of the conversion is not checked.
-    "! time_stampl_to_tz raises instead and takes the zone as a
-    "! parameter.
-    "! @parameter val    | the UTC time stamp; an initial one, or one that is no valid point in time, gives an initial date
+    "! Raises for a time stamp that is no valid point in time and for a
+    "! zone of the user the system does not know. time_stampl_to_tz
+    "! takes the zone as a parameter.
+    "! @parameter val    | the UTC time stamp; an initial one gives an initial date
     "! @parameter result | the date in the zone of the user: SY-ZONLO, on ABAP Cloud the time zone of the user
     CLASS-METHODS time_get_date_by_stampl
       IMPORTING
@@ -1392,7 +1393,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A time stamp as readable ISO text: `2026-11-23 14:05:09`, the fraction
     "! only when it is not zero (`2026-11-23 14:05:09,1234567`).
     "! Raises for a time_zone of more than six characters, which is no
-    "! SAP time zone key (TTZZ) - an IANA name like Europe/Berlin.
+    "! SAP time zone key (TTZZ) - an IANA name like Europe/Berlin - and
+    "! for a key the system does not know.
     "! @parameter val       | the time stamp - a short TIMESTAMP is passed as CONV timestampl( )
     "! @parameter time_zone | the zone to show it in; empty: UTC, as stored
     "! @parameter result    | the text
@@ -1610,7 +1612,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Adds seconds to a timestamp
+    "! Adds seconds to a timestamp.
+    "! Raises for a time stamp that is no valid point in time.
     "! @parameter time    | the time stamp to start from, e.g. of time_get_timestampl
     "! @parameter seconds | the number of whole seconds to add
     "! @parameter result  | the time stamp that many seconds later
@@ -1622,12 +1625,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE timestampl.
 
     "! Builds a timestamp from a date and a time in the time zone of the user.
-    "! Never raises: the return code of the conversion is not checked, so
-    "! an invalid date or time is not reported. time_stampl_from_tz
-    "! raises instead and takes the zone as a parameter.
+    "! Raises for a date or time that is no valid one and for a zone of
+    "! the user the system does not know. time_stampl_from_tz takes the
+    "! zone as a parameter.
     "! @parameter date   | the date as the user sees it: in SY-ZONLO, on ABAP Cloud in the time zone of the user
     "! @parameter time   | the time of day in the same zone
-    "! @parameter result | the UTC time stamp of that moment
+    "! @parameter result | the UTC time stamp of that moment; initial when date and time are both initial
     CLASS-METHODS time_get_stampl_by_date_time
       IMPORTING
         !date         TYPE d
@@ -1637,8 +1640,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Seconds between two timestamps.
     "! For an interval below a second use time_diff_milliseconds.
-    "! @parameter time_from | the time stamp to count from
-    "! @parameter time_to   | the time stamp to count to
+    "! Raises for a time stamp that is no valid point in time and for a
+    "! difference beyond the integer range (about 68 years).
+    "! @parameter time_from | the time stamp to count from; initial gives 0
+    "! @parameter time_to   | the time stamp to count to; initial gives 0
     "! @parameter result    | time_to minus time_from in whole seconds; negative when time_to lies before time_from
     CLASS-METHODS time_diff_seconds
       IMPORTING
@@ -5734,11 +5739,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Change documents of an object class and object id, with positions.
     "! Never raises for an object without a change in the interval: the
-    "! result is empty. Raises when the read itself fails - a failed read
-    "! is no empty history. Read only, and without an authorization check
-    "! of its own.
+    "! result is empty. Raises without an object id and when the read
+    "! itself fails - a failed read is no empty history. Read only, and
+    "! without an authorization check of its own.
     "! @parameter objectclass | the change document object (the object class), at most 15 characters, written as stored - it is not upper-cased
-    "! @parameter objectid    | the id of the changed object as the change document has it, at most 90 characters
+    "! @parameter objectid    | the id of the changed object as the change document has it, at most 90 characters; an empty one raises
     "! @parameter date_from   | the first day of change to read; default 19000101, everything from the start
     "! @parameter date_to     | the last day of change to read; default 99991231, everything up to now
     "! @parameter result      | one row per changed field with number, user, date, time, table, field, old and new value; empty when nothing changed
@@ -5961,10 +5966,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Adds working days (Monday to Friday) to a date.
-    "! Raises when calendar_id is given and days is not 0: no factory
-    "! calendar is read yet, a working day is every Monday to Friday and
-    "! public holidays count as working days.
-    "! @parameter date        | the date to start from; it is not counted and may be a weekend - a valid date, it is not checked
+    "! Raises for a date that is initial or not a day of the calendar
+    "! (20240230), and when calendar_id is given and days is not 0: no
+    "! factory calendar is read yet, a working day is every Monday to
+    "! Friday and public holidays count as working days.
+    "! @parameter date        | the date to start from; it is not counted and may be a weekend; an initial or invalid date raises
     "! @parameter days        | the working days to go; negative goes back, 0 returns the date unchanged, a weekend too
     "! @parameter calendar_id | leave it initial - any value raises, a factory calendar is not implemented yet
     "! @parameter result      | a Monday to Friday that many working days away; the date itself for days 0
@@ -7641,7 +7647,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Milliseconds from time_from to time_to - two time_get_timestampl( )
     "! readings - negative when time_to lies before time_from, 0 when either
     "! is initial. Meant for intervals: one beyond the integer range (about
-    "! 24 days) raises a conversion overflow.
+    "! 24 days) raises a conversion overflow. Raises for a time stamp that
+    "! has not the 14 digits of YYYYMMDDhhmmss in front of its decimals.
     "! @parameter time_from | the first reading, a UTC time stamp; initial gives 0
     "! @parameter time_to   | the second reading, a UTC time stamp; initial gives 0
     "! @parameter result    | time_to minus time_from in whole milliseconds
@@ -8169,8 +8176,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now
     "! without one - UNIX time, the NumericDate of a token (`exp`, `iat`).
-    "! Never raises: a time stamp that is no valid point in time is not
-    "! refused and gives a number without meaning.
+    "! Raises for a time stamp that is no valid point in time.
     "! @parameter val    | a UTC time stamp in whole seconds; initial (the default): the current moment
     "! @parameter result | the seconds as a whole number, without fraction
     CLASS-METHODS time_get_unix_by_stamp
@@ -10543,7 +10549,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_msg.
 
-    " a timestamp as seconds since 1970-01-01 - see time_diff_milliseconds
+    " a timestamp as seconds since 1970-01-01 - see time_diff_milliseconds;
+    " raises for one that has not 14 digits in front of the decimals
     CLASS-METHODS time_get_seconds
       IMPORTING
         !time         TYPE timestampl
@@ -12293,12 +12300,22 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_get_text_by_stampl.
 
+    CONSTANTS lc_probe TYPE timestamp VALUE '20000101120000'.
     DATA lv_zone TYPE c LENGTH 6.
 
     IF time_zone IS INITIAL.
       result = |{ val TIMESTAMP = ISO }|.
     ELSE.
       lv_zone = time_check_zone( time_zone ).
+      " a key of six characters or less that the system does not know: asked
+      " with a fixed time stamp, so that 8 can only mean the zone (TTZZ) and
+      " an initial val is rendered as before
+      CONVERT TIME STAMP lc_probe TIME ZONE lv_zone INTO DATE DATA(lv_date) TIME DATA(lv_time).
+      IF sy-subrc >= 8.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |TIME_GET_TEXT_BY_STAMPL: { lv_zone } is no time zone the system knows (TTZZ, sy-subrc { sy-subrc })|.
+      ENDIF.
       result = |{ val TIMESTAMP = ISO TIMEZONE = lv_zone }|.
     ENDIF.
 
@@ -12310,8 +12327,19 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_get_date_by_stampl.
     DATA lv_tz TYPE c LENGTH 6.
+    " no time stamp is no date - and no error
+    IF val IS INITIAL.
+      RETURN.
+    ENDIF.
     lv_tz = time_get_zone_local( ).
+    " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: the time
+    " stamp is no valid one - as time_stampl_to_tz
     CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE result TIME DATA(lv_dummy).
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_DATE_BY_STAMPL: { val } cannot be converted to time zone { lv_tz } (sy-subrc { sy-subrc })|.
+    ENDIF.
   ENDMETHOD.
 
   METHOD time_get_timestamp.
@@ -12324,14 +12352,32 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_get_time_by_stampl.
     DATA lv_tz TYPE c LENGTH 6.
+    " no time stamp is no time - and no error
+    IF val IS INITIAL.
+      RETURN.
+    ENDIF.
     lv_tz = time_get_zone_local( ).
+    " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: the time
+    " stamp is no valid one - as time_stampl_to_tz
     CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE DATA(lv_dummy) TIME result.
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_TIME_BY_STAMPL: { val } cannot be converted to time zone { lv_tz } (sy-subrc { sy-subrc })|.
+    ENDIF.
   ENDMETHOD.
 
   METHOD time_subtract_seconds.
 
-    result = cl_abap_tstmp=>subtractsecs( tstmp = time
-                                          secs  = seconds ).
+    TRY.
+        result = cl_abap_tstmp=>subtractsecs( tstmp = time
+                                              secs  = seconds ).
+      CATCH cx_root INTO DATA(lx_root).
+        " what the class raises for a time stamp that is none
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -14195,24 +14241,54 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_add_seconds.
 
-    result = cl_abap_tstmp=>add( tstmp = time
-                                 secs  = seconds ).
+    TRY.
+        result = cl_abap_tstmp=>add( tstmp = time
+                                     secs  = seconds ).
+      CATCH cx_root INTO DATA(lx_root).
+        " what the class raises for a time stamp that is none
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
 
   ENDMETHOD.
 
   METHOD time_get_stampl_by_date_time.
 
     DATA lv_tz TYPE c LENGTH 6.
+    " no date and no time is no time stamp - and no error
+    IF date IS INITIAL AND time IS INITIAL.
+      RETURN.
+    ENDIF.
     lv_tz = time_get_zone_local( ).
+    " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: date or time
+    " is no valid one - as time_stampl_from_tz
     CONVERT DATE date TIME time INTO TIME STAMP result TIME ZONE lv_tz.
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_STAMPL_BY_DATE_TIME: { date } { time } cannot be converted from time zone { lv_tz } (sy-subrc { sy-subrc })|.
+    ENDIF.
 
   ENDMETHOD.
 
   METHOD time_diff_seconds.
 
-    DATA(lv_diff) = cl_abap_tstmp=>subtract( tstmp1 = time_to
-                                              tstmp2 = time_from ).
-    result = lv_diff.
+    " as time_diff_milliseconds: nothing to count from or to is 0
+    IF time_from IS INITIAL OR time_to IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        DATA(lv_diff) = cl_abap_tstmp=>subtract( tstmp1 = time_to
+                                                  tstmp2 = time_from ).
+        result = lv_diff.
+      CATCH cx_root INTO DATA(lx_root).
+        " a time stamp that is none, or more seconds than an integer holds
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -22527,6 +22603,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     FIELD-SYMBOLS <rows>    TYPE ANY TABLE.
     FIELD-SYMBOLS <editpos> TYPE STANDARD TABLE.
 
+    " without an id both APIs answer with every object of the class, in
+    " rows that do not say which object they belong to
+    IF c_trim( objectid ) IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |CHANGDOC_READ: no object id given for object class { objectclass }|.
+    ENDIF.
+
     TRY.
         IF check_abap_cloud( ).
 
@@ -23154,6 +23238,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lv_remaining) = abs( days ).
     DATA(lv_step) = COND i( WHEN days < 0 THEN -1 ELSE 1 ).
+
+    " as cal_count_workdays: an initial date or 20240230 is no day to count
+    " on from
+    IF check_is_date_valid( |{ date(4) }-{ date+4(2) }-{ date+6(2) }| ) = abap_false.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |CAL_ADD_WORKDAYS: invalid date { date }|.
+    ENDIF.
 
     result = date.
     WHILE lv_remaining > 0.
@@ -27183,8 +27275,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " read as days since 0001-01-01, not as YYYYMMDD
     lv_text = |{ time }|.
     SPLIT lv_text AT `.` INTO lv_text lv_frac.
-    IF strlen( lv_text ) <> 14.
-      RETURN.
+    " anything else is no YYYYMMDDhhmmss - 0 for it counted it from 1970
+    IF strlen( lv_text ) <> 14 OR lv_text CN `0123456789`.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_DIFF_MILLISECONDS: { time } is no time stamp (YYYYMMDDhhmmss)|.
     ENDIF.
 
     lv_date = lv_text.
@@ -36319,8 +36414,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       lv_stamp = time_get_timestamp( ).
     ENDIF.
 
+    " 12: the time stamp is no valid one - date and time stayed initial
+    " and gave a large negative number
     CONVERT TIME STAMP lv_stamp TIME ZONE lc_utc
       INTO DATE lv_date TIME lv_time.
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_UNIX_BY_STAMP: { lv_stamp } is no valid time stamp (sy-subrc { sy-subrc })|.
+    ENDIF.
     lv_days    = lv_date - lc_epoch.
     lv_seconds = lv_time.
     result = lv_days.

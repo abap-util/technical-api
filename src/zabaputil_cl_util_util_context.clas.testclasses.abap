@@ -17580,7 +17580,7 @@ CLASS ltcl_hunt_e IMPLEMENTATION.
         cl_abap_unit_assert=>fail( `a table of references has no cells` ).
       CATCH zabaputil_cx_util_util_error INTO DATA(lx).
         cl_abap_unit_assert=>assert_equals(
-            exp = `ITAB_GET_CSV_BY_ITAB: the lines of val are neither structures nor elementary`
+            exp = `ITAB_GET_CSV_BY_ITAB: a table of tables or references has no cells`
             act = lx->get_text( ) ).
     ENDTRY.
 

@@ -811,7 +811,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A parameter the URL does not have yet is added at the end. The
     "! result is the query string alone - the part of the URL in front of
     "! it is not returned.
-    "! @parameter url    | a full URL or a bare query string - only the part behind the first question mark is used
+    "! @parameter url    | a full URL or a bare query string - only the part behind the first question mark is used, a URL without one has no parameters
     "! @parameter name   | the name of the parameter; trimmed and lower-cased
     "! @parameter value  | the new value; trimmed, written as it is, not percent-encoded
     "! @parameter result | the query string only: n=v pairs joined by ampersands, names lower case - no host, no path, no question mark
@@ -1030,7 +1030,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! parameters packed into sap-startup-params come back as rows of
     "! their own.
     "! @parameter val    | a full URL, a request URI or a bare query string, with or without the question mark
-    "! @parameter result | one row per parameter in the order of the URL: n the name in lower case, v the value as written; empty without parameters
+    "! @parameter result | one row per parameter in the order of the URL: n the name in lower case, v the value as written; empty without parameters, also for a URL or a path without a question mark
     CLASS-METHODS url_param_get_tab
       IMPORTING
         val           TYPE clike
@@ -1661,8 +1661,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Never raises. The result is not checked for a date that exists:
     "! day 31 of month 02 comes back as it was written.
     "! @parameter val    | the date as text; with separators it is read part by part (5.3.2024), a time behind it is ignored
-    "! @parameter format | the letters Y, M and D in upper case give the order and the lengths; every other character is ignored
-    "! @parameter result | initial when the text has fewer digits than the format or a part longer than the format allows
+    "! @parameter format | the letters Y, M and D in upper case give the order and the lengths (YYYY, MM or M, DD or D - one letter reads one or two digits of a part); every other character is ignored
+    "! @parameter result | initial when the text has fewer digits than the format or a part longer than the format allows, and for a format without a year of four digits, a month and a day
     CLASS-METHODS conv_string_to_date
       IMPORTING
         val           TYPE clike
@@ -1905,7 +1905,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! digits HHMMSS - as a time. Initial for a text that is none (and for
     "! midnight: check the text when the two have to be told apart).
     "! Never raises.
-    "! @parameter val    | the time as text; any separator between the parts, AM or PM in upper or lower case
+    "! @parameter val    | the time as text; any separator between the parts, AM or PM in upper or lower case, also written a.m. or p.m.
     "! @parameter result | initial also for an hour above 23, a minute or second above 59, and for digits without separator that are not six
     CLASS-METHODS conv_string_to_time
       IMPORTING
@@ -2013,7 +2013,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! and whether the address exists is not checked. Never raises: an
     "! empty text is abap_false.
     "! @parameter val    | the address; blanks and tabs around it are ignored
-    "! @parameter result | abap_true for exactly one @ with text on both sides and a dot inside the domain, no blank and no two dots in a row
+    "! @parameter result | abap_true for exactly one @ with text on both sides and a dot inside the domain, no blank, no line break and no two dots in a row
     CLASS-METHODS check_is_email
       IMPORTING
         val           TYPE clike
@@ -3162,7 +3162,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! decimal separator, no separator when nothing follows it - 12.500
     "! becomes `12,5`, 120.000 becomes `120`, -0.250 becomes `-0,25`
     "! @parameter val           | the number, any numeric type
-    "! @parameter sep_decimal   | the decimal separator written
+    "! @parameter sep_decimal   | the decimal separator written; initial gives a dot
     "! @parameter zero_as_blank | abap_true: 0 is an empty text
     "! @parameter result        | the text; `0` for 0 unless zero_as_blank is set
     CLASS-METHODS conv_number_to_string_short
@@ -6605,8 +6605,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! is the one of the population (divided by n) unless sample is set
     "! (divided by n - 1, initial for fewer than two values). The variation
     "! is the deviation divided by the absolute mean, initial when the mean
-    "! is zero. An empty table gives an initial result
-    "! @parameter val    | an internal table whose line is one number, not a structure
+    "! is zero. An empty table gives an initial result. Raises for a line
+    "! that is no number.
+    "! @parameter val    | an internal table whose line is one number or a text holding one, not a structure
     "! @parameter sample | abap_true: the deviation of a sample (n - 1); default: of the population (n)
     "! @parameter result | components count, sum, min, max, mean, deviation and variation
     CLASS-METHODS num_get_statistics
@@ -6876,15 +6877,16 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! is shown with the currency's decimals; with a unit a quantity is
     "! shown with the unit's decimals, or without the zeros at its end
     "! when the unit is not known. decimals overrides both. A text, or a
-    "! number of a type that is no number, comes back as it is.
+    "! number of a type that is no number, comes back as it is, and so
+    "! does a number of more than 31 digits with its decimals.
     "! Never raises. With a currency or a unit it reads their decimals
     "! from the database (TCURX, else I_CURRENCY; T006, or
     "! I_UNITOFMEASURE on ABAP Cloud).
-    "! @parameter val      | a date, a time, a number or a text holding a number; an initial date or an empty text gives an empty result
+    "! @parameter val      | a date, a time, a number or a text holding a number; an initial date, an empty text or a text of blanks gives an empty result
     "! @parameter currency | the currency key, upper or lower case; a currency the system does not list counts as two decimals
     "! @parameter unit     | the unit of measure, upper or lower case; only used when no currency is given
     "! @parameter decimals | the decimals to show, at most 14; negative (default -1): by the currency, by the unit, else as the value has
-    "! @parameter result   | the text; empty for an initial date and for an empty text
+    "! @parameter result   | the text; empty for an initial date, for an empty text and for a text of blanks
     CLASS-METHODS conv_get_text_by_user
       IMPORTING
         val           TYPE any
@@ -12565,7 +12567,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " "fixed type STRING used for generic type CLIKE" in the extended check
     DATA lv_search TYPE string.
     lv_search = val.
-    IF lv_search CS `?`.
+    DATA(lv_has_query) = xsdbool( lv_search CS `?` ).
+    IF lv_has_query = abap_true.
       lv_search = substring_after( val = lv_search
                                    sub = `?` ).
     ENDIF.
@@ -12575,6 +12578,22 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     IF lv_search CS `#`.
       lv_search = substring_before( val = lv_search
                                     sub = `#` ).
+    ENDIF.
+    " without a `?` the text is a bare query - or a URL that has none. A
+    " slash in front of the first `=` or `&` tells the two apart: the name
+    " of a parameter has none. Read as a query, `http://host/path` was one
+    " parameter of that name, and url_param_set answered
+    " `http://host/path=&a=1`
+    IF lv_has_query = abap_false.
+      DATA(lv_name_end) = find_any_of( val = lv_search
+                                       sub = `=&` ).
+      IF lv_name_end < 0.
+        lv_name_end = strlen( lv_search ).
+      ENDIF.
+      IF substring( val = lv_search
+                    len = lv_name_end ) CS `/`.
+        RETURN.
+      ENDIF.
     ENDIF.
 
     " The FLP packs the target's own parameters into ONE value,
@@ -14527,7 +14546,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         lv_index = lv_index + 1.
         lv_group = lt_val_groups[ lv_index ].
         DATA(lv_len) = strlen( lr_fmt->* ).
-        IF strlen( lv_group ) > lv_len OR ( lr_fmt->*(1) = `Y` AND strlen( lv_group ) < lv_len ).
+        " one letter for the day or the month (`D.M.YYYY`, `M/D/YYYY`) is
+        " the format without leading zeros: its part has one or two digits,
+        " else the 15th and the months from October on were no date
+        DATA(lv_len_max) = lv_len.
+        IF lr_fmt->*(1) <> `Y` AND lv_len_max < 2.
+          lv_len_max = 2.
+        ENDIF.
+        IF strlen( lv_group ) > lv_len_max OR ( lr_fmt->*(1) = `Y` AND strlen( lv_group ) < lv_len ).
           RETURN.
         ENDIF.
         WHILE strlen( lv_group ) < lv_len.
@@ -14549,31 +14575,45 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ENDIF.
         ENDCASE.
       ENDLOOP.
-      result = lv_year && lv_month && lv_day.
-      RETURN.
+    ELSE.
+
+      " fewer digits than the format asks for: no date, instead of reading
+      " behind the end of the value
+      IF strlen( lv_clean ) < strlen( lv_fmt_clean ).
+        RETURN.
+      ENDIF.
+
+      DATA(lv_pos) = 0.
+      lv_i = 0.
+      WHILE lv_i < strlen( lv_fmt_clean ).
+        lv_c = lv_fmt_clean+lv_i(1).
+        CASE lv_c.
+          WHEN `Y`.
+            lv_year = lv_year && lv_clean+lv_pos(1).
+          WHEN `M`.
+            lv_month = lv_month && lv_clean+lv_pos(1).
+          WHEN `D`.
+            lv_day = lv_day && lv_clean+lv_pos(1).
+        ENDCASE.
+        lv_pos = lv_pos + 1.
+        lv_i = lv_i + 1.
+      ENDWHILE.
+
     ENDIF.
 
-    " fewer digits than the format asks for: no date, instead of reading
-    " behind the end of the value
-    IF strlen( lv_clean ) < strlen( lv_fmt_clean ).
+    " the date field is year, month and day at fixed places: a month or a
+    " day of one digit (format `D.M.YYYY`) gets its zero, and a format
+    " without all three, or with a year of two digits, gives no date -
+    " joined as read, `5.3.2024` came out as the field `202435  `
+    IF strlen( lv_month ) = 1.
+      lv_month = `0` && lv_month.
+    ENDIF.
+    IF strlen( lv_day ) = 1.
+      lv_day = `0` && lv_day.
+    ENDIF.
+    IF strlen( lv_year ) <> 4 OR strlen( lv_month ) <> 2 OR strlen( lv_day ) <> 2.
       RETURN.
     ENDIF.
-
-    DATA(lv_pos) = 0.
-    lv_i = 0.
-    WHILE lv_i < strlen( lv_fmt_clean ).
-      lv_c = lv_fmt_clean+lv_i(1).
-      CASE lv_c.
-        WHEN `Y`.
-          lv_year = lv_year && lv_clean+lv_pos(1).
-        WHEN `M`.
-          lv_month = lv_month && lv_clean+lv_pos(1).
-        WHEN `D`.
-          lv_day = lv_day && lv_clean+lv_pos(1).
-      ENDCASE.
-      lv_pos = lv_pos + 1.
-      lv_i = lv_i + 1.
-    ENDWHILE.
 
     result = lv_year && lv_month && lv_day.
 
@@ -15792,8 +15832,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             lv_second = lv_group.
         ENDCASE.
       ENDLOOP.
-      " a 12-hour format
-      DATA(lv_upper) = to_upper( lv_text ).
+      " a 12-hour format, also written `p.m.` - with its dots the PM went
+      " unseen and the time was twelve hours off
+      DATA(lv_upper) = replace( val  = to_upper( lv_text )
+                                sub  = `.`
+                                with = ``
+                                occ  = 0 ).
       IF lv_upper CS `PM` AND lv_hour < 12.
         lv_hour = lv_hour + 12.
       ELSEIF lv_upper CS `AM` AND lv_hour = 12.
@@ -16047,7 +16091,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " Basic email validation: no blank, exactly one @, text before and after,
     " a dot inside the domain - not at its start or end, and not doubled
-    IF lv_val CA | \t|.
+    IF lv_val CA | \t\r\n|.
+      RETURN.
+    ENDIF.
+
+    " counted: behind `a@b.c@` the split leaves nothing, the second @ would
+    " go unseen
+    IF count( val = lv_val sub = `@` ) <> 1.
       RETURN.
     ENDIF.
 
@@ -24692,9 +24742,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " drop the two slashes of a protocol-relative value (`//host/path`, as
     " url_get_origin reads it) - the split at the first slash below left
     " nothing of it - or the scheme (e.g. `https://`)
+    " A scheme is letters, digits, `+`, `-` and `.` in front of the first
+    " `://`. Anything else in front of it is a host with its path, and the
+    " `://` belongs to a URL inside the query: `host/p?next=https://other`
+    " came back as `other`
+    DATA(lv_scheme) = substring_before( val = result
+                                        sub = `://` ).
     IF strlen( result ) > 2 AND result(2) = `//`.
       result = result+2.
-    ELSEIF result CS `://`.
+    ELSEIF result CS `://` AND lv_scheme CO `abcdefghijklmnopqrstuvwxyz0123456789+-.`.
       result = substring_after( val = result
                                 sub = `://` ).
     ENDIF.
@@ -25498,7 +25554,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     LOOP AT val ASSIGNING <line>.
-      lv_value = <line>.
+      " a line that is no number (a table of texts with `abc` in it) left
+      " as the conversion error of the runtime
+      TRY.
+          lv_value = <line>.
+        CATCH cx_root INTO DATA(lx_error).
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val      = |NUM_GET_STATISTICS: line { sy-tabix } is no number: { lx_error->get_text( ) }|
+              previous = lx_error.
+      ENDTRY.
       IF sy-tabix = 1 OR lv_value < result-min.
         result-min = lv_value.
       ENDIF.
@@ -26046,9 +26111,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    " a number, or a text that is one: what is no number stays as it is
-    IF val IS INITIAL AND ( lv_kind = cv_typedescr_typekind_char OR lv_kind = cv_typedescr_typekind_string ).
-      RETURN.
+    " a number, or a text that is one: what is no number stays as it is.
+    " A string of blanks is as empty as a text field of blanks - converted,
+    " it is the number 0 and was shown as `0`
+    IF lv_kind = cv_typedescr_typekind_char OR lv_kind = cv_typedescr_typekind_string.
+      lv_text = val.
+      IF lv_text CO ` `.
+        RETURN.
+      ENDIF.
     ENDIF.
     TRY.
         lv_value = val.
@@ -26084,12 +26154,18 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     " a packed number of that many decimals: NUMBER = USER shows all of
-    " them, with the separators of the user
+    " them, with the separators of the user. It has 31 digits: a number
+    " with more of them (20 digits and 14 decimals) does not fit and comes
+    " back as it is, instead of leaving as an overflow
     CREATE DATA lr_number TYPE p LENGTH 16 DECIMALS lv_decimals.
     ASSIGN lr_number->* TO <number>.
-    <number> = num_round( val      = lv_value
-                          decimals = lv_decimals ).
-    result = |{ <number> NUMBER = USER }|.
+    TRY.
+        <number> = num_round( val      = lv_value
+                              decimals = lv_decimals ).
+        result = |{ <number> NUMBER = USER }|.
+      CATCH cx_root.
+        result = |{ lv_value }|.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -27744,6 +27820,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " of what did not fit (see xml_parse)
     TRY.
         CALL TRANSFORMATION id SOURCE XML iv_type RESULT srtti = srtti.
+
+        " a well-formed document without the type description is no error
+        " of the transformation: the reference stays initial, and the call
+        " below left as the runtime's error instead of the one promised
+        IF srtti IS NOT BOUND.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = `XML_PARSE_ERROR - the type document holds no type description`.
+        ENDIF.
 
         CALL METHOD srtti->(`GET_RTTI`)
           RECEIVING
@@ -31400,9 +31485,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       result = shift_right( val = result
                             sub = `.` ).
       result = condense( result ).
-      result = replace( val  = result
-                        sub  = `.`
-                        with = sep_decimal ).
+      " an initial separator is a dot, as in conv_number_to_string - replaced
+      " by nothing, 0.5 came out as `05`
+      IF sep_decimal IS NOT INITIAL.
+        result = replace( val  = result
+                          sub  = `.`
+                          with = sep_decimal ).
+      ENDIF.
     ENDIF.
 
   ENDMETHOD.
@@ -37191,7 +37280,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " the generator of the C standard's example: the low bits repeat fast,
     " the number is taken from the bits above them
     gv_random_state = ( gv_random_state * 1103515245 + 12345 ) MOD 2147483648.
-    result = ( gv_random_state DIV 256 ) MOD range.
+    result = gv_random_state DIV 256.
+    " one step gives 23 bits. A wider range - random_int with the whole
+    " range of an integer comes here - takes a second step: with one, the
+    " number never left the lowest 8388608 values of the range
+    IF range > 8388608.
+      gv_random_state = ( gv_random_state * 1103515245 + 12345 ) MOD 2147483648.
+      result = result * 8388608 + ( gv_random_state DIV 256 ).
+    ENDIF.
+    result = result MOD range.
 
   ENDMETHOD.
 

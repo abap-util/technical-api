@@ -16914,3 +16914,244 @@ CLASS ltcl_hunt_a IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_hunt_d DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS email_second_at          FOR TESTING.
+    METHODS email_line_break         FOR TESTING.
+    METHODS date_one_letter_format   FOR TESTING.
+    METHODS date_incomplete_format   FOR TESTING.
+    METHODS number_short_initial_sep FOR TESTING.
+    METHODS time_pm_with_dots        FOR TESTING.
+    METHODS text_by_user_too_long    FOR TESTING.
+    METHODS text_by_user_blanks      FOR TESTING.
+    METHODS url_param_no_query       FOR TESTING.
+    METHODS authority_url_in_query   FOR TESTING.
+    METHODS random_int_wide_range    FOR TESTING.
+    METHODS statistics_no_number     FOR TESTING.
+    METHODS srtti_parse_no_type      FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_d IMPLEMENTATION.
+
+  METHOD email_second_at.
+    " a second @ at the very end: the split left nothing behind it, and
+    " the address counted as one with exactly one @
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( `a@b.c@` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( `a@@b.c` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>check_is_email( `a@b.c` ) ).
+  ENDMETHOD.
+
+  METHOD email_line_break.
+    " a line break is as little part of an address as a blank - behind the
+    " address it is what a header injection needs
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( |a@b.c\n| ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_email( |a@b.c\r\nBcc: x@y.z| ) ).
+    " blanks and tabs around the address are still ignored
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>check_is_email( | a@b.c\t| ) ).
+  ENDMETHOD.
+
+  METHOD date_one_letter_format.
+    " a format with one letter for the day and the month: the parts were
+    " joined as read, the date field held `202435  `
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240305` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `5.3.2024`
+                                                                                                   format = `D.M.YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20241215` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `12/15/2024`
+                                                                                                   format = `M/D/YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `20240305` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `532024`
+                                                                                                   format = `DMYYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>check_is_date_valid( val    = `5.3.2024`
+                                                                                                   format = `D.M.YYYY` ) ).
+  ENDMETHOD.
+
+  METHOD date_incomplete_format.
+    " a format without a year of four digits, a month and a day gives no
+    " date - it gave a field of fewer than eight digits (`240315  `), which
+    " is neither a date nor initial
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `15.03.24`
+                                                                                                   format = `DD.MM.YY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `150324`
+                                                                                                   format = `DDMMYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `03/2024`
+                                                                                                   format = `MM/YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV d( `00000000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_date( val    = `2024`
+                                                                                                   format = `YYYY` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>check_is_date_valid( val    = `15.03.24`
+                                                                                                   format = `DD.MM.YY` ) ).
+  ENDMETHOD.
+
+  METHOD number_short_initial_sep.
+    " an initial separator is a dot, as in conv_number_to_string: the dot
+    " was replaced by nothing and 0.5 read `05`
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0.5`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string_short( val         = CONV decfloat34( `0.5` )
+                                                                           sep_decimal = ' ' ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-12.25`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string_short( val         = CONV decfloat34( `-12.250` )
+                                                                           sep_decimal = ' ' ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0.5`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string( val         = CONV decfloat34( `0.5` )
+                                                                     sep_decimal = ' ' ) ).
+    " the default is unchanged
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0,5`
+        act = zabaputil_cl_util_util_context=>conv_number_to_string_short( CONV decfloat34( `0.5` ) ) ).
+  ENDMETHOD.
+
+  METHOD time_pm_with_dots.
+    " `p.m.` is PM: with its dots it went unseen, the time was 10:30
+    cl_abap_unit_assert=>assert_equals( exp = CONV t( `223000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_time( `10:30 p.m.` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV t( `001500` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_time( `12:15 A.M.` ) ).
+    " a dot as the separator of the parts is still one
+    cl_abap_unit_assert=>assert_equals( exp = CONV t( `223000` )
+                                        act = zabaputil_cl_util_util_context=>conv_string_to_time( `10.30 pm` ) ).
+  ENDMETHOD.
+
+  METHOD text_by_user_too_long.
+    " more digits than the packed number of the formatting has: the number
+    " comes back as it is - it left as CX_SY_CONVERSION_OVERFLOW although
+    " the method never raises
+    cl_abap_unit_assert=>assert_equals(
+        exp = `123456789012345678.123456789012345`
+        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( `123456789012345678.123456789012345` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `12345678901234567890`
+        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( val      = `12345678901234567890`
+                                                                     decimals = 14 ) ).
+  ENDMETHOD.
+
+  METHOD text_by_user_blanks.
+    " a string of blanks is an empty text, not the number 0
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( `  ` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>conv_get_text_by_user( '   ' ) ).
+  ENDMETHOD.
+
+  METHOD url_param_no_query.
+    " a URL without a question mark has no parameters: it was read as a
+    " bare query, one parameter named like the URL
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = lines( zabaputil_cl_util_util_context=>url_param_get_tab( `http://host/path` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = lines( zabaputil_cl_util_util_context=>url_param_get_tab( `/sap/bc/app#/route` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `a=1`
+        act = zabaputil_cl_util_util_context=>url_param_set( url   = `http://host/path`
+                                                             name  = `a`
+                                                             value = `1` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = ``
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `a`
+                                                             url = `http://host/path/a=1` ) ).
+    " a bare query is still one, a slash in a value does not make it a path
+    cl_abap_unit_assert=>assert_equals(
+        exp = `x/y`
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `b`
+                                                             url = `a=1&b=x/y` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `http://host/path`
+        act = zabaputil_cl_util_util_context=>url_param_get( val = `next`
+                                                             url = `next=http://host/path` ) ).
+  ENDMETHOD.
+
+  METHOD authority_url_in_query.
+    " a host with its path and no scheme: the `://` of a URL inside the
+    " query was taken for the scheme, the authority was `other`
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `host/p?next=https://other` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host:8080`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `Host:8080?next=https://other` ) ).
+    " a scheme in front is still dropped
+    cl_abap_unit_assert=>assert_equals(
+        exp = `host`
+        act = zabaputil_cl_util_util_context=>url_get_authority( `HTTPS://Host:443/p?next=http://other` ) ).
+  ENDMETHOD.
+
+  METHOD random_int_wide_range.
+    " a range the generator of the class has to serve (2 ** 31 values and
+    " more): one step of it gives 23 bits, so every number stayed within
+    " the lowest 8388608 values above min. With all bits, 50 draws below
+    " that bound have a chance of 256 ** -50
+    DATA lv_max      TYPE i.
+    DATA lv_positive TYPE abap_bool.
+
+    DO 50 TIMES.
+      DATA(lv_value) = zabaputil_cl_util_util_context=>random_int( min = 0
+                                                                   max = 2147483647 ).
+      cl_abap_unit_assert=>assert_true( xsdbool( lv_value >= 0 ) ).
+      lv_max = nmax( val1 = lv_max
+                     val2 = lv_value ).
+      IF zabaputil_cl_util_util_context=>random_int( min = -2147483648
+                                                     max = 2147483647 ) > 0.
+        lv_positive = abap_true.
+      ENDIF.
+    ENDDO.
+
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_max > 8388608 ) ).
+    cl_abap_unit_assert=>assert_true( lv_positive ).
+  ENDMETHOD.
+
+  METHOD statistics_no_number.
+    " a line that is no number raises the error of the class, not the
+    " conversion error of the runtime
+    TRY.
+        zabaputil_cl_util_util_context=>num_get_statistics( VALUE string_table( ( `1` ) ( `abc` ) ) ).
+        cl_abap_unit_assert=>fail( `a line that is no number has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `NUM_GET_STATISTICS: line 2` ) ).
+    ENDTRY.
+    " texts that hold numbers are added up
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV decfloat34( `4.5` )
+        act = zabaputil_cl_util_util_context=>num_get_statistics( VALUE string_table( ( `1.5` ) ( `3` ) ) )-sum ).
+  ENDMETHOD.
+
+  METHOD srtti_parse_no_type.
+    " a well-formed document without the type description: XML_PARSE_ERROR
+    " as documented, not the runtime's error of a call on an initial
+    " reference
+    TRY.
+        zabaputil_cl_util_util_context=>xml_srtti_parse_pair( iv_type = `<a/>`
+                                                              iv_data = `<a/>` ).
+        cl_abap_unit_assert=>fail( `a document without a type has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `XML_PARSE_ERROR` ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>xml_srtti_parse( `<a/>` ).
+        cl_abap_unit_assert=>fail( `a document without a type has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_error->get_text( ) CS `XML_PARSE_ERROR` ) ).
+    ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.

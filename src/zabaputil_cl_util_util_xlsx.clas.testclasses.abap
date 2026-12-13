@@ -2611,3 +2611,204 @@ CLASS ltcl_fix_e IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_hunt_c DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS sheet_password_length   FOR TESTING.
+    METHODS print_area_at_add_sheet FOR TESTING.
+    METHODS format_backslash        FOR TESTING.
+    METHODS column_of_a_long_word   FOR TESTING.
+    METHODS shared_formula_quotes   FOR TESTING.
+    METHODS sheet_name_apostrophe   FOR TESTING.
+    METHODS start_cell_is_one_cell  FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_c IMPLEMENTATION.
+
+  METHOD sheet_password_length.
+
+    " the password of a sheet has the limit of protect_workbook( ): the
+    " hash of a longer one is none Excel takes, and the sheet is not added
+    DATA(lo_xlsx) = zabaputil_cl_util_util_xlsx=>factory( ).
+    TRY.
+        lo_xlsx->add_sheet( name   = `Locked`
+                            layout = VALUE #( protect  = abap_true
+                                              password = `a password longer than fifteen` ) ).
+        cl_abap_unit_assert=>fail( `a long sheet password has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_PASSWORD` ) ).
+    ENDTRY.
+    cl_abap_unit_assert=>assert_initial( lo_xlsx->get_sheet_names( ) ).
+
+    " fifteen characters are taken, and a password without protect is not looked at
+    DATA(lv_file) = lo_xlsx->add_sheet( name   = `Locked`
+                                        layout = VALUE #( protect  = abap_true
+                                                          password = `123456789012345` )
+        )->add_sheet( name   = `Open`
+                      layout = VALUE #( password = `a password longer than fifteen` )
+        )->get_xlsx( ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ltcl_file=>part( file = lv_file
+                                                                name = `xl/worksheets/sheet1.xml` )
+                                               CS `<sheetProtection sheet="1" objects="1" scenarios="1" password="` ) ).
+    cl_abap_unit_assert=>assert_false( xsdbool( ltcl_file=>part( file = lv_file
+                                                                 name = `xl/worksheets/sheet2.xml` )
+                                                CS `<sheetProtection` ) ).
+
+  ENDMETHOD.
+
+  METHOD print_area_at_add_sheet.
+
+    " a print_area that is no range raises where it is given, not at the
+    " close of the sheet - where the sheet and its cells were lost
+    DATA(lo_xlsx) = zabaputil_cl_util_util_xlsx=>factory( ).
+    lo_xlsx->add_sheet( name = `First` ).
+    TRY.
+        lo_xlsx->add_sheet( name   = `Second`
+                            layout = VALUE #( print_area = `everything` ) ).
+        cl_abap_unit_assert=>fail( `a print_area that is no range has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_RANGE` ) ).
+    ENDTRY.
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `First` ) )
+                                        act = lo_xlsx->get_sheet_names( ) ).
+
+    " the workbook goes on, and get_xlsx( ) has nothing left to raise for
+    DATA(lv_file) = lo_xlsx->add_sheet( name   = `Second`
+                                        layout = VALUE #( print_area = `b2:d5` )
+        )->set_cell( row = 2
+                     col = 2
+                     val = 1
+        )->get_xlsx( ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ltcl_file=>part( file = lv_file
+                                                                name = `xl/workbook.xml` )
+                                               CS `>'Second'!$B$2:$D$5</definedName>` ) ).
+
+  ENDMETHOD.
+
+  METHOD format_backslash.
+
+    " the character behind a backslash is text of the format, no letter of
+    " a date: 5 d, 2.5 km and 3 h are numbers
+    DATA(lt_cell) = zabaputil_cl_util_util_xlsx=>factory_by_xlsx( ltcl_file=>pack(
+        styles = `<numFmts count="4">`
+              && `<numFmt numFmtId="164" formatCode="0\d"/>`
+              && `<numFmt numFmtId="165" formatCode="0.0\ \k\m"/>`
+              && `<numFmt numFmtId="166" formatCode="0\ \h"/>`
+              && `<numFmt numFmtId="167" formatCode="yyyy\-mm\-dd"/></numFmts>`
+              && `<cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/>`
+              && `<xf numFmtId="166"/><xf numFmtId="167"/></cellXfs>`
+        rows   = `<row r="1"><c r="A1" s="1"><v>5</v></c><c r="B1" s="2"><v>2.5</v></c>`
+              && `<c r="C1" s="3"><v>3</v></c><c r="D1" s="4"><v>45366</v></c></row>` ) )->get_cells( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 4
+                                        act = lines( lt_cell ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `N5`
+                                        act = lt_cell[ row = 1 col = 1 ]-kind && lt_cell[ row = 1 col = 1 ]-value ).
+    cl_abap_unit_assert=>assert_equals( exp = `N2.5`
+                                        act = lt_cell[ row = 1 col = 2 ]-kind && lt_cell[ row = 1 col = 2 ]-value ).
+    cl_abap_unit_assert=>assert_equals( exp = `N3`
+                                        act = lt_cell[ row = 1 col = 3 ]-kind && lt_cell[ row = 1 col = 3 ]-value ).
+    " and the letters that are none stay a date
+    cl_abap_unit_assert=>assert_equals( exp = `D2024-03-15`
+                                        act = lt_cell[ row = 1 col = 4 ]-kind && lt_cell[ row = 1 col = 4 ]-value ).
+
+  ENDMETHOD.
+
+  METHOD column_of_a_long_word.
+
+    " a word of many letters is no column, and working out its number
+    " does not leave the integer: a name and a range say what they are
+    DATA(lv_col) = zabaputil_cl_util_util_xlsx=>column_to_number( `ZZZZZZZZZZZZ` ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_col > 16384 AND lv_col <= 2147483647 ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 16384
+                                        act = zabaputil_cl_util_util_xlsx=>column_to_number( `$XFD$12` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 12356630
+                                        act = zabaputil_cl_util_util_xlsx=>column_to_number( `zzzzz` ) ).
+
+    DATA(lo_xlsx) = zabaputil_cl_util_util_xlsx=>factory( )->add_sheet( name = `Data` ).
+    DATA(lv_file) = lo_xlsx->add_name( name = `TotalRevenueOfTheYear`
+                                       ref  = `Data!$A$1` )->get_xlsx( ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ltcl_file=>part( file = lv_file
+                                                                name = `xl/workbook.xml` )
+                                               CS `<definedName name="TotalRevenueOfTheYear"` ) ).
+
+    TRY.
+        zabaputil_cl_util_util_xlsx=>factory( )->add_sheet( name   = `Data`
+                                                            layout = VALUE #( print_area = `Summary!A1:B2` ) ).
+        cl_abap_unit_assert=>fail( `a range with a sheet name in front is none of the sheet` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_RANGE` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD shared_formula_quotes.
+
+    " an apostrophe in a text and a quote in a sheet name close nothing:
+    " the references behind them move with the cell
+    DATA(lt_cell) = zabaputil_cl_util_util_xlsx=>factory_by_xlsx( ltcl_file=>pack(
+        `<row r="1"><c r="A1"><v>2</v></c>`
+     && `<c r="B1" t="str"><f t="shared" ref="B1:B2" si="0">'It''s A1'!B1&amp;"A1's"&amp;A1</f><v>x</v></c>`
+     && `<c r="C1"><f t="shared" ref="C1:C2" si="1">IF(A1="it's",A1,$A$1)</f><v>2</v></c></row>`
+     && `<row r="2"><c r="A2"><v>3</v></c><c r="B2" t="str"><f t="shared" si="0"/><v>y</v></c>`
+     && `<c r="C2"><f t="shared" si="1"/><v>2</v></c></row>` ) )->get_cells( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `'It''s A1'!B2&"A1's"&A2`
+                                        act = lt_cell[ row = 2 col = 2 ]-formula ).
+    cl_abap_unit_assert=>assert_equals( exp = `IF(A2="it's",A2,$A$1)`
+                                        act = lt_cell[ row = 2 col = 3 ]-formula ).
+
+  ENDMETHOD.
+
+  METHOD sheet_name_apostrophe.
+
+    " Excel takes no sheet name with an apostrophe in front or at the
+    " end - one inside stays
+    DATA(lo_xlsx) = zabaputil_cl_util_util_xlsx=>factory(
+        )->add_sheet( name = `'Q1'`
+        )->add_sheet( name = `Year's end`
+        )->add_sheet( name = `'`
+        )->add_sheet( name = `123456789012345678901234567890'x` ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `_Q1_` )
+                                                                  ( `Year's end` )
+                                                                  ( `_` )
+                                                                  ( `123456789012345678901234567890_` ) )
+                                        act = lo_xlsx->get_sheet_names( ) ).
+
+  ENDMETHOD.
+
+  METHOD start_cell_is_one_cell.
+
+    " of a range the digits of both cells were read as one row: the table
+    " of start_cell B3:C4 stood in row 34
+    DATA(lt_row) = VALUE string_table( ( `a` ) ).
+    TRY.
+        zabaputil_cl_util_util_xlsx=>xlsx_by_itab( val    = lt_row
+                                                   layout = VALUE #( start_cell = `B3:C4` ) ).
+        cl_abap_unit_assert=>fail( `a range is no start cell` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_START_CELL` ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_xlsx=>xlsx_by_itab( val    = lt_row
+                                                   layout = VALUE #( start_cell = `Data!B3` ) ).
+        cl_abap_unit_assert=>fail( `a cell of another sheet is no start cell` ).
+      CATCH zabaputil_cx_util_util_error INTO x.
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_START_CELL` ) ).
+    ENDTRY.
+
+    " one cell is taken as before: lower case, with $ and with blanks around it
+    DATA(lv_sheet) = ltcl_file=>part( file = zabaputil_cl_util_util_xlsx=>xlsx_by_itab(
+                                                 val    = lt_row
+                                                 layout = VALUE #( start_cell = ` $b$3 ` ) )
+                                      name = `xl/worksheets/sheet1.xml` ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_sheet CS `<c r="B4"` ) ).
+    cl_abap_unit_assert=>assert_false( xsdbool( lv_sheet CS `<c r="B34"` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

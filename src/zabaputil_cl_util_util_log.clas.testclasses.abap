@@ -12,6 +12,7 @@ CLASS ltcl_unit_test DEFINITION FINAL
     METHODS test_chaining          FOR TESTING RAISING cx_static_check.
     METHODS test_has_error         FOR TESTING RAISING cx_static_check.
     METHODS test_has_no_error      FOR TESTING RAISING cx_static_check.
+    METHODS test_type_lower_case   FOR TESTING RAISING cx_static_check.
     METHODS test_count             FOR TESTING RAISING cx_static_check.
     METHODS test_clear             FOR TESTING RAISING cx_static_check.
     METHODS test_to_msg            FOR TESTING RAISING cx_static_check.
@@ -159,6 +160,31 @@ CLASS ltcl_unit_test IMPLEMENTATION.
     DATA(lo_exit) = NEW zabaputil_cl_util_util_log( ).
     lo_exit->add( VALUE zabaputil_cl_util_util_context=>ty_s_msg( type = `X` text = `Exit` ) ).
     cl_abap_unit_assert=>assert_true( lo_exit->has_error( ) ).
+
+  ENDMETHOD.
+
+  METHOD test_type_lower_case.
+
+    " a type in lower case counts as in to_otlp( ) and to_prometheus( ):
+    " the same message was an error there and none here
+    DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
+    INSERT VALUE #( type = `w` text = `Careful` ) INTO TABLE lo_log->mt_log.
+    cl_abap_unit_assert=>assert_true( lo_log->has_warning( ) ).
+    cl_abap_unit_assert=>assert_false( lo_log->has_error( ) ).
+
+    INSERT VALUE #( type = `e` text = `Fail` ) INTO TABLE lo_log->mt_log.
+    cl_abap_unit_assert=>assert_true( lo_log->has_error( ) ).
+    cl_abap_unit_assert=>assert_true( lo_log->has_warning( ) ).
+
+    DATA(lo_abort) = NEW zabaputil_cl_util_util_log( ).
+    INSERT VALUE #( type = `a` text = `Abort` ) INTO TABLE lo_abort->mt_log.
+    cl_abap_unit_assert=>assert_true( lo_abort->has_error( ) ).
+
+    " an information and an unknown type are neither
+    DATA(lo_info) = NEW zabaputil_cl_util_util_log( ).
+    INSERT VALUE #( type = `i` text = `OK` ) INTO TABLE lo_info->mt_log.
+    INSERT VALUE #( type = `` text = `OK` ) INTO TABLE lo_info->mt_log.
+    cl_abap_unit_assert=>assert_false( lo_info->has_warning( ) ).
 
   ENDMETHOD.
 

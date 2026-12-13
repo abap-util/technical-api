@@ -551,9 +551,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `lock_is_locked` | True if another user holds the lock - sets and releases it to find out | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
 | `lock_get_owner` | The user holding the lock of the ENQUEUE_ module val for the values in t_param | `val` clike<br>`[t_param]` ty_t_lock_param | `result` string |
 | `lock_get_dequeue_by_enqueue` | Name of the DEQUEUE_ module that belongs to an ENQUEUE_ module | `val` clike | `result` string |
-| `lock_read` | Lock entries by locked table, user and client (SM12) | `[lock_object]` clike<br>`[user]` clike<br>`[client]` clike | `result` ty_t_lock |
+| `lock_read` | Lock entries by locked table, user and client (SM12). **Standard ABAP only.** | `[lock_object]` clike<br>`[user]` clike<br>`[client]` clike | `result` ty_t_lock |
 | `lock_delete` | Releases a lock with the DEQUEUE_ module | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
-| `lock_delete_entries` | Deletes lock entries as read by lock_read | `t_lock` ty_t_lock | `result` abap_bool |
+| `lock_delete_entries` | Deletes lock entries as read by lock_read. **Standard ABAP only.** | `t_lock` ty_t_lock | `result` abap_bool |
 | `lock_delete_all` | Releases every lock of the current program and user (DEQUEUE_ALL, on ABAP Cloud CL_ABAP_LOCK_OBJECT_FACTORY=&gt;DEQUEUE_ALL) | `[synchronous]` abap_bool = abap_false |  |
 
 ### <a id="zabaputil-cl-util-util-context-application-log-bal"></a>Application log (BAL)
@@ -578,7 +578,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | Method | What it does | In | Out |
 |---|---|---|---|
 | `bus_tr_read` | Modifiable customizing requests and tasks of the current user |  | `mt_data` ty_t_data |
-| `bus_tr_add` | Records the rows of a customizing table in a transport task | `ir_data` REF TO data<br>`iv_tabname` string<br>`is_transport` ty_s_transport<br>`[iv_commit]` abap_bool = abap_true |  |
+| `bus_tr_add` | Records the rows of a customizing table in a transport task. **Standard ABAP only.** | `ir_data` REF TO data<br>`iv_tabname` string<br>`is_transport` ty_s_transport<br>`[iv_commit]` abap_bool = abap_true |  |
 | `tr_get_objects` | Object list of a transport request | `trkorr` clike | `result` ty_t_tr_object |
 | `tr_get_user_requests` | Transport requests of a user, optionally of one request type | `[user]` clike = sy-uname<br>`[request_type]` clike | `result` ty_t_tr_request |
 | `tr_get_description` | Short text of a transport request | `trkorr` clike | `result` string |
@@ -617,7 +617,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `wf_forward` | Forwards a work item to another user (SAP_WAPI_FORWARD_WORKITEM). **Standard ABAP only.** | `workitem_id` clike<br>`user` clike<br>`[with_commit]` abap_bool = abap_true |  |
 | `amc_send` | Sends a text message to an ABAP Messaging Channel - subscribers (e.g. a WebSocket via ABAP Push Channel) get it at once. **Standard ABAP only.** | `application_id` clike<br>`channel_id` clike<br>`message` clike<br>`[channel_extension_id]` clike |  |
 | `mail_send` | Sends a mail | `to` string<br>`subject` string<br>`body` string<br>`[html]` abap_bool = abap_false<br>`[sender]` string<br>`[with_commit]` abap_bool = abap_true<br>`[cc]` string<br>`[bcc]` string<br>`[attachments]` ty_t_mail_attachment | `result` abap_bool |
-| `job_submit_report` | Starts a report as a background job and returns the name of the job | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike | `result` string |
+| `job_submit_report` | Starts a report as a background job and returns the name of the job. **Standard ABAP only.** | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike | `result` string |
 | `job_submit` | Starts a background job and returns its name and count, the key job_get_status, job_cancel and job_get_log take | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike<br>`[start_date]` d<br>`[start_time]` t<br>`[period_minutes]` i = 0<br>`[period_hours]` i = 0<br>`[period_days]` i = 0<br>`[period_weeks]` i = 0<br>`[period_months]` i = 0<br>`[template]` clike<br>`[job_text]` clike<br>`[t_param]` ty_t_job_param | `result` ty_s_job |
 | `job_get_status` | The status of a background job, empty for a job that does not exist (or, on ABAP Cloud, cannot be read) | `jobname` clike<br>`jobcount` clike | `result` string |
 | `job_status_is_final` | abap_true for a status of job_get_status after which nothing happens any more: F finished, A cancelled / failed | `status` clike | `result` abap_bool |
@@ -665,7 +665,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `bds_list_classes` | The classes registered for BDS (table BDS_LOCL), for a value help. **Standard ABAP only.** | `[classname]` clike | `result` ty_t_bds_class |
 | `bds_list_keys` | The keys of the objects of a BDS class that have documents: read from the link table of the class (BDS_LOCL, BDS_CONN00 by default), sorted. **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`[max_rows]` i = 0 | `result` string_table |
 | `source_get_method` | Source lines of a method of a class | `iv_classname` clike<br>`iv_methodname` clike | `result` string_table |
-| `source_get_method2` | Source of a method as one text, the first character of every line removed | `iv_classname` clike<br>`iv_methodname` clike | `result` string |
+| `source_get_method2` | Source of a method as one text, the comment character in the first column of a line removed | `iv_classname` clike<br>`iv_methodname` clike | `result` string |
 | `source_get_file_types` | The file types a code editor control knows |  | `result` string_table |
 | `source_method_to_file` | Joins source lines to one text, the leading comment column removed | `it_source` string_table | `result` string |
 | `file_get_mimetype` | MIME type for a file name by its extension | `val` clike | `result` string |

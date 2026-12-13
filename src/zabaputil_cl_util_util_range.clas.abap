@@ -136,7 +136,7 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
 
     "! Takes a field name and a reference to its range table.
     "! Never raises: the field name and the reference are looked at in
-    "! get_sql( ) only.
+    "! get_sql( ) only, which raises for a reference to no table.
     "! @parameter iv_fieldname | the name of the field the condition is for; converted to upper case
     "! @parameter ir_range     | reference to a range table - rows with sign, option, low and high; kept as reference and read at get_sql( )
     METHODS constructor
@@ -145,10 +145,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
         ir_range     TYPE REF TO data.
 
     "! Renders the range as the WHERE condition of its field.
-    "! Never raises: empty for a reference that is not bound, an empty
-    "! range and a field name with other characters than letters, digits,
-    "! _ and /. Rows with sign E are negated and joined with AND, a row
-    "! with an unknown option is left out, a quote in a value is doubled.
+    "! Raises when the reference points to something that is no table.
+    "! Empty for a reference that is not bound, an empty range and a
+    "! field name with other characters than letters, digits, _ and /.
+    "! Rows with sign E are negated and joined with AND, a row with an
+    "! unknown option is left out, a quote in a value is doubled.
     "! @parameter result | the condition in brackets, e.g. ( MATNR = 'A' OR MATNR LIKE 'B%' ESCAPE '#' ); empty for an empty range
     METHODS get_sql
       RETURNING
@@ -240,7 +241,22 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
     " the + wildcard, and wrote the LIKE form of a pattern back into the
     " caller's range
     DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    FIELD-SYMBOLS <lv_any>   TYPE any.
     FIELD-SYMBOLS <lt_range> TYPE ANY TABLE.
+
+    " a reference to something that is no table: the assignment to the
+    " table field symbol below is a runtime error no CATCH sees, and an
+    " empty condition would select every row
+    ASSIGN mr_range->* TO <lv_any>.
+    IF <lv_any> IS NOT ASSIGNED.
+      RETURN.
+    ENDIF.
+    IF zabaputil_cl_util_util_context=>rtti_get_type_kind( <lv_any> )
+        <> zabaputil_cl_util_util_context=>cv_typedescr_typekind_table.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |RANGE_GET_SQL - the range of { mv_fieldname } is no table|.
+    ENDIF.
 
     ASSIGN mr_range->* TO <lt_range>.
     IF <lt_range> IS NOT ASSIGNED OR <lt_range> IS INITIAL.

@@ -150,7 +150,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_msg_box.
 
     "! Maps a SAP message type (E, A, X, W, S, I) to the UI5 message type
-    "! @parameter val    | the SAP message type in upper case - a lower case letter is not recognized
+    "! @parameter val    | the SAP message type, upper or lower case, blanks around it ignored
     "! @parameter result | the UI5 type: Error for E, A and X, Warning for W, Success for S, Information for I and for anything else
     CLASS-METHODS ui5_get_msg_type
       IMPORTING
@@ -390,10 +390,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " name) from a component's elementary type, so callers do not reference
     " cl_abap_elemdescr directly.
     "! Type name of an elementary type descriptor, from its absolute name.
-    "! Does not raise zabaputil_cx_util_util_error: a description that is
-    "! not elementary ends in cx_sy_move_cast_error.
-    "! @parameter type   | a bound description of an elementary type, e.g. the type of a component - any other description fails the cast, which is not caught
-    "! @parameter result | the part of the absolute name behind TYPE=, not checked for being a dictionary type; empty when the absolute name has no such part
+    "! Never raises: the name is empty for a description that is not
+    "! bound or not elementary.
+    "! @parameter type   | the description of an elementary type, e.g. the type of a component
+    "! @parameter result | the part of the absolute name behind TYPE=, not checked for being a dictionary type; empty when the absolute name has no such part, for an unbound and for a not elementary description
     CLASS-METHODS rtti_get_ddic_type_name
       IMPORTING
         type          TYPE REF TO cl_abap_datadescr
@@ -554,7 +554,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Reads all messages out of any data as one text, one line per message
     "! @parameter val    | any data msg_get_t reads: an exception, a message structure or table, a log object, a plain text
     "! @parameter val2   | fallback, read only when val gives no message
-    "! @parameter result | one line per message, each written as - text, joined by a newline; empty when there is no message
+    "! @parameter result | one line per message that has a text, each written as - text, joined by a newline; empty when there is none
     CLASS-METHODS msg_get_collect
       IMPORTING
         VALUE(val)    TYPE any
@@ -623,7 +623,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Fixed values of the domain of a data element with their texts.
     "! Never raises: the result is empty when the name is initial or
     "! unknown or the fixed values cannot be read.
-    "! @parameter rollname | the name of the data element, passed on as given; initial gives an empty result
+    "! @parameter rollname | the name of the data element, upper or lower case; initial gives an empty result
     "! @parameter langu    | the language of the texts, one character as in sy-langu
     "! @parameter result   | low, high and descr (the text) of each fixed value; empty for an unknown name, a type that is not elementary and one without fixed values
     CLASS-METHODS rtti_get_t_ddic_fixed_values
@@ -720,7 +720,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         val     TYPE STANDARD TABLE.
 
     "! Builds an empty filter - one entry per component - for a structure or table.
-    "! Raises for a data reference that is not bound.
+    "! Raises for a data reference that is not bound and for a value
+    "! without components - an elementary value, a table of them.
     "! @parameter val    | a structure, a table of structures or a bound data reference to one of them
     "! @parameter result | one entry per component with its name, ranges and tokens empty; the components of includes count too
     CLASS-METHODS filter_get_multi_by_data
@@ -831,10 +832,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Interface name of the static type of a reference.
-    "! Does not raise zabaputil_cx_util_util_error: a value that is no
-    "! reference ends in cx_sy_move_cast_error.
-    "! @parameter in     | a reference variable typed with an interface - a value that is no reference fails the cast, which is not caught
-    "! @parameter result | the part of the absolute name of the static type behind INTERFACE=; empty when the reference is not typed with an interface
+    "! Never raises: the name is empty for a value that is no reference.
+    "! @parameter in     | a reference variable typed with an interface; it need not be bound
+    "! @parameter result | the part of the absolute name of the static type behind INTERFACE=; empty when the reference is not typed with an interface and for a value that is no reference
     CLASS-METHODS rtti_get_intfname_by_ref
       IMPORTING
         !in           TYPE any
@@ -854,8 +854,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Text (get_text) of the last exception in a chain of previous exceptions
-    "! @parameter val    | the exception - it has to be bound; its chain of previous exceptions is followed to the last one
-    "! @parameter result | get_text of the last exception of the chain - of val itself when it has no previous one
+    "! @parameter val    | the exception; its chain of previous exceptions is followed to the last one
+    "! @parameter result | get_text of the last exception of the chain - of val itself when it has no previous one; empty when val is not bound
     CLASS-METHODS x_get_last_t100
       IMPORTING
         val           TYPE REF TO cx_root
@@ -954,9 +954,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Serializes data together with its type description to XML (S-RTTI).
     "! Raises with the text UNSUPPORTED_FEATURE when the type cannot be
-    "! described or the data cannot be serialized, the cause as previous.
-    "! Where ZCL_SRTTI_TYPEDESCR is installed, its errors reach the
-    "! caller unchanged.
+    "! described or the data cannot be serialized, the cause as previous -
+    "! also where ZCL_SRTTI_TYPEDESCR is installed and used in place of
+    "! the class shipped here.
     "! @parameter data   | the data object to serialize; its type is described at run time
     "! @parameter result | one XML document holding the type description (srtti) and the data (dobj)
     CLASS-METHODS xml_srtti_stringify
@@ -990,7 +990,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE timestamp.
 
-    "! Subtracts seconds from a timestamp
+    "! Subtracts seconds from a timestamp.
+    "! Raises for a time stamp that is no valid point in time.
     "! @parameter time    | the time stamp to go back from, e.g. of time_get_timestampl
     "! @parameter seconds | the number of whole seconds to go back
     "! @parameter result  | the time stamp that many seconds earlier
@@ -1020,7 +1021,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Splits the query string of a URL into a table of name / value pairs.
-    "! Only the part behind the first question mark is read. Values are
+    "! Only the part behind the first question mark is read, up to the
+    "! fragment (#) behind it. Values are
     "! not percent-decoded, a segment without a name is skipped, and the
     "! parameters packed into sap-startup-params come back as rows of
     "! their own.
@@ -1043,10 +1045,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_attrdescr_tab.
 
     "! Components of a structure, a table line or a reference to one, includes resolved.
-    "! Raises for a reference that is not bound and for includes nested
-    "! more than 16 levels deep. A value that is no structure and no
-    "! table of structures ends in cx_sy_move_cast_error, which is not
-    "! caught. The result is cached per type.
+    "! Raises for a reference that is not bound, for includes nested
+    "! more than 16 levels deep and for a value that is no structure and
+    "! no table of structures - an elementary value, a table of them.
+    "! The result is cached per type.
     "! @parameter val    | a structure, an internal table with a structured line, or a bound data reference to one of the two
     "! @parameter result | the components, each include replaced by its components with the RENAMING suffix added to the names
     CLASS-METHODS rtti_get_t_attri_by_any
@@ -1058,7 +1060,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Components of a DDIC table or structure given by name.
     "! Raises for an initial name. Does not raise for an unknown one: the
     "! result is empty then, as for a type that has no columns.
-    "! @parameter table_name | the name of a table, a structure or a table type, passed on as given to describe_by_name
+    "! @parameter table_name | the name of a table, a structure or a table type, upper or lower case
     "! @parameter result     | the components, includes replaced by their components; empty for an unknown name and for a type that is no structure and no table of them
     CLASS-METHODS rtti_get_t_attri_by_table_name
       IMPORTING
@@ -1101,7 +1103,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Creates an internal table with the line type of a data type given by name.
     "! Does not raise for an unknown name: the reference is unbound then,
     "! as for a name that is no data type.
-    "! @parameter val    | the name of a data type - a table, a structure, a data element - passed on as given to describe_by_name
+    "! @parameter val    | the name of a data type - a table, a structure, a data element - upper or lower case
     "! @parameter result | a reference to the new, empty table; unbound for an unknown name and for the name of a class or an interface
     CLASS-METHODS rtti_create_tab_by_name
       IMPORTING
@@ -1173,7 +1175,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A component without a name or with a name used before is left out,
     "! a table without a row node is a table of strings.
     "! cx_sy_struct_creation and cx_sy_table_creation reach the caller.
-    "! @parameter val    | the nodes; a kind other than S, T and D is read as elementary; INT1, INT2 and INT8 become I, the decfloats and UTCLONG a STRING
+    "! @parameter val    | the nodes; a kind other than S, T and D is read as elementary; DECFLOAT16 becomes a STRING, and where the system does not know them, INT1, INT2 and INT8 become I and UTCLONG a STRING
     "! @parameter result | a reference to new, initial data of the type; unbound when no node has parent 0 or that node has id 0
     CLASS-METHODS rtti_create_data_by_nodes
       IMPORTING
@@ -1197,7 +1199,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Whether a type of that name exists - a DDIC object, a class, an
     "! interface. Never raises.
-    "! @parameter val    | the name of the type, passed on as given to describe_by_name; initial answers abap_false
+    "! @parameter val    | the name of the type, upper or lower case; initial answers abap_false
     "! @parameter result | abap_false for an initial and for an unknown name
     CLASS-METHODS rtti_check_type_exists
       IMPORTING
@@ -1245,8 +1247,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Applies the added and removed tokens of one filter entry to its token list.
     "! Removed tokens are matched by their key; an added token is
-    "! appended as visible and editable. A name that is not in val ends
-    "! in CX_SY_ITAB_LINE_NOT_FOUND, not in zabaputil_cx_util_util_error.
+    "! appended as visible and editable. Raises for a name that is not
+    "! in val.
     "! @parameter val    | the filter; the entry name carries the changes in t_token_added and t_token_removed
     "! @parameter name   | the name of the entry to update; it has to be in val
     "! @parameter result | a copy of val; in the entry t_token is updated, t_range rebuilt from the token texts, added and removed are cleared
@@ -1330,9 +1332,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Deletes the rows in which no field, or none of the fields named, contains the search text.
     "! Components that are tables, structures or references are not
     "! searched. A name in fields that the rows do not have is ignored -
-    "! when none of the names is a component, every row is deleted.
+    "! when none of the names is a component, the table stays as it is.
     "! @parameter val         | the search text; empty leaves the table as it is
-    "! @parameter fields      | the component names to search, as the line type has them; empty: every component that holds text
+    "! @parameter fields      | the component names to search, upper or lower case; empty: every component that holds text
     "! @parameter ignore_case | abap_true finds the text whatever its case; the default needs the exact case
     "! @parameter tab         | the table; a row stays when one of the fields contains the text - a number is searched as its text
     CLASS-METHODS itab_filter_by_val
@@ -1344,7 +1346,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         !tab        TYPE STANDARD TABLE.
 
     "! Turns a structure into a table of name / value rows, one per elementary component.
-    "! The components of an include come as rows of their own.
+    "! The components of an include come as rows of their own. Raises
+    "! for an elementary value.
     "! @parameter val    | a structure - not a table and not a reference
     "! @parameter result | n the component name, v its value as text; components that are tables, structures or references are left out
     CLASS-METHODS itab_get_by_struc
@@ -1365,10 +1368,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         !tab TYPE STANDARD TABLE.
 
     "! Time of a timestamp in the time zone of the user.
-    "! Never raises: the return code of the conversion is not checked.
-    "! time_stampl_to_tz raises instead and takes the zone as a
-    "! parameter.
-    "! @parameter val    | the UTC time stamp; an initial one, or one that is no valid point in time, gives an initial time
+    "! Raises for a time stamp that is no valid point in time and for a
+    "! zone of the user the system does not know. time_stampl_to_tz
+    "! takes the zone as a parameter.
+    "! @parameter val    | the UTC time stamp; an initial one gives an initial time
     "! @parameter result | the time of day in the zone of the user: SY-ZONLO, on ABAP Cloud the time zone of the user
     CLASS-METHODS time_get_time_by_stampl
       IMPORTING
@@ -1377,10 +1380,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE t.
 
     "! Date of a timestamp in the time zone of the user.
-    "! Never raises: the return code of the conversion is not checked.
-    "! time_stampl_to_tz raises instead and takes the zone as a
-    "! parameter.
-    "! @parameter val    | the UTC time stamp; an initial one, or one that is no valid point in time, gives an initial date
+    "! Raises for a time stamp that is no valid point in time and for a
+    "! zone of the user the system does not know. time_stampl_to_tz
+    "! takes the zone as a parameter.
+    "! @parameter val    | the UTC time stamp; an initial one gives an initial date
     "! @parameter result | the date in the zone of the user: SY-ZONLO, on ABAP Cloud the time zone of the user
     CLASS-METHODS time_get_date_by_stampl
       IMPORTING
@@ -1391,7 +1394,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A time stamp as readable ISO text: `2026-11-23 14:05:09`, the fraction
     "! only when it is not zero (`2026-11-23 14:05:09,1234567`).
     "! Raises for a time_zone of more than six characters, which is no
-    "! SAP time zone key (TTZZ) - an IANA name like Europe/Berlin.
+    "! SAP time zone key (TTZZ) - an IANA name like Europe/Berlin - and
+    "! for a key the system does not know.
     "! @parameter val       | the time stamp - a short TIMESTAMP is passed as CONV timestampl( )
     "! @parameter time_zone | the zone to show it in; empty: UTC, as stored
     "! @parameter result    | the text
@@ -1453,10 +1457,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_data_uri.
 
     "! Name of the line type of a table, or of the table a reference points to.
-    "! Never raises: the name is empty for a table of scalars and for a
-    "! value that is neither a table nor a reference to one.
-    "! @parameter table  | an internal table with a structured line, or a bound data reference to one
-    "! @parameter result | the relative name of the line type; empty for a table whose line is no structure and for anything that is no table
+    "! Never raises: the name is empty for a table of scalars, for a
+    "! reference that is not bound and for a value that is neither a
+    "! table nor a reference to one.
+    "! @parameter table  | an internal table with a structured line, or a data reference to one
+    "! @parameter result | the relative name of the line type; empty for a table whose line is no structure, an unbound reference and anything that is no table
     CLASS-METHODS rtti_tab_get_relative_name
       IMPORTING
         !table        TYPE any
@@ -1609,7 +1614,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Adds seconds to a timestamp
+    "! Adds seconds to a timestamp.
+    "! Raises for a time stamp that is no valid point in time.
     "! @parameter time    | the time stamp to start from, e.g. of time_get_timestampl
     "! @parameter seconds | the number of whole seconds to add
     "! @parameter result  | the time stamp that many seconds later
@@ -1621,12 +1627,12 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE timestampl.
 
     "! Builds a timestamp from a date and a time in the time zone of the user.
-    "! Never raises: the return code of the conversion is not checked, so
-    "! an invalid date or time is not reported. time_stampl_from_tz
-    "! raises instead and takes the zone as a parameter.
+    "! Raises for a date or time that is no valid one and for a zone of
+    "! the user the system does not know. time_stampl_from_tz takes the
+    "! zone as a parameter.
     "! @parameter date   | the date as the user sees it: in SY-ZONLO, on ABAP Cloud in the time zone of the user
     "! @parameter time   | the time of day in the same zone
-    "! @parameter result | the UTC time stamp of that moment
+    "! @parameter result | the UTC time stamp of that moment; initial when date and time are both initial
     CLASS-METHODS time_get_stampl_by_date_time
       IMPORTING
         !date         TYPE d
@@ -1636,8 +1642,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Seconds between two timestamps.
     "! For an interval below a second use time_diff_milliseconds.
-    "! @parameter time_from | the time stamp to count from
-    "! @parameter time_to   | the time stamp to count to
+    "! Raises for a time stamp that is no valid point in time and for a
+    "! difference beyond the integer range (about 68 years).
+    "! @parameter time_from | the time stamp to count from; initial gives 0
+    "! @parameter time_to   | the time stamp to count to; initial gives 0
     "! @parameter result    | time_to minus time_from in whole seconds; negative when time_to lies before time_from
     CLASS-METHODS time_diff_seconds
       IMPORTING
@@ -1756,7 +1764,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter val     | the text
     "! @parameter sub     | the text to look for, as it is written - no pattern, upper and lower case differ
     "! @parameter new_val | what is put in its place; empty takes the occurrences out
-    "! @parameter result  | val as it is when sub does not occur
+    "! @parameter result  | val as it is when sub does not occur or is empty
     CLASS-METHODS c_replace_all
       IMPORTING
         val           TYPE clike
@@ -1878,7 +1886,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! One CSV cell: wrapped in double quotes when it carries the separator,
     "! a quote or a line break, quotes doubled.
     "! @parameter val       | the text of the cell
-    "! @parameter separator | the separator of the file the cell goes into; default `;`
+    "! @parameter separator | the separator of the file the cell goes into; default `;`. Empty: only a quote or a line break asks for quotes
     "! @parameter result    | the cell as it is written into the file; the text unchanged when it needs no quotes
     CLASS-METHODS csv_escape_cell
       IMPORTING
@@ -1945,9 +1953,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! One page of a table, with the total number of rows and pages
     "! @parameter tab         | the whole table; it is not changed
-    "! @parameter page        | the page number, counted from 1; 0 or a negative page returns all rows
+    "! @parameter page        | the page number, counted from 1; 0 or a negative page is an empty page
     "! @parameter page_size   | rows per page; 0 or a negative value puts all rows on one page
-    "! @parameter result      | a new table of the type of tab with the rows of the page; empty for a page behind the last one
+    "! @parameter result      | a new table of the type of tab with the rows of the page, always bound; empty for a page behind the last one and for a page below 1
     "! @parameter total_count | the number of rows of tab
     "! @parameter total_pages | the number of pages, the last one may be shorter; 0 for an empty table
     CLASS-METHODS itab_paginate
@@ -1982,7 +1990,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Number of rows per value of a field
     "! @parameter tab       | an internal table of structures
-    "! @parameter fieldname | the component name as the line type has it - it is not converted to upper case
+    "! @parameter fieldname | the component name, upper or lower case
     "! @parameter result    | n the value as text, v the number of rows with it, in the order the values first appear; empty for an unknown field
     CLASS-METHODS itab_count_by
       IMPORTING
@@ -2058,7 +2066,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! True if the text is a date of the calendar in the format named.
     "! Never raises: whatever cannot be read as a date in this format is
     "! abap_false.
-    "! @parameter val    | the date as text; written with separators, a day or a month may have one digit (`5.3.2024`)
+    "! @parameter val    | the date as text; with separators a day or a month may have one digit (`5.3.2024`), digits in one run are as many as the format has letters
     "! @parameter format | the pattern of Y, M and D in upper case, e.g. `DD.MM.YYYY` or `YYYYMMDD`; any other character is a separator
     "! @parameter result | abap_false for a day or a month the calendar does not have (30 February), for the year 0 and for a text that is no date
     CLASS-METHODS check_is_date_valid
@@ -3391,7 +3399,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! object_type `BUS2012` with a purchase order number. Commits the
     "! relationship (BINARY_RELATION_CREATE_COMMIT). Standard ABAP only.
     "! Raises when the document cannot be stored or cannot be linked to
-    "! the object. The document is stored in the SAPoffice root folder
+    "! the object - a document that is stored and cannot be linked is
+    "! deleted again. The document is stored in the SAPoffice root folder
     "! that SO_FOLDER_ROOT_ID_GET returns for region B.
     "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
     "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
@@ -3410,8 +3419,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! The GOS attachments of a business object. Standard ABAP only.
-    "! Never raises for an object without attachments: any error while
-    "! its links are read gives an empty result.
+    "! Never raises for an object without attachments: an exception the
+    "! link service raises while its links are read gives an empty
+    "! result. Raises when the link service cannot be called at all.
     "! @parameter object_type | the business object type, e.g. `BUS2012`; passed as given
     "! @parameter object_key  | the key of the object as GOS keeps it; passed as given, nothing is padded or converted
     "! @parameter result      | one row per attachment; a document that cannot be read comes with its doc_id only; empty when there is none
@@ -3632,10 +3642,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_field_diff.
     TYPES ty_t_field_diff TYPE STANDARD TABLE OF ty_s_field_diff WITH EMPTY KEY.
 
-    "! Components of two structures whose values differ, with the old and the new value
+    "! Components of two structures whose values differ, with the old and the new value.
+    "! Raises when old is an elementary value.
     "! @parameter old    | the structure before; its components are the ones compared
     "! @parameter new    | the structure after; a component it does not have is skipped
-    "! @parameter result | one row per differing component - fieldname, old_value and new_value as text; empty when none differs
+    "! @parameter result | one row per differing component - fieldname, old_value and new_value as text, both empty for a table, a structure and a reference; empty when none differs
     CLASS-METHODS data_diff
       IMPORTING
         old           TYPE any
@@ -3699,8 +3710,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Reads a value out of nested data by a path of component names (A-B-C)
     "! @parameter data   | the structure the path starts in
-    "! @parameter path   | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY; it has to end at an elementary value
-    "! @parameter result | the value as text; empty when a name of the path is no component
+    "! @parameter path   | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY
+    "! @parameter result | the value as text; empty when a name of the path is no component and when the path ends at a structure, a table or a reference
     CLASS-METHODS data_get_by_path
       IMPORTING
         data          TYPE any
@@ -3710,7 +3721,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Sets a value in nested data by a path of component names (A-B-C).
     "! Does nothing, and reports nothing, when a name of the path is no
-    "! component.
+    "! component. Raises when the value cannot be converted into the
+    "! component - letters for a number.
     "! @parameter path  | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY
     "! @parameter value | the new value as text; it is moved into the component with the usual conversion
     "! @parameter data  | the structure to change
@@ -4119,7 +4131,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Classes that implement an interface, optionally with their descriptions.
     "! On standard ABAP it never raises: the result is empty when the
     "! repository lookup fails, and a class whose description cannot be
-    "! read keeps its row with an empty description.
+    "! read keeps its row with an empty description. On ABAP Cloud it
+    "! raises when the XCO lookup fails.
     "! @parameter val              | the name of the interface; passed on as given, not converted to upper case
     "! @parameter read_description | abap_true also reads the description of each class - one repository read per class; abap_false leaves it empty
     "! @parameter result           | one row per class: classname and description; empty when no class implements the interface
@@ -4404,8 +4417,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       ty_t_dfies TYPE STANDARD TABLE OF ty_s_dfies WITH DEFAULT KEY.
 
     "! Runs the input conversion exit of a field (CONVERSION_EXIT_*_INPUT); no conversion on ABAP Cloud.
-    "! Raises when the exit refuses the value - without the message of
-    "! the exit. Reads TFDIR to see whether the exit exists.
+    "! Raises when the exit refuses the value - with the message of the
+    "! exit. Reads TFDIR to see whether the exit exists.
     "! @parameter name   | the field description; only its component convexit is read - the name of the exit, e.g. ALPHA
     "! @parameter val    | the value in the external format
     "! @parameter result | the converted value; not touched when the exit does not exist or on ABAP Cloud - val is not copied into it
@@ -4621,8 +4634,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Records the rows of a customizing table in a transport task.
     "! The key of a row is built from its key fields; a key field that is
     "! not of type C, N, D or T ends it with a generic *. Raises when the
-    "! task refuses the entries. A table without rows records nothing,
-    "! and on ABAP Cloud the method does nothing.
+    "! task refuses the entries. A table without rows records nothing.
+    "! Standard ABAP only.
     "! @parameter ir_data      | reference to a standard table with the rows of the table; MANDT of these rows is set to the current client
     "! @parameter iv_tabname   | the name of the table as it is written to E071 and E071K - it is not converted, so give it in upper case
     "! @parameter is_transport | only task is read: the task the keys are recorded on, e.g. a row of bus_tr_read
@@ -4653,7 +4666,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises when no search help is found for the field
     "! (F4IF_DETERMINE_SEARCHHELP) and when F4IF_SELECT_VALUES fails. Of
     "! a collective search help the first elementary one is read. A bound
-    "! mt_data is cleared and filled again.
+    "! mt_data is cleared and filled again. A list field without a data
+    "! element is a text column of its output length, one the hit list
+    "! does not describe is left out.
     "! @parameter iv_max_rows    | the most rows to read; 0 reads all
     "! @parameter ms_shlp        | the search help description; initial: determined from mv_table and mv_fname and returned, with the selections that were used
     "! @parameter mv_fname       | the name of the field the value help is for
@@ -4736,10 +4751,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         t_handle TYPE string_table.
 
     "! Application logs by object, subobject, external id, date and user.
-    "! On-premise an error of BAL_DB_SEARCH gives an empty result, as no
-    "! log does; on ABAP Cloud a failed search raises. There the days are
-    "! days in UTC, and a log whose header names no user passes the user
-    "! filter.
+    "! Raises when the search fails - on-premise also when no criterion
+    "! at all is given, BAL_DB_SEARCH takes no empty filter; no log found
+    "! is an empty result. On ABAP Cloud the days are days in UTC, and a
+    "! log whose header names no user passes the user filter.
     "! @parameter object    | the log object, compared exactly - no pattern; initial does not restrict (on-premise)
     "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
     "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
@@ -4774,8 +4789,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_msg.
 
     "! Deletes the logs of the object that are days old or older,
-    "! whatever their external id. Raises when the delete fails; no log
-    "! that old is no error.
+    "! whatever their external id. Raises when the search or the delete
+    "! fails; no log that old is no error.
     "! with_commit: COMMIT WORK after the delete (the default, as before
     "! the parameter existed) - that commits the caller's open work too.
     "! abap_false leaves the commit to the caller: a RAP handler must not
@@ -4825,9 +4840,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE i.
 
     "! Messages of the application logs of an object, subobject and external id.
-    "! Raises when the logs cannot be loaded. On-premise a message that
-    "! cannot be read is left out, and the logs this call loaded are
-    "! taken out of the memory of the session again.
+    "! Raises when the logs cannot be searched or loaded - on-premise
+    "! also when all three keys are initial, BAL_DB_SEARCH takes no empty
+    "! filter. On-premise a message that cannot be read is left out, and
+    "! the logs this call loaded are taken out of the memory of the
+    "! session again.
     "! @parameter object    | the log object, compared exactly; initial does not restrict (on-premise)
     "! @parameter subobject | the subobject, compared exactly; initial does not restrict (on-premise)
     "! @parameter id        | the external id of the log, compared exactly; initial does not restrict (on-premise)
@@ -4920,8 +4937,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! deletes nothing, never every log of the client. with_commit as in
     "! bal_create.
     "! On-premise one or two initial values do not restrict: an object
-    "! alone deletes every log of the object. Raises when the delete
-    "! fails; no matching log is no error.
+    "! alone deletes every log of the object. Raises when the search or
+    "! the delete fails; no matching log is no error.
     "! @parameter object      | the log object, compared exactly; initial does not restrict (on-premise)
     "! @parameter subobject   | the subobject, compared exactly; initial does not restrict (on-premise)
     "! @parameter id          | the external id of the log, compared exactly; initial does not restrict (on-premise)
@@ -4996,7 +5013,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Standard ABAP never raises. ABAP Cloud raises when the status
     "! cannot be read.
     "! @parameter trkorr | the number of the request or task
-    "! @parameter result | abap_true for status R on Standard ABAP; abap_false for every other status and for a request that does not exist
+    "! @parameter result | abap_true for status R or N on Standard ABAP; abap_false for every other status and for a request that does not exist
     CLASS-METHODS tr_is_released
       IMPORTING
         trkorr        TYPE clike
@@ -5332,7 +5349,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! unless given. On ABAP Cloud the lock is set to find out and
     "! released again - the owner is the user the failed enqueue names.
     "! @parameter val     | the name of the ENQUEUE_ module, upper or lower case
-    "! @parameter t_param | the key fields by name and value; names in upper case - on-premise another spelling counts as not given
+    "! @parameter t_param | the key fields by name and value; names in any case
     "! @parameter result  | the user name; empty when no lock entry matches or the lock entries cannot be read
     CLASS-METHODS lock_get_owner
       IMPORTING
@@ -5353,9 +5370,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Lock entries by locked table, user and client (SM12).
-    "! Raises when ENQUEUE_READ fails or cannot be called.
-    "! @parameter lock_object | the locked table (SEQG3-GNAME) rather than the name of the lock object, passed as given; initial: no restriction
-    "! @parameter user        | the user holding the lock, passed as given - not converted to upper case; initial: no restriction
+    "! Standard ABAP only. Raises on ABAP Cloud and when ENQUEUE_READ
+    "! fails or cannot be called.
+    "! @parameter lock_object | the locked table (SEQG3-GNAME) rather than the name of the lock object, upper or lower case; initial: no restriction
+    "! @parameter user        | the user holding the lock, upper or lower case; initial: no restriction
     "! @parameter client      | the client, three digits; initial: the current client
     "! @parameter result      | one row per lock entry - lock_object is the locked table, argument the lock argument; empty when there is none
     CLASS-METHODS lock_read
@@ -5378,10 +5396,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
-    "! Deletes lock entries as read by lock_read.
-    "! Never raises. The entries go to ENQUE_DELETE whoever holds them,
-    "! with CHECK_UPD_REQUESTS 0; the method makes no authorization check
-    "! of its own.
+    "! Deletes lock entries as read by lock_read. Standard ABAP only.
+    "! Raises on ABAP Cloud and nowhere else: a delete that fails
+    "! answers abap_false. The entries go to ENQUE_DELETE whoever holds
+    "! them, with CHECK_UPD_REQUESTS 0; the method makes no authorization
+    "! check of its own.
     "! @parameter t_lock | rows of lock_read, unchanged; date and time are not used
     "! @parameter result | abap_true when ENQUE_DELETE deleted them and for an empty t_lock; abap_false for every failure
     CLASS-METHODS lock_delete_entries
@@ -5481,7 +5500,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter v2     | the second variable; cut to 50 characters
     "! @parameter v3     | the third variable; cut to 50 characters
     "! @parameter v4     | the fourth variable; cut to 50 characters
-    "! @parameter langu  | the language as the one-character key sy-langu holds (`E`, `D`); initial reads the logon language
+    "! @parameter langu  | the one-character key sy-langu holds (`E`, `D`) or the two-letter ISO code (`EN`, `de`); initial or a code that is not known reads the logon language
     "! @parameter result | the text with the variables in their places; never empty
     CLASS-METHODS text_get
       IMPORTING
@@ -5518,7 +5537,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Also raises when to, cc and bcc hold no address at all. On-premise
     "! the mail is flagged to be sent immediately, and an attachment
     "! whose extension is missing or longer than 3 characters gets the
-    "! type BIN.
+    "! type BIN - its file name goes along in the header of the
+    "! attachment, so the recipient gets the file under its name.
     "! @parameter to          | the recipient addresses, separated by ; or , - may be empty when cc or bcc holds an address
     "! @parameter subject     | the subject; on-premise the document keeps 50 characters, a longer one goes on the mail where the release can
     "! @parameter body        | the text - plain text with a newline between its lines, or with html the HTML source
@@ -5527,7 +5547,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter with_commit | COMMIT WORK AND WAIT after sending on-premise - abap_false for a caller that must not commit; not used on ABAP Cloud
     "! @parameter cc          | the copy recipients, separated by ; or ,
     "! @parameter bcc         | the blind copy recipients, separated by ; or ,
-    "! @parameter attachments | per file name with its extension, content and mime_type; on-premise the extension gives the type, not mime_type
+    "! @parameter attachments | per file name with its extension, content and mime_type; on-premise the extension gives the type and the name the file name, mime_type is not used
     "! @parameter result      | on-premise what CL_BCS - SEND returns; on ABAP Cloud abap_false when a recipient came back with status E
     CLASS-METHODS mail_send
       IMPORTING
@@ -5546,9 +5566,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Starts a report as a background job and returns the name of the job.
     "! job_get_status needs its count as well, which job_submit returns.
     "! Works as job_submit with these four parameters. Raises when the
-    "! job cannot be opened, submitted or closed - and always on ABAP
-    "! Cloud, where job_submit needs a job template that this method
-    "! cannot pass.
+    "! job cannot be opened, submitted or closed. Standard ABAP only: an
+    "! application job of ABAP Cloud needs a job template, which
+    "! job_submit takes.
     "! @parameter report          | the report the job runs, passed as given
     "! @parameter variant         | the variant of the report; initial runs it without one
     "! @parameter start_immediate | abap_true (default) starts the job at once; abap_false only schedules it, without a start
@@ -5733,11 +5753,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Change documents of an object class and object id, with positions.
     "! Never raises for an object without a change in the interval: the
-    "! result is empty. Raises when the read itself fails - a failed read
-    "! is no empty history. Read only, and without an authorization check
-    "! of its own.
+    "! result is empty. Raises without an object id and when the read
+    "! itself fails - a failed read is no empty history. Read only, and
+    "! without an authorization check of its own.
     "! @parameter objectclass | the change document object (the object class), at most 15 characters, written as stored - it is not upper-cased
-    "! @parameter objectid    | the id of the changed object as the change document has it, at most 90 characters
+    "! @parameter objectid    | the id of the changed object as the change document has it, at most 90 characters; an empty one raises
     "! @parameter date_from   | the first day of change to read; default 19000101, everything from the start
     "! @parameter date_to     | the last day of change to read; default 99991231, everything up to now
     "! @parameter result      | one row per changed field with number, user, date, time, table, field, old and new value; empty when nothing changed
@@ -5756,7 +5776,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Reads through XCO and, when that fails, from the class source of
     "! the workbench (CL_OO_FACTORY). There the result has no METHOD and
     "! no ENDMETHOD line and is empty for a method the class does not
-    "! have.
+    "! have. Raises when neither of the two can read the class - a class
+    "! that does not exist, a system without CL_OO_FACTORY.
     "! @parameter iv_classname  | the name of the class, upper or lower case
     "! @parameter iv_methodname | the name of the method, upper or lower case
     "! @parameter result        | the lines of the method body; empty when the class source has no such method
@@ -5767,10 +5788,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Source of a method as one text, the first character of every line removed
+    "! Source of a method as one text, the comment character in the first column of a line removed
     "! @parameter iv_classname  | the name of the class, upper or lower case
     "! @parameter iv_methodname | the name of the method, upper or lower case
-    "! @parameter result        | every line without its first character and ended by a newline; empty when the method is not found
+    "! @parameter result        | every line ended by a newline, a comment line without its * or double quote in column 1; empty when the method is not found
     CLASS-METHODS source_get_method2
       IMPORTING
         iv_classname  TYPE clike
@@ -5780,14 +5801,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! The file types a code editor control knows.
     "! Never raises: the list is fixed in the code.
-    "! @parameter result | the names, e.g. abap, json, xml; every entry but the first has a leading blank
+    "! @parameter result | the names, e.g. abap, json, xml, without blanks around them
     CLASS-METHODS source_get_file_types
       RETURNING
         VALUE(result) TYPE string_table.
 
     "! Joins source lines to one text, the leading comment column removed.
     "! Never raises.
-    "! @parameter it_source | the source lines; the first character of every line is dropped, whatever it is
+    "! @parameter it_source | the source lines; a * or a double quote as the first character of a line is dropped, any other first character stays
     "! @parameter result    | every line ended by a newline; empty for no lines
     CLASS-METHODS source_method_to_file
       IMPORTING
@@ -5959,10 +5980,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! Adds working days (Monday to Friday) to a date.
-    "! Raises when calendar_id is given and days is not 0: no factory
-    "! calendar is read yet, a working day is every Monday to Friday and
-    "! public holidays count as working days.
-    "! @parameter date        | the date to start from; it is not counted and may be a weekend - a valid date, it is not checked
+    "! Raises for a date that is initial or not a day of the calendar
+    "! (20240230), and when calendar_id is given and days is not 0: no
+    "! factory calendar is read yet, a working day is every Monday to
+    "! Friday and public holidays count as working days.
+    "! @parameter date        | the date to start from; it is not counted and may be a weekend; an initial or invalid date raises
     "! @parameter days        | the working days to go; negative goes back, 0 returns the date unchanged, a weekend too
     "! @parameter calendar_id | leave it initial - any value raises, a factory calendar is not implemented yet
     "! @parameter result      | a Monday to Friday that many working days away; the date itself for days 0
@@ -6325,7 +6347,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! val up to the first occurrence of sub - val itself when sub does
     "! not occur (unlike substring_before( ), which answers empty then).
     "! @parameter val    | the text
-    "! @parameter sub    | the text to cut at, upper and lower case as written; it is not part of the result
+    "! @parameter sub    | the text to cut at, upper and lower case as written; it is not part of the result. Empty cuts nothing
     "! @parameter result | empty when val begins with sub
     CLASS-METHODS c_cut_at
       IMPORTING
@@ -6386,7 +6408,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (:443, :80) dropped too - so two spellings of one authority compare
     "! equal.
     "! Never raises. Userinfo in front of the host is not removed.
-    "! @parameter val    | an Origin or Referer URL with its scheme, or a bare Host value
+    "! @parameter val    | an Origin or Referer URL with its scheme, a protocol-relative one (//host/path), or a bare Host value
     "! @parameter result | host[:port] in lower case; empty for an empty val
     CLASS-METHODS url_get_authority
       IMPORTING
@@ -6399,7 +6421,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! mod_deflate writes into a tag (see the method).
     "! Never raises.
     "! @parameter if_none_match | the header as received: one tag, a list separated by commas, or *; a W/ in front of a tag is ignored
-    "! @parameter etag          | the current ETag with its quotes and without W/ in front
+    "! @parameter etag          | the current ETag with its quotes; a W/ in front is ignored here too
     "! @parameter result        | abap_true when one tag of the header matches; abap_false also when the header or the ETag is empty
     CLASS-METHODS http_check_etag_match
       IMPORTING
@@ -6409,8 +6431,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! True if the text matches the regular expression.
-    "! An invalid pattern raises - an exception of the system, not
-    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! Raises zabaputil_cx_util_util_error for an invalid pattern, and
     "! on ABAP Cloud when a PCRE expression cannot be created there.
     "! @parameter val    | the text; it has to match as a whole, not only a part of it
     "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
@@ -6423,8 +6444,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_bool.
 
     "! All matches of a regular expression in a text.
-    "! An invalid pattern raises - an exception of the system, not
-    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! Raises zabaputil_cx_util_util_error for an invalid pattern, and
     "! on ABAP Cloud when a PCRE expression cannot be created there.
     "! @parameter val    | the text to search in
     "! @parameter regex  | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
@@ -6437,12 +6457,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! Replaces every match of a regular expression.
-    "! An invalid pattern raises - an exception of the system, not
-    "! zabaputil_cx_util_util_error. Raises zabaputil_cx_util_util_error
+    "! Raises zabaputil_cx_util_util_error for an invalid pattern, and
     "! on ABAP Cloud when a PCRE expression cannot be created there.
     "! @parameter val     | the text
     "! @parameter regex   | the pattern - PCRE from release 7.55 on and on ABAP Cloud, POSIX on older releases
-    "! @parameter new_val | the replacement, put in as it is written - a reference to a group ($1) is not resolved; empty takes the matches out
+    "! @parameter new_val | the replacement, put in as it is written - a reference to a group ($1) is not resolved; empty takes the matches out. Pass a string when it ends in a blank
     "! @parameter result  | val as it is when nothing matches; a match of length zero is not replaced
     CLASS-METHODS regex_replace_all
       IMPORTING
@@ -6487,7 +6506,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! not convert back with uuid_conv_c22_to_c32, and the c22 of a c32 here
     "! differs from the kernel's for the same UUID - convert only between
     "! the forms of these two methods.
-    "! Raises INVALID_UUID_C32 when val is not 32 characters long.
+    "! Raises INVALID_UUID_C32 when val is not 32 characters long or
+    "! holds a character that is no hex digit.
     "! @parameter val    | the UUID as 32 hex digits, upper or lower case; blanks around it are cut off
     "! @parameter result | 22 characters
     CLASS-METHODS uuid_conv_c32_to_c22
@@ -6507,7 +6527,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Sum of a numeric field over all rows
+    "! Sum of a numeric field over all rows.
+    "! Raises for a value that is no number.
     "! @parameter tab       | an internal table of structures
     "! @parameter fieldname | the component name, upper or lower case; it has to hold numbers
     "! @parameter result    | the sum; 0 for an empty table and for a field the rows do not have
@@ -6529,7 +6550,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Sum of a numeric field per value of another field
+    "! Sum of a numeric field per value of another field.
+    "! Raises for a value of sum_by that is no number.
     "! @parameter tab      | an internal table of structures
     "! @parameter group_by | the component whose values form the groups, upper or lower case
     "! @parameter sum_by   | the numeric component to add up, upper or lower case
@@ -6738,10 +6760,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_terminal_info.
 
     "! Number of decimals of a currency.
-    "! Never raises: 2 for a currency without an entry, for an empty key
-    "! and when neither table can be read.
+    "! Never raises: 2 for a currency without an entry and for an empty
+    "! key. The answer of currency_get_decimals - where the table cannot
+    "! be read, the decimals of its built-in ISO 4217 list.
     "! @parameter val    | the currency key, upper or lower case
-    "! @parameter result | the decimals of TCURX, of I_Currency where TCURX cannot be read; 2 when the currency has no entry
+    "! @parameter result | the decimals of TCURX, of I_Currency on ABAP Cloud; 2 when the currency has no entry
     CLASS-METHODS cur_get_decimals
       IMPORTING
         val           TYPE clike
@@ -6923,7 +6946,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! timeout is set.
     "! @parameter url          | the absolute URL, with its query string
     "! @parameter body         | the request body as text
-    "! @parameter content_type | sent as content-type unless t_header has one (spelled content-type or Content-Type); empty sends none
+    "! @parameter content_type | sent as content-type unless t_header has one, in any spelling; empty sends none
     "! @parameter t_header     | request header fields, name in n and value in v; empty sends none but the content type
     "! @parameter result       | code and reason of the status and the body as text - an error status (404, 500) comes back here too
     CLASS-METHODS http_post
@@ -7640,7 +7663,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Milliseconds from time_from to time_to - two time_get_timestampl( )
     "! readings - negative when time_to lies before time_from, 0 when either
     "! is initial. Meant for intervals: one beyond the integer range (about
-    "! 24 days) raises a conversion overflow.
+    "! 24 days) raises a conversion overflow. Raises for a time stamp that
+    "! has not the 14 digits of YYYYMMDDhhmmss in front of its decimals.
     "! @parameter time_from | the first reading, a UTC time stamp; initial gives 0
     "! @parameter time_to   | the second reading, a UTC time stamp; initial gives 0
     "! @parameter result    | time_to minus time_from in whole milliseconds
@@ -7996,9 +8020,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the type a value help is looked up for: val itself, or the LOW
     "! component of a range table.
     "! The result is unbound, with no exception, for an internal table
-    "! whose line type is no structure.
+    "! whose line type is no structure or has no component LOW.
     "! @parameter val    | a single value, or a range table - an internal table whose rows have a component LOW
-    "! @parameter result | the descriptor of val, for a range table that of LOW; unbound for a table whose rows are no structure
+    "! @parameter result | the descriptor of val, for a range table that of LOW; unbound for a table whose rows are no structure or have no component LOW
     CLASS-METHODS rtti_get_value_descr
       IMPORTING
         val           TYPE any
@@ -8168,8 +8192,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now
     "! without one - UNIX time, the NumericDate of a token (`exp`, `iat`).
-    "! Never raises: a time stamp that is no valid point in time is not
-    "! refused and gives a number without meaning.
+    "! Raises for a time stamp that is no valid point in time.
     "! @parameter val    | a UTC time stamp in whole seconds; initial (the default): the current moment
     "! @parameter result | the seconds as a whole number, without fraction
     CLASS-METHODS time_get_unix_by_stamp
@@ -8331,7 +8354,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! A name as camelCase - from snake_case, kebab-case, words or
     "! UPPER_CASE; upper_first gives PascalCase. A word in mixed case keeps
-    "! its inner capitals (`userID` stays).
+    "! its inner capitals (`userID` stays); capitals the name starts with
+    "! are lowered as one abbreviation (`HTTPRequest` is `httpRequest`).
     "! A word in capitals only is taken in lower case first:
     "! `SALES_ORDER_ID` is `salesOrderId`.
     "! @parameter val         | the name; a word ends at a blank, `-`, `_` or `.`
@@ -8429,7 +8453,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! `UTF-16BE` (by the byte order mark), `US-ASCII`, and initial for
     "! bytes that are no UTF-8: a single-byte code page nobody can tell
     "! from another.
-    "! Never raises.
+    "! Never raises. UTF-16 without a mark is told by its zero bytes: one
+    "! in every pair of bytes, always in the same half - a text of the
+    "! Latin range.
     "! @parameter val    | the bytes of the file
     "! @parameter result | initial also for empty bytes; UTF-8 without a mark when a byte above 127 occurs and all bytes are valid UTF-8
     CLASS-METHODS file_detect_encoding
@@ -10084,12 +10110,30 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_s_http_response.
 
+    " the header fields of a request, the content type added unless
+    " t_header names one - in any spelling, a field name has no case
+    CLASS-METHODS http_header_with_type
+      IMPORTING
+        content_type  TYPE string
+        t_header      TYPE ty_t_name_value
+      RETURNING
+        VALUE(result) TYPE ty_t_name_value.
+
     CLASS-METHODS rtti_get_classes_intf_cloud
       IMPORTING
         val              TYPE clike
         read_description TYPE abap_bool DEFAULT abap_false
       RETURNING
         VALUE(result)    TYPE ty_t_classes.
+
+    "! The type of a column of the hit list of a search help: the data
+    "! element of the field, and a text of the output length for a field
+    "! that has none - the records hold every value as text of that length.
+    CLASS-METHODS bus_search_help_field_type
+      IMPORTING
+        val           TYPE ty_s_dfies_2
+      RETURNING
+        VALUE(result) TYPE REF TO cl_abap_datadescr.
 
     CLASS-METHODS rtti_get_classes_intf_std
       IMPORTING
@@ -10425,7 +10469,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         second_db_connection TYPE abap_bool.
 
     " the headers (BALHDR_T) BAL_DB_SEARCH finds for a BAL_S_LFIL filter -
-    " unbound when none matches
+    " unbound when none matches (LOG_NOT_FOUND); every other failure of the
+    " search raises
     CLASS-METHODS bal_std_search
       IMPORTING
         filter        TYPE any
@@ -10530,7 +10575,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE ty_t_msg.
 
-    " a timestamp as seconds since 1970-01-01 - see time_diff_milliseconds
+    " a timestamp as seconds since 1970-01-01 - see time_diff_milliseconds;
+    " raises for one that has not 14 digits in front of the decimals
     CLASS-METHODS time_get_seconds
       IMPORTING
         !time         TYPE timestampl
@@ -11370,6 +11416,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD filter_update_tokens.
 
     result = val.
+    " an entry that is not there cannot be updated: the exception of this
+    " catalog, not CX_SY_ITAB_LINE_NOT_FOUND of the table expression
+    IF NOT line_exists( result[ name = name ] ).
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |FILTER_UPDATE_TOKENS: the filter has no entry { name }|.
+    ENDIF.
     DATA(lr_filter) = REF #( result[ name = name ] ).
     LOOP AT lr_filter->t_token_removed INTO DATA(ls_token).
       DELETE lr_filter->t_token WHERE key = ls_token-key.
@@ -11552,12 +11605,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         lv_whole_row = rtti_check_printable( <row> ).
       ENDIF.
     ELSE.
+      DATA(lv_known) = abap_false.
       LOOP AT fields REFERENCE INTO DATA(lr_field).
-        ASSIGN COMPONENT lr_field->* OF STRUCTURE <row> TO <field>.
-        IF sy-subrc = 0 AND rtti_check_printable( <field> ) = abap_true.
-          INSERT lr_field->* INTO TABLE lt_name.
+        " a component name is upper case, whatever the caller wrote
+        DATA(lv_name) = to_upper( lr_field->* ).
+        ASSIGN COMPONENT lv_name OF STRUCTURE <row> TO <field>.
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        lv_known = abap_true.
+        IF rtti_check_printable( <field> ) = abap_true.
+          INSERT lv_name INTO TABLE lt_name.
         ENDIF.
       ENDLOOP.
+      " none of the names is a component: a filter on nothing, as in
+      " itab_filter_by_t_range - a mistyped name must not empty the table
+      IF lv_known = abap_false.
+        RETURN.
+      ENDIF.
     ENDIF.
 
     " the matching rows go into a copy - a DELETE ... INDEX per dropped row
@@ -11883,6 +11948,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD rtti_get_intfname_by_ref.
 
     DATA(rtti) = cl_abap_typedescr=>describe_by_data( in  ).
+    " a value that is no reference is typed with no interface - an empty
+    " name, as for a reference to a class, not a failing cast
+    IF rtti->kind <> cl_abap_typedescr=>kind_ref.
+      RETURN.
+    ENDIF.
     DATA(ref) = CAST cl_abap_refdescr( rtti ).
     DATA(name) = ref->get_referenced_type( )->absolute_name.
     result = substring_after( val = name
@@ -12018,14 +12088,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ENDIF.
     ENDIF.
 
-    CASE lo_type->kind.
-      WHEN cl_abap_typedescr=>kind_struct.
-        lo_struct = CAST #( lo_type ).
-      WHEN cl_abap_typedescr=>kind_table.
-        lo_struct = CAST #( CAST cl_abap_tabledescr( lo_type )->get_table_line_type( ) ).
-      WHEN OTHERS.
-        lo_struct ?= lo_type.
-    ENDCASE.
+    " a scalar, a table of scalars and a reference to one have no
+    " components: the failing cast leaves as the exception of this catalog,
+    " not as CX_SY_MOVE_CAST_ERROR
+    TRY.
+        CASE lo_type->kind.
+          WHEN cl_abap_typedescr=>kind_struct.
+            lo_struct = CAST #( lo_type ).
+          WHEN cl_abap_typedescr=>kind_table.
+            lo_struct = CAST #( CAST cl_abap_tabledescr( lo_type )->get_table_line_type( ) ).
+          WHEN OTHERS.
+            lo_struct ?= lo_type.
+        ENDCASE.
+      CATCH cx_sy_move_cast_error INTO DATA(lx_cast).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = `RTTI_GET_T_ATTRI_BY_ANY: val is no structure and no table of structures`
+            previous = lx_cast.
+    ENDTRY.
 
     " descriptor instances are singletons per type, so the identity check
     " guards against absolute names reused by other (local/anonymous) types
@@ -12057,7 +12137,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     TRY.
 
-        cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = CONV string( rollname )
+        " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+        cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = to_upper( rollname )
                                              RECEIVING  p_descr_ref    = DATA(typedescr)
                                              EXCEPTIONS type_not_found = 1
                                                         OTHERS         = 2 ).
@@ -12092,8 +12173,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
           WHEN typedesc->kind_ref.
 
+            " an unbound reference leaves the symbol unassigned, and handing
+            " that on is GETWA_NOT_ASSIGNED - a dump the CATCH does not see
+            UNASSIGN <table>.
             ASSIGN table->* TO <table>.
-            result = rtti_tab_get_relative_name( <table> ).
+            IF <table> IS ASSIGNED.
+              result = rtti_tab_get_relative_name( <table> ).
+            ENDIF.
 
         ENDCASE.
       CATCH cx_root ##NO_HANDLER.
@@ -12201,7 +12287,18 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             error_message = 1
             OTHERS        = 2.
         IF sy-subrc <> 0.
-          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error.
+          " the message of the exit, as conv_exit passes it on: MESSAGE ...
+          " RAISING and a plain MESSAGE TYPE E both leave it in sy-msg*
+          DATA lv_message TYPE string.
+          IF sy-msgid IS NOT INITIAL.
+            MESSAGE ID sy-msgid TYPE `E` NUMBER sy-msgno
+                    WITH sy-msgv1 sy-msgv2 sy-msgv3 sy-msgv4 INTO lv_message.
+          ELSE.
+            lv_message = |{ conex } failed|.
+          ENDIF.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = lv_message.
         ENDIF.
 
       ENDIF.
@@ -12269,12 +12366,22 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_get_text_by_stampl.
 
+    CONSTANTS lc_probe TYPE timestamp VALUE '20000101120000'.
     DATA lv_zone TYPE c LENGTH 6.
 
     IF time_zone IS INITIAL.
       result = |{ val TIMESTAMP = ISO }|.
     ELSE.
       lv_zone = time_check_zone( time_zone ).
+      " a key of six characters or less that the system does not know: asked
+      " with a fixed time stamp, so that 8 can only mean the zone (TTZZ) and
+      " an initial val is rendered as before
+      CONVERT TIME STAMP lc_probe TIME ZONE lv_zone INTO DATE DATA(lv_date) TIME DATA(lv_time).
+      IF sy-subrc >= 8.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |TIME_GET_TEXT_BY_STAMPL: { lv_zone } is no time zone the system knows (TTZZ, sy-subrc { sy-subrc })|.
+      ENDIF.
       result = |{ val TIMESTAMP = ISO TIMEZONE = lv_zone }|.
     ENDIF.
 
@@ -12286,8 +12393,19 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_get_date_by_stampl.
     DATA lv_tz TYPE c LENGTH 6.
+    " no time stamp is no date - and no error
+    IF val IS INITIAL.
+      RETURN.
+    ENDIF.
     lv_tz = time_get_zone_local( ).
+    " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: the time
+    " stamp is no valid one - as time_stampl_to_tz
     CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE result TIME DATA(lv_dummy).
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_DATE_BY_STAMPL: { val } cannot be converted to time zone { lv_tz } (sy-subrc { sy-subrc })|.
+    ENDIF.
   ENDMETHOD.
 
   METHOD time_get_timestamp.
@@ -12300,14 +12418,32 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_get_time_by_stampl.
     DATA lv_tz TYPE c LENGTH 6.
+    " no time stamp is no time - and no error
+    IF val IS INITIAL.
+      RETURN.
+    ENDIF.
     lv_tz = time_get_zone_local( ).
+    " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: the time
+    " stamp is no valid one - as time_stampl_to_tz
     CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE DATA(lv_dummy) TIME result.
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_TIME_BY_STAMPL: { val } cannot be converted to time zone { lv_tz } (sy-subrc { sy-subrc })|.
+    ENDIF.
   ENDMETHOD.
 
   METHOD time_subtract_seconds.
 
-    result = cl_abap_tstmp=>subtractsecs( tstmp = time
-                                          secs  = seconds ).
+    TRY.
+        result = cl_abap_tstmp=>subtractsecs( tstmp = time
+                                              secs  = seconds ).
+      CATCH cx_root INTO DATA(lx_root).
+        " what the class raises for a time stamp that is none
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -12373,6 +12509,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     IF lv_search CS `?`.
       lv_search = substring_after( val = lv_search
                                    sub = `?` ).
+    ENDIF.
+    " the fragment behind the query is no part of it (RFC 3986) - it stayed
+    " in the value of the last parameter. Cut behind the `?`, not in front:
+    " a launchpad intent (`#Object-action?p=v`) carries its query in the hash
+    IF lv_search CS `#`.
+      lv_search = substring_before( val = lv_search
+                                    sub = `#` ).
     ENDIF.
 
     " The FLP packs the target's own parameters into ONE value,
@@ -12497,12 +12640,21 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       DATA srtti TYPE REF TO object.
       DATA(lv_classname) = `ZCL_SRTTI_TYPEDESCR`.
-      CALL METHOD (lv_classname)=>(`CREATE_BY_DATA_OBJECT`)
-        EXPORTING
-          data_object = data
-        RECEIVING
-          srtti       = srtti.
-      CALL TRANSFORMATION id SOURCE srtti = srtti dobj = data RESULT XML result.
+      " as the branch below: an error of the dynamic call or of the
+      " transformation left this method, which declares none, unwrapped
+      TRY.
+          CALL METHOD (lv_classname)=>(`CREATE_BY_DATA_OBJECT`)
+            EXPORTING
+              data_object = data
+            RECEIVING
+              srtti       = srtti.
+          CALL TRANSFORMATION id SOURCE srtti = srtti dobj = data RESULT XML result.
+        CATCH cx_root INTO DATA(lx_installed).
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val      = `UNSUPPORTED_FEATURE`
+              previous = lx_installed.
+      ENDTRY.
 
     ELSE.
 
@@ -12550,6 +12702,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD x_get_last_t100.
 
+    " no exception, no text - x->previous of a reference that is not bound
+    " is a CX_SY_REF_IS_INITIAL outside any TRY
+    IF val IS NOT BOUND.
+      RETURN.
+    ENDIF.
+
     DATA(x) = val.
     DO.
 
@@ -12577,6 +12735,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA lo_obj    TYPE REF TO cl_abap_typedescr.
     DATA lo_struct TYPE REF TO cl_abap_structdescr.
+    DATA lv_name   TYPE string.
 
     IF table_name IS INITIAL.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -12584,7 +12743,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           val = `TABLE_NAME_INITIAL_ERROR`.
     ENDIF.
 
-    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = table_name
+    " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+    lv_name = table_name.
+    lv_name = to_upper( lv_name ).
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_name
                                          RECEIVING  p_descr_ref    = lo_obj
                                          EXCEPTIONS type_not_found = 1
                                                     OTHERS         = 2 ).
@@ -13403,8 +13565,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD ui5_get_msg_type.
 
     " A (abort) and X (exit) are the two SAP message types above E - a
-    " BAPIRET2 or SYMSG row of either is an error, never an information
-    CASE val.
+    " BAPIRET2 or SYMSG row of either is an error, never an information.
+    " Upper-cased and trimmed as msg_get_type_rank does: a lower case `e`
+    " was an information
+    CASE to_upper( c_trim( CONV string( val ) ) ).
       WHEN `E` OR `A` OR `X`.
         result = cs_ui5_msg_type-e.
       WHEN `S`.
@@ -13722,6 +13886,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lo_type      TYPE REF TO cl_abap_typedescr.
     DATA lv_length    TYPE i.
     DATA lv_type      TYPE string.
+    " described by a variable: the one way to the type that every release
+    " and the transpiled runtime have
+    DATA lv_decfloat34 TYPE decfloat34.
 
     IF NOT line_exists( val[ id = id ] ).
       result = cl_abap_elemdescr=>get_string( ).
@@ -13806,8 +13973,29 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             result = cl_abap_elemdescr=>get_t( ).
           WHEN `F`.
             result = cl_abap_elemdescr=>get_f( ).
-          WHEN `I` OR `INT1` OR `INT2` OR `INT8`.
+          WHEN `I`.
             result = cl_abap_elemdescr=>get_i( ).
+          " the types rtti_get_t_type_node_by_name writes come back as they
+          " were read - DECFLOAT34 was a STRING here, the integers an I.
+          " DECFLOAT16 stays a STRING: the transpiled runtime has no
+          " description of that type, and every way to one ends the run there
+          WHEN `DECFLOAT34`.
+            result ?= cl_abap_typedescr=>describe_by_data( lv_decfloat34 ).
+          WHEN `INT1` OR `INT2` OR `INT8` OR `UTCLONG`.
+            " cl_abap_elemdescr has no getter for these on every release:
+            " described by their name. Where the system does not know the
+            " name, the integers are an I and UTCLONG a STRING, as before
+            cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_type
+                                                 RECEIVING  p_descr_ref    = lo_type
+                                                 EXCEPTIONS type_not_found = 1
+                                                            OTHERS         = 2 ).
+            IF sy-subrc = 0 AND lo_type IS BOUND AND lo_type->kind = cl_abap_typedescr=>kind_elem.
+              result ?= lo_type.
+            ELSEIF lv_type = `UTCLONG`.
+              result = cl_abap_elemdescr=>get_string( ).
+            ELSE.
+              result = cl_abap_elemdescr=>get_i( ).
+            ENDIF.
           WHEN `XSTRING`.
             result = cl_abap_elemdescr=>get_xstring( ).
           WHEN OTHERS.
@@ -13826,7 +14014,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    lv_name = val.
+    " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+    lv_name = to_upper( val ).
     " the non-functional form: an unknown name comes back as sy-subrc,
     " where the functional one ends in a classic exception
     cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_name
@@ -13842,7 +14031,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " name ends in a short dump no CATCH stops - so it is handled here and
     " the caller gets an unbound reference instead
     DATA lo_type TYPE REF TO cl_abap_typedescr.
-    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = val
+    " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = to_upper( val )
                                          RECEIVING  p_descr_ref    = lo_type
                                          EXCEPTIONS type_not_found = 1
                                                     OTHERS         = 2 ).
@@ -13869,9 +14059,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD msg_get_collect.
 
-    result = concat_lines_of(
-      table = VALUE string_table( FOR <r> IN msg_get_t( val = val val2 = val2 ) ( |- { <r>-text }| ) )
-      sep   = cv_char_util_newline ).
+    DATA lt_line TYPE string_table.
+
+    " a message without a text is left out, as msg_get_texts and
+    " ui5_get_msg_t leave it out - it was a line of `- ` only
+    DATA(lt_msg) = msg_get_t( val  = val
+                              val2 = val2 ).
+    LOOP AT lt_msg INTO DATA(ls_msg) WHERE text IS NOT INITIAL.
+      INSERT |- { ls_msg-text }| INTO TABLE lt_line.
+    ENDLOOP.
+    result = concat_lines_of( table = lt_line
+                              sep   = cv_char_util_newline ).
 
   ENDMETHOD.
 
@@ -13883,7 +14081,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD rtti_get_ddic_type_name.
 
-    result = substring_after( val = CAST cl_abap_elemdescr( type )->absolute_name
+    " no description and one that is not elementary name no data element:
+    " an empty name, as rtti_get_ddic_name gives it - the cast and the
+    " dereference failed with exceptions of the runtime
+    IF type IS NOT BOUND OR type->kind <> cl_abap_typedescr=>kind_elem.
+      RETURN.
+    ENDIF.
+    result = substring_after( val = type->absolute_name
                               sub = `\TYPE=` ).
 
   ENDMETHOD.
@@ -14139,24 +14343,54 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD time_add_seconds.
 
-    result = cl_abap_tstmp=>add( tstmp = time
-                                 secs  = seconds ).
+    TRY.
+        result = cl_abap_tstmp=>add( tstmp = time
+                                     secs  = seconds ).
+      CATCH cx_root INTO DATA(lx_root).
+        " what the class raises for a time stamp that is none
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
 
   ENDMETHOD.
 
   METHOD time_get_stampl_by_date_time.
 
     DATA lv_tz TYPE c LENGTH 6.
+    " no date and no time is no time stamp - and no error
+    IF date IS INITIAL AND time IS INITIAL.
+      RETURN.
+    ENDIF.
     lv_tz = time_get_zone_local( ).
+    " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: date or time
+    " is no valid one - as time_stampl_from_tz
     CONVERT DATE date TIME time INTO TIME STAMP result TIME ZONE lv_tz.
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_STAMPL_BY_DATE_TIME: { date } { time } cannot be converted from time zone { lv_tz } (sy-subrc { sy-subrc })|.
+    ENDIF.
 
   ENDMETHOD.
 
   METHOD time_diff_seconds.
 
-    DATA(lv_diff) = cl_abap_tstmp=>subtract( tstmp1 = time_to
-                                              tstmp2 = time_from ).
-    result = lv_diff.
+    " as time_diff_milliseconds: nothing to count from or to is 0
+    IF time_from IS INITIAL OR time_to IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    TRY.
+        DATA(lv_diff) = cl_abap_tstmp=>subtract( tstmp1 = time_to
+                                                  tstmp2 = time_from ).
+        result = lv_diff.
+      CATCH cx_root INTO DATA(lx_root).
+        " a time stamp that is none, or more seconds than an integer holds
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            previous = lx_root.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -15084,6 +15318,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD c_replace_all.
 
     result = val.
+    " nothing to look for: replace( ) raises CX_SY_STRG_PAR_VAL for an empty sub
+    IF strlen( sub ) = 0.
+      RETURN.
+    ENDIF.
     result = replace( val = result sub = sub with = new_val occ = 0 ).
 
   ENDMETHOD.
@@ -15661,6 +15899,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_from) = ( page - 1 ) * page_size + 1.
     DATA(lv_to)   = page * page_size.
 
+    " there is no page 0 and none behind the one page of a page size of 0:
+    " an empty page, where itab_slice reads a last index of 0 or less as
+    " "to the end" and gave the whole table
+    IF page < 1 OR ( page_size <= 0 AND page > 1 ).
+      lv_from = total_count + 1.
+      lv_to   = total_count + 1.
+    ENDIF.
+
     result = itab_slice( tab  = tab
                          from = lv_from
                          to   = lv_to ).
@@ -15696,9 +15942,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lt_count TYPE HASHED TABLE OF ty_s_count WITH UNIQUE KEY n.
     " the values in the order they first came, which is the order of result
     DATA lt_order TYPE string_table.
+    " upper case, as itab_sum_by, itab_distinct and itab_group_sum_by take it
+    DATA(lv_fieldname) = to_upper( fieldname ).
 
     LOOP AT tab ASSIGNING <row>.
-      ASSIGN COMPONENT fieldname OF STRUCTURE <row> TO <field>.
+      ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO <field>.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
@@ -15806,6 +16054,25 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_month TYPE i.
     DATA lv_day   TYPE i.
     DATA lv_max   TYPE i.
+    DATA lv_fmt   TYPE string.
+
+    " digits written in one run are the date and nothing else: one digit
+    " more than the format has letters (`202403151` for YYYYMMDD) is no
+    " date. conv_string_to_date reads the first eight and drops the rest,
+    " as it does with a time behind a date
+    lv_str = condense( CONV string( val ) ).
+    IF lv_str IS NOT INITIAL AND lv_str CO `0123456789`.
+      lv_fmt = format.
+      lv_max = count( val = lv_fmt
+                      sub = `Y` )
+             + count( val = lv_fmt
+                      sub = `M` )
+             + count( val = lv_fmt
+                      sub = `D` ).
+      IF strlen( lv_str ) > lv_max.
+        RETURN.
+      ENDIF.
+    ENDIF.
 
     TRY.
         lv_date = conv_string_to_date( val    = val
@@ -15921,6 +16188,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     FIELD-SYMBOLS <old_field> TYPE any.
     FIELD-SYMBOLS <new_field> TYPE any.
+    DATA ls_diff TYPE ty_s_field_diff.
 
     DATA(lt_comps) = rtti_get_t_attri_by_any( old ).
 
@@ -15934,9 +16202,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       IF <old_field> <> <new_field>.
-        INSERT VALUE #( fieldname = lr_comp->name
-                        old_value = |{ <old_field> }|
-                        new_value = |{ <new_field> }| ) INTO TABLE result.
+        " a table, a structure and a reference have no text, and in a string
+        " template they are a runtime error: the row names the component
+        CLEAR ls_diff.
+        ls_diff-fieldname = lr_comp->name.
+        IF cl_abap_typedescr=>describe_by_data( <old_field> )->kind = cl_abap_typedescr=>kind_elem.
+          ls_diff-old_value = |{ <old_field> }|.
+        ENDIF.
+        IF cl_abap_typedescr=>describe_by_data( <new_field> )->kind = cl_abap_typedescr=>kind_elem.
+          ls_diff-new_value = |{ <new_field> }|.
+        ENDIF.
+        INSERT ls_diff INTO TABLE result.
       ENDIF.
     ENDLOOP.
 
@@ -16020,7 +16296,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ASSIGN <field> TO <current>.
     ENDLOOP.
 
-    result = |{ <current> }|.
+    " a path that ends at a structure, a table or a reference - and an empty
+    " path, which ends at data itself - has no text, and none of them can
+    " go into a string template
+    IF cl_abap_typedescr=>describe_by_data( <current> )->kind = cl_abap_typedescr=>kind_elem.
+      result = |{ <current> }|.
+    ENDIF.
 
   ENDMETHOD.
 
@@ -16044,7 +16325,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         RETURN.
       ENDIF.
       IF sy-tabix = lv_last_idx.
-        <field> = value.
+        " a text the component does not take (letters for a number) is a
+        " conversion error of the runtime - it leaves as the exception of
+        " this catalog
+        TRY.
+            <field> = value.
+          CATCH cx_root INTO DATA(lx_error).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val      = |DATA_SET_BY_PATH: { path } does not take the value: { lx_error->get_text( ) }|
+                previous = lx_error.
+        ENDTRY.
       ELSE.
         ASSIGN <field> TO <current>.
       ENDIF.
@@ -16453,11 +16744,20 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ls_clskey-clsname = val.
 
     xco_cp_abap = `XCO_CP_ABAP`.
-    CALL METHOD (xco_cp_abap)=>interface
-      EXPORTING
-        iv_name      = ls_clskey-clsname
-      RECEIVING
-        ro_interface = obj.
+    " what XCO raises leaves as the exception of this catalog - and not as
+    " an empty list, which the caller reads as "nobody implements it"
+    TRY.
+        CALL METHOD (xco_cp_abap)=>interface
+          EXPORTING
+            iv_name      = ls_clskey-clsname
+          RECEIVING
+            ro_interface = obj.
+      CATCH cx_root INTO DATA(lx_error).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
     " an XCO object without the attribute knows no implementations: the
     " answer is the empty list the on-prem twin gives for an interface
@@ -16482,9 +16782,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
     obj = <any>.
 
-    CALL METHOD obj->(`IF_XCO_INTF_IMPLEMENTATIONS~GET_NAMES`)
-      RECEIVING
-        rt_names = lt_implementation_names.
+    TRY.
+        CALL METHOD obj->(`IF_XCO_INTF_IMPLEMENTATIONS~GET_NAMES`)
+          RECEIVING
+            rt_names = lt_implementation_names.
+      CATCH cx_root INTO lx_error.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
     LOOP AT lt_implementation_names INTO implementation_name.
 
@@ -17914,6 +18221,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     TRY.
         TRY.
+            " XCO takes the name of a database table, 16 characters. A longer
+            " name is none, and cut to 16 it would ask for another object -
+            " so it goes the way of the RTTI below, under its whole name
+            IF strlen( tabname ) > 16.
+              RAISE EXCEPTION TYPE cx_sy_dyn_call_illegal_class.
+            ENDIF.
             DATA(lv_method2) = `XCO_CP_ABAP_DICTIONARY`.
             CALL METHOD (lv_method2)=>(`DATABASE_TABLE`)
               EXPORTING
@@ -17935,7 +18248,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ASSIGN lr_ddfields->* TO <ddfields>.
             ASSERT sy-subrc = 0.
             <ddfields> = CAST cl_abap_structdescr( rtti_describe_by_name(
-              lv_tabname ) )->get_ddic_field_list( ).
+              tabname ) )->get_ddic_field_list( ).
             LOOP AT <ddfields> ASSIGNING <any>.
               ASSIGN COMPONENT `KEYFLAG` OF STRUCTURE <any> TO <field>.
               IF sy-subrc <> 0 OR <field> <> abap_true.
@@ -18098,6 +18411,26 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       CATCH cx_sy_dynamic_osql_error.
         CLEAR result.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD bus_search_help_field_type.
+
+    DATA lv_length TYPE i.
+
+    IF val-rollname IS NOT INITIAL.
+      result ?= rtti_describe_by_name( val-rollname ).
+      RETURN.
+    ENDIF.
+
+    " no data element (a field typed directly): an empty name is no type,
+    " and the lookup raised "Type not found" for the whole value help
+    lv_length = val-outputlen.
+    IF lv_length > 0.
+      result = cl_abap_elemdescr=>get_c( lv_length ).
+    ELSE.
+      result = cl_abap_elemdescr=>get_string( ).
+    ENDIF.
 
   ENDMETHOD.
 
@@ -18275,8 +18608,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       DATA(descption) = VALUE #( mt_result_desc[ fieldname = field_props-fieldname ] OPTIONAL ).
 
-      ls_comp-name  = descption-fieldname.
-      ls_comp-type ?= rtti_describe_by_name( descption-rollname ).
+      " a list field the hit list does not describe has no column in the
+      " records: no component - one without a name cannot be created
+      IF descption-fieldname IS INITIAL.
+        CONTINUE.
+      ENDIF.
+
+      ls_comp-name = descption-fieldname.
+      ls_comp-type = bus_search_help_field_type( descption ).
       INSERT ls_comp INTO TABLE lt_comps.
 
     ENDLOOP.
@@ -18461,6 +18800,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD bus_tr_add.
+    " E071 / E071K and the TR_ modules are not there on ABAP Cloud: the
+    " call came back without recording anything and the caller took the
+    " entries for recorded - it raises, as tr_add_table_keys does
+    x_raise_on_cloud( `bus_tr_add` ).
+
     IF check_abap_cloud( ).
 
     ELSE.
@@ -19393,8 +19737,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           IF expiry_date IS NOT INITIAL.
             ASSIGN COMPONENT `ALDATE_DEL` OF STRUCTURE <log> TO <comp>.
             <comp> = expiry_date.
+            " DEL_BEFORE is "keep log until expiry date" (X: not before),
+            " whatever its name suggests - the flag goes over as it is, as
+            " CL_BALI_HEADER_SETTER-SET_EXPIRY takes it on ABAP Cloud
             ASSIGN COMPONENT `DEL_BEFORE` OF STRUCTURE <log> TO <comp>.
-            <comp> = xsdbool( keep_until_expiry = abap_false ).
+            <comp> = keep_until_expiry.
           ENDIF.
 
           CREATE DATA lr_handle TYPE ('BALLOGHNDL').
@@ -19913,7 +20260,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           FROM (lv_tab)
           WHERE (lv_where)
           INTO @lv_status.
-        result = xsdbool( lv_status = `R` ).
+        " R released, N released with import protection for repaired
+        " objects - N read as not released
+        result = xsdbool( lv_status = `R` OR lv_status = `N` ).
       CATCH cx_root.
         result = abap_false.
     ENDTRY.
@@ -21051,14 +21400,28 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_fm = `BAL_DB_SEARCH`.
     CALL FUNCTION lv_fm
       EXPORTING
-        i_s_log_filter = filter
+        i_s_log_filter     = filter
       IMPORTING
-        e_t_log_header = <headers>
+        e_t_log_header     = <headers>
       EXCEPTIONS
-        error_message  = 2
-        OTHERS         = 1.
-    " LOG_NOT_FOUND: nothing matches the filter
-    IF sy-subrc <> 0 OR <headers> IS INITIAL.
+        log_not_found      = 1
+        no_filter_criteria = 2
+        error_message      = 3
+        OTHERS             = 4.
+    DATA(lv_subrc) = sy-subrc.
+    " LOG_NOT_FOUND: nothing matches the filter. Every other failure is a
+    " search that was not made - it read as "no log", and a delete then
+    " deleted nothing without a word
+    IF lv_subrc = 2.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `BAL_DB_SEARCH failed: no filter criteria - give an object, a subobject, an id, a date or a user`.
+    ELSEIF lv_subrc > 2.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |BAL_DB_SEARCH failed (sy-subrc { lv_subrc })|.
+    ENDIF.
+    IF lv_subrc <> 0 OR <headers> IS INITIAL.
       CLEAR result.
     ENDIF.
 
@@ -21325,8 +21688,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           DATA(lo_type) = cl_abap_typedescr=>describe_by_data( <value> ).
           DATA(lv_width) = lo_type->length / cv_char_util_charsize.
           DATA(lv_given) = abap_false.
-          LOOP AT t_param INTO DATA(ls_param)
-               WHERE name = ls_arg_param-parameter.
+          LOOP AT t_param INTO DATA(ls_param).
+            " names in any case, as lock_call_function takes them - a
+            " lower-case name counted as not given and matched any value
+            IF c_trim_upper( ls_param-name ) <> ls_arg_param-parameter.
+              CONTINUE.
+            ENDIF.
             <value> = ls_param-value.
             lv_given = abap_true.
             EXIT.
@@ -21426,6 +21793,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_function   TYPE string.
     DATA ls_lock       TYPE ty_s_lock.
 
+    x_raise_on_cloud( `lock_read` ).
+
     TRY.
         CREATE DATA lr_enq TYPE STANDARD TABLE OF (`SEQG3`).
         ASSIGN lr_enq->* TO <lt_enq>.
@@ -21435,8 +21804,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ELSE.
           lv_client = client.
         ENDIF.
-        lv_name  = lock_object.
-        lv_uname = user.
+        " table and user names are upper case in the lock table - a name
+        " given in lower case found no entry
+        lv_name  = to_upper( lock_object ).
+        lv_uname = to_upper( user ).
 
         ls_param-name = `GCLIENT`.
         ls_param-kind = abap_func_exporting.
@@ -21579,6 +21950,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lt_exception  TYPE abap_func_excpbind_tab.
     DATA ls_exception  TYPE abap_func_excpbind.
     DATA lv_function   TYPE string.
+
+    " the lock table is not there on ABAP Cloud: abap_false read as
+    " "ENQUE_DELETE refused them"
+    x_raise_on_cloud( `lock_delete_entries` ).
 
     TRY.
         CREATE DATA lr_enq TYPE STANDARD TABLE OF (`SEQG3`).
@@ -21781,7 +22156,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_msgv2 = v2.
     lv_msgv3 = v3.
     lv_msgv4 = v4.
-    lv_langu = langu.
+    " a two-letter ISO code is the SAP key first: moved as it is, `ES` was
+    " cut to `E` and read the English text
+    lv_langu = sys_langu( langu ).
 
     " another language than the logon one: the text from T100, the
     " variables put in as MESSAGE does (&1..&4, or & in their order)
@@ -22080,13 +22457,25 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           DATA(lv_att_type) = COND string( WHEN lv_ext IS INITIAL OR strlen( lv_ext ) > 3 THEN `BIN` ELSE lv_ext ).
           DATA(lv_att_name) = ls_att-name.
           DATA(lv_att_size) = |{ lv_size }|.
+          " the type has three characters, so report.xlsx goes as BIN: the
+          " file name is told in the header, or the recipient gets a file
+          " named by subject and type that no program opens
+          DATA lr_att_head TYPE REF TO data.
+          FIELD-SYMBOLS <att_head> TYPE STANDARD TABLE.
+          CREATE DATA lr_att_head TYPE (`SOLI_TAB`).
+          ASSIGN lr_att_head->* TO <att_head>.
+          ASSIGN lr_line->* TO <line>.
+          ASSIGN COMPONENT `LINE` OF STRUCTURE <line> TO <field>.
+          <field> = |&SO_FILENAME={ lv_att_name }|.
+          INSERT <line> INTO TABLE <att_head>.
           dyn_call( obj     = lo_doc
                     name    = `ADD_ATTACHMENT`
                     t_param = VALUE #( kind = cl_abap_objectdescr=>exporting
                                        ( name = `I_ATTACHMENT_TYPE`    value = REF #( lv_att_type ) )
                                        ( name = `I_ATTACHMENT_SUBJECT` value = REF #( lv_att_name ) )
                                        ( name = `I_ATTACHMENT_SIZE`    value = REF #( lv_att_size ) )
-                                       ( name = `I_ATT_CONTENT_HEX`    value = lr_hex ) ) ).
+                                       ( name = `I_ATT_CONTENT_HEX`    value = lr_hex )
+                                       ( name = `I_ATTACHMENT_HEADER`  value = lr_att_head ) ) ).
         ENDLOOP.
 
         dyn_call( obj  = lo_mail
@@ -22142,6 +22531,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD job_submit_report.
+
+    " a report cannot be submitted on ABAP Cloud and this method has no
+    " template to pass: the raise names this method, not a parameter of
+    " job_submit that the caller does not have
+    x_raise_on_cloud( `job_submit_report` ).
 
     result = job_submit( report          = report
                          variant         = variant
@@ -22446,6 +22840,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     FIELD-SYMBOLS <rows>    TYPE ANY TABLE.
     FIELD-SYMBOLS <editpos> TYPE STANDARD TABLE.
 
+    " without an id both APIs answer with every object of the class, in
+    " rows that do not say which object they belong to
+    IF c_trim( objectid ) IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |CHANGDOC_READ: no object id given for object class { objectclass }|.
+    ENDIF.
+
     TRY.
         IF check_abap_cloud( ).
 
@@ -22616,20 +23018,30 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       CATCH cx_root.
 
-        lv_name = `CL_OO_FACTORY`.
-        CALL METHOD (lv_name)=>(`CREATE_INSTANCE`)
-          RECEIVING
-            result = object.
+        " the class source of the workbench - an unknown class, or a system
+        " without CL_OO_FACTORY, left as the exception of the dynamic call,
+        " out of a CATCH block that no handler of the caller expects
+        TRY.
+            lv_name = `CL_OO_FACTORY`.
+            CALL METHOD (lv_name)=>(`CREATE_INSTANCE`)
+              RECEIVING
+                result = object.
 
-        CALL METHOD object->(`IF_OO_CLIF_SOURCE_FACTORY~CREATE_CLIF_SOURCE`)
-          EXPORTING
-            clif_name = lv_class
-          RECEIVING
-            result    = object.
+            CALL METHOD object->(`IF_OO_CLIF_SOURCE_FACTORY~CREATE_CLIF_SOURCE`)
+              EXPORTING
+                clif_name = lv_class
+              RECEIVING
+                result    = object.
 
-        CALL METHOD object->(`IF_OO_CLIF_SOURCE~GET_SOURCE`)
-          IMPORTING
-            source = lt_source.
+            CALL METHOD object->(`IF_OO_CLIF_SOURCE~GET_SOURCE`)
+              IMPORTING
+                source = lt_source.
+          CATCH cx_root INTO DATA(lx_source).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val      = |SOURCE_NOT_FOUND - the source of class { lv_class } cannot be read|
+                previous = lx_source.
+        ENDTRY.
 
         lv_check_method = abap_false.
 
@@ -22686,17 +23098,25 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       | sqlserver, stylus, svg, swift, swig, tcl, tex, text, textile, toml, tsx, twig, typescript, vala, vbscript, velocity, verilog, vhdl, wollok, xml, xquery, terraform, slim, redshift, red, puppet, php_laravel_blade, mixal, jssm, fsharp, edifact,| &&
       | csp, cssound_score, cssound_orchestra, cssound_document| ##NO_TEXT.
     SPLIT lv_types AT `,` INTO TABLE result.
+    " the list is written with a blank behind every comma, which stayed in
+    " front of every name but the first (` json`)
+    LOOP AT result REFERENCE INTO DATA(lr_type).
+      lr_type->* = condense( lr_type->* ).
+    ENDLOOP.
 
   ENDMETHOD.
 
   METHOD source_method_to_file.
 
     LOOP AT it_source INTO DATA(lv_source).
-      IF strlen( lv_source ) > 1.
-        result = result && lv_source+1 && cv_char_util_newline.
-      ELSE.
-        result = result && cv_char_util_newline.
+      " only the comment column is dropped: a line that is no comment
+      " starts with a character of the source, and lost it
+      IF strlen( lv_source ) > 1 AND lv_source(1) CA `*"`.
+        lv_source = lv_source+1.
+      ELSEIF lv_source = `*` OR lv_source = `"`.
+        CLEAR lv_source.
       ENDIF.
+      result = result && lv_source && cv_char_util_newline.
     ENDLOOP.
 
   ENDMETHOD.
@@ -23055,6 +23475,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lv_remaining) = abs( days ).
     DATA(lv_step) = COND i( WHEN days < 0 THEN -1 ELSE 1 ).
+
+    " as cal_count_workdays: an initial date or 20240230 is no day to count
+    " on from
+    IF check_is_date_valid( |{ date(4) }-{ date+4(2) }-{ date+6(2) }| ) = abap_false.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |CAL_ADD_WORKDAYS: invalid date { date }|.
+    ENDIF.
 
     result = date.
     WHILE lv_remaining > 0.
@@ -24070,6 +24498,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD c_cut_at.
 
     result = val.
+    " nothing to cut at: find( ) raises CX_SY_STRG_PAR_VAL for an empty sub
+    IF strlen( sub ) = 0.
+      RETURN.
+    ENDIF.
     DATA(lv_off) = find( val = result
                          sub = sub ).
     IF lv_off >= 0.
@@ -24118,8 +24550,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     result = to_lower( val ).
 
-    " drop the scheme (e.g. `https://`)
-    IF result CS `://`.
+    " drop the two slashes of a protocol-relative value (`//host/path`, as
+    " url_get_origin reads it) - the split at the first slash below left
+    " nothing of it - or the scheme (e.g. `https://`)
+    IF strlen( result ) > 2 AND result(2) = `//`.
+      result = result+2.
+    ELSEIF result CS `://`.
       result = substring_after( val = result
                                 sub = `://` ).
     ENDIF.
@@ -24170,6 +24606,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_header) = CONV string( if_none_match ).
     IF lv_header IS INITIAL OR lv_etag IS INITIAL.
       RETURN.
+    ENDIF.
+    " the comparison is weak on both sides: a current tag that is itself
+    " weak (W/"tag") matched nothing but `*`
+    IF strlen( lv_etag ) > 2 AND substring( val = lv_etag
+                                            len = 2 ) = `W/`.
+      lv_etag = substring( val = lv_etag
+                           off = 2 ).
     ENDIF.
     DATA(lv_gzip) = substring( val = lv_etag
                                len = strlen( lv_etag ) - 1 ) && `-gzip"`.
@@ -24409,6 +24852,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA lo_regex TYPE REF TO object.
     DATA lv_class TYPE string.
+    DATA lx_error TYPE REF TO cx_root.
 
     " PCRE first, by name: CREATE_PCRE exists from 7.55 on and on ABAP
     " Cloud. On-premise used to take POSIX even where PCRE was there, so a
@@ -24435,16 +24879,30 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             EXPORTING
               val = `REGEX_PCRE_NOT_AVAILABLE`.
         ENDIF.
+      CATCH cx_root INTO lx_error.
+        " an invalid pattern (CX_SY_REGEX): this method declares nothing,
+        " so it left as CX_SY_NO_HANDLER - nothing a caller catches
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
     ENDTRY.
 
     " below 7.55: POSIX
-    lv_class = `CL_ABAP_MATCHER`.
-    CALL METHOD (lv_class)=>create
-      EXPORTING
-        pattern = regex
-        text    = val
-      RECEIVING
-        matcher = result.
+    TRY.
+        lv_class = `CL_ABAP_MATCHER`.
+        CALL METHOD (lv_class)=>create
+          EXPORTING
+            pattern = regex
+            text    = val
+          RECEIVING
+            matcher = result.
+      CATCH cx_root INTO lx_error.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |Regular expression { regex }: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -24566,7 +25024,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lv_c32) = to_upper( c_trim( val ) ).
 
-    IF strlen( lv_c32 ) <> 32.
+    " hex digits only: any other character moved into the xstring gives
+    " bytes of its own making (or a shorter xstring), and those were encoded
+    IF strlen( lv_c32 ) <> 32 OR lv_c32 CN `0123456789ABCDEF`.
       x_raise( `INVALID_UUID_C32` ).
     ENDIF.
 
@@ -24701,7 +25161,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT tab ASSIGNING <row>.
       ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO FIELD-SYMBOL(<val>).
       IF sy-subrc = 0.
-        result = result + <val>.
+        " a text that is no number is a conversion error of the runtime -
+        " it leaves as the exception of this catalog
+        TRY.
+            result = result + <val>.
+          CATCH cx_root INTO DATA(lx_error).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val      = |ITAB_SUM_BY: { lv_fieldname } cannot be added up: { lx_error->get_text( ) }|
+                previous = lx_error.
+        ENDTRY.
       ENDIF.
     ENDLOOP.
 
@@ -24775,7 +25244,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         INSERT VALUE #( n   = lv_group
                         idx = lines( lt_sum ) ) INTO TABLE lt_index.
       ENDIF.
-      <sum>-sum = <sum>-sum + <val>.
+      " a text that is no number - see itab_sum_by
+      TRY.
+          <sum>-sum = <sum>-sum + <val>.
+        CATCH cx_root INTO DATA(lx_error).
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val      = |ITAB_GROUP_SUM_BY: { lv_sum_by } cannot be added up: { lx_error->get_text( ) }|
+              previous = lx_error.
+      ENDTRY.
 
     ENDLOOP.
 
@@ -25326,28 +25803,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD cur_get_decimals.
 
-    DATA lv_tab TYPE string.
-
-    DATA(lv_curr) = to_upper( c_trim( val ) ).
-    result = 2.
-
-    TRY.
-        lv_tab = `TCURX`.
-        SELECT SINGLE currdec FROM (lv_tab) WHERE currkey = @lv_curr INTO @result.
-        IF sy-subrc <> 0.
-          result = 2.
-        ENDIF.
-      CATCH cx_root.
-        TRY.
-            lv_tab = `I_CURRENCY`.
-            SELECT SINGLE decimals FROM (lv_tab) WHERE currency = @lv_curr INTO @result.
-            IF sy-subrc <> 0.
-              result = 2.
-            ENDIF.
-          CATCH cx_root.
-            result = 2.
-        ENDTRY.
-    ENDTRY.
+    " one answer to one question: this method had a read of its own that
+    " said two for every currency where the table cannot be read, while
+    " currency_get_decimals answers from ISO 4217 there (JPY 0, KWD 3)
+    result = currency_get_decimals( val ).
 
   ENDMETHOD.
 
@@ -25919,19 +26378,32 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " request read into the wrong parameter
     DATA(ls_req) = VALUE zabaputil_cl_util_util_http=>ty_s_client_req( method   = method
                                                                   url      = url
-                                                                  body     = body
-                                                                  t_header = t_header ).
-    IF content_type IS NOT INITIAL
-        AND NOT line_exists( ls_req-t_header[ n = `content-type` ] )
-        AND NOT line_exists( ls_req-t_header[ n = `Content-Type` ] ).
-      INSERT VALUE #( n = `content-type`
-                      v = content_type ) INTO TABLE ls_req-t_header.
-    ENDIF.
+                                                                  body     = body ).
+    ls_req-t_header = http_header_with_type( content_type = content_type
+                                             t_header     = t_header ).
 
     DATA(ls_res) = zabaputil_cl_util_util_http=>client_request( ls_req ).
     result-code   = ls_res-status_code.
     result-reason = ls_res-status_reason.
     result-body   = ls_res-body.
+
+  ENDMETHOD.
+
+  METHOD http_header_with_type.
+
+    result = t_header.
+    IF content_type IS INITIAL.
+      RETURN.
+    ENDIF.
+    " a field name is case-insensitive (RFC 9110): looking for two spellings
+    " only sent the default as a second content type beside `CONTENT-TYPE`
+    LOOP AT result INTO DATA(ls_header).
+      IF to_lower( ls_header-n ) = `content-type`.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+    INSERT VALUE #( n = `content-type`
+                    v = content_type ) INTO TABLE result.
 
   ENDMETHOD.
 
@@ -27057,8 +27529,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " read as days since 0001-01-01, not as YYYYMMDD
     lv_text = |{ time }|.
     SPLIT lv_text AT `.` INTO lv_text lv_frac.
-    IF strlen( lv_text ) <> 14.
-      RETURN.
+    " anything else is no YYYYMMDDhhmmss - 0 for it counted it from 1970
+    IF strlen( lv_text ) <> 14 OR lv_text CN `0123456789`.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_DIFF_MILLISECONDS: { time } is no time stamp (YYYYMMDDhhmmss)|.
     ENDIF.
 
     lv_date = lv_text.
@@ -29309,6 +29784,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lr_object_a TYPE REF TO data.
     DATA lr_object_b TYPE REF TO data.
     DATA lv_doctype  TYPE c LENGTH 3.
+    DATA lv_doc_id   TYPE c LENGTH 46.
     DATA lv_reltype  TYPE c LENGTH 4 VALUE `ATTA`.
     DATA lv_region   TYPE c LENGTH 1 VALUE `B`.
     FIELD-SYMBOLS <folder>   TYPE any.
@@ -29436,6 +29912,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             error_message = 1
             OTHERS        = 1.
         IF sy-subrc <> 0.
+          " stored and not attached: no attachment list shows the document
+          " and the next commit of the caller would keep it - it goes
+          " again, without a commit, as gos_delete deletes one
+          TRY.
+              lv_fm = `SO_DOCUMENT_DELETE_API1`.
+              lv_doc_id = result.
+              CALL FUNCTION lv_fm
+                EXPORTING
+                  document_id   = lv_doc_id
+                  unread_delete = abap_true
+                EXCEPTIONS
+                  error_message = 1
+                  OTHERS        = 1.
+              IF sy-subrc <> 0.
+                CLEAR sy-subrc.
+              ENDIF.
+            CATCH cx_root ##NO_HANDLER.
+          ENDTRY.
           RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
             EXPORTING
               val = |gos_attach: { lv_file } could not be linked to { object_type } { object_key }|.
@@ -29510,6 +30004,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         TRY.
             CALL METHOD (lv_class)=>(lv_method)
               PARAMETER-TABLE lt_param.
+          CATCH cx_sy_dyn_call_error INTO DATA(x_call).
+            " the call itself was not made (no such method, a parameter it
+            " does not have): that says nothing about the attachments - it
+            " read as "none", and gos_delete as "not attached". The CATCH
+            " below wraps it
+            RAISE EXCEPTION x_call.
           CATCH cx_root.
             " no links at all is reported as an exception
             RETURN.
@@ -30770,9 +31270,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD csv_escape_cell.
 
     result = val.
-    IF result NA |"\n\r| AND find( val = result
-                                   sub = separator ) < 0.
-      RETURN.
+    " no separator, none to look for: find( ) raises CX_SY_STRG_PAR_VAL for
+    " an empty sub. Quotes and line breaks still need the quotes
+    IF result NA |"\n\r|.
+      IF separator IS INITIAL.
+        RETURN.
+      ENDIF.
+      IF find( val = result
+               sub = separator ) < 0.
+        RETURN.
+      ENDIF.
     ENDIF.
     result = replace( val  = result
                       sub  = `"`
@@ -33698,6 +34205,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD rtti_get_value_descr.
 
     DATA lo_line TYPE REF TO cl_abap_structdescr.
+    DATA lo_low  TYPE REF TO cl_abap_datadescr.
 
     TRY.
         result = cl_abap_typedescr=>describe_by_data( val ).
@@ -33705,7 +34213,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           RETURN.
         ENDIF.
         lo_line ?= CAST cl_abap_tabledescr( result )->get_table_line_type( ).
-        result = lo_line->get_component_type( `LOW` ).
+        " COMPONENT_NOT_FOUND is a classic exception: called functionally, a
+        " table of rows without LOW ends the program - no CATCH sees it
+        CLEAR result.
+        lo_line->get_component_type( EXPORTING  p_name              = `LOW`
+                                     RECEIVING  p_descr_ref         = lo_low
+                                     EXCEPTIONS component_not_found = 1
+                                                OTHERS              = 2 ).
+        IF sy-subrc = 0.
+          result = lo_low.
+        ENDIF.
       CATCH cx_root.
         CLEAR result.
     ENDTRY.
@@ -36186,8 +36703,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       lv_stamp = time_get_timestamp( ).
     ENDIF.
 
+    " 12: the time stamp is no valid one - date and time stayed initial
+    " and gave a large negative number
     CONVERT TIME STAMP lv_stamp TIME ZONE lc_utc
       INTO DATE lv_date TIME lv_time.
+    IF sy-subrc >= 8.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |TIME_GET_UNIX_BY_STAMP: { lv_stamp } is no valid time stamp (sy-subrc { sy-subrc })|.
+    ENDIF.
     lv_days    = lv_date - lc_epoch.
     lv_seconds = lv_time.
     result = lv_days.
@@ -36572,6 +37096,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD c_to_camel_case.
 
+    DATA lv_caps TYPE i.
+    DATA lv_char TYPE string.
+
     DATA(lv_val) = translate( val  = c_trim( val )
                               from = `-_.`
                               to   = `   ` ).
@@ -36592,6 +37119,37 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                              off = 1 ).
       ENDIF.
       IF lv_first = abap_true AND upper_first = abap_false.
+        " capitals at the start of the name are one abbreviation and go to
+        " lower case together - `HTTPRequest` is `httpRequest`, it was
+        " `hTTPRequest`. The last of them starts the next word when a small
+        " letter follows (the R)
+        lv_caps = 0.
+        WHILE lv_caps < strlen( lv_word ).
+          lv_char = substring( val = lv_word
+                               off = lv_caps
+                               len = 1 ).
+          IF to_lower( lv_char ) = lv_char.
+            EXIT.
+          ENDIF.
+          lv_caps = lv_caps + 1.
+        ENDWHILE.
+        IF lv_caps > 1 AND lv_caps < strlen( lv_word ).
+          lv_char = substring( val = lv_word
+                               off = lv_caps
+                               len = 1 ).
+          IF to_upper( lv_char ) <> lv_char.
+            lv_caps = lv_caps - 1.
+          ENDIF.
+        ENDIF.
+        IF lv_caps > 1.
+          lv_head = substring( val = lv_word
+                               len = lv_caps ).
+          lv_tail = ``.
+          IF strlen( lv_word ) > lv_caps.
+            lv_tail = substring( val = lv_word
+                                 off = lv_caps ).
+          ENDIF.
+        ENDIF.
         result = to_lower( lv_head ) && lv_tail.
       ELSE.
         result = result && to_upper( lv_head ) && lv_tail.
@@ -36913,8 +37471,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD file_detect_encoding.
 
-    DATA lv_byte TYPE i.
-    DATA lv_off  TYPE i.
+    DATA lv_byte        TYPE i.
+    DATA lv_off         TYPE i.
+    DATA lv_zero_first  TYPE i.
+    DATA lv_zero_second TYPE i.
 
     DATA(lv_len) = xstrlen( val ).
     IF lv_len = 0.
@@ -36933,6 +37493,30 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     IF lv_len >= 2 AND val(2) = CONV xstring( `FEFF` ).
       result = `UTF-16BE`.
       RETURN.
+    ENDIF.
+
+    " UTF-16 without a mark: a text of the Latin range has a zero byte in
+    " every character, always in the same half. Zero bytes are below 128,
+    " so such a file passed as US-ASCII
+    IF lv_len MOD 2 = 0.
+      WHILE lv_off < lv_len.
+        lv_byte = val+lv_off(1).
+        IF lv_byte = 0 AND lv_off MOD 2 = 0.
+          lv_zero_first = lv_zero_first + 1.
+        ELSEIF lv_byte = 0.
+          lv_zero_second = lv_zero_second + 1.
+        ENDIF.
+        lv_off = lv_off + 1.
+      ENDWHILE.
+      IF lv_zero_second * 2 = lv_len AND lv_zero_first = 0.
+        result = `UTF-16LE`.
+        RETURN.
+      ENDIF.
+      IF lv_zero_first * 2 = lv_len AND lv_zero_second = 0.
+        result = `UTF-16BE`.
+        RETURN.
+      ENDIF.
+      lv_off = 0.
     ENDIF.
 
     result = `US-ASCII`.

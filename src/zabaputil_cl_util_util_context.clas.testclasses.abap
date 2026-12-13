@@ -17155,3 +17155,558 @@ CLASS ltcl_hunt_d IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_hunt_e DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        name TYPE string,
+        num  TYPE i,
+        tags TYPE string_table,
+        ref  TYPE REF TO data,
+      END OF ty_s_row.
+    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+
+    METHODS sql_string_over_lines       FOR TESTING.
+    METHODS sql_where_over_lines        FOR TESTING.
+    METHODS sql_where_break_in_literal  FOR TESTING.
+    METHODS sql_where_empty_in_list     FOR TESTING.
+    METHODS sql_where_empty_parens      FOR TESTING.
+    METHODS sql_where_option_initial    FOR TESTING.
+    METHODS sql_where_option_unknown    FOR TESTING.
+    METHODS range_check_lower_case      FOR TESTING.
+    METHODS token_sign_lower_case       FOR TESTING.
+    METHODS sql_like_inner_blanks       FOR TESTING.
+    METHODS cal_last_day_december_9999  FOR TESTING.
+    METHODS cal_add_months_year_9999    FOR TESTING.
+    METHODS cal_add_months_off_calendar FOR TESTING.
+    METHODS cal_periods_december_9999   FOR TESTING.
+    METHODS cal_workdays_behind_9999    FOR TESTING.
+    METHODS cal_workdays_before_0001    FOR TESTING.
+    METHODS itab_count_by_table_field   FOR TESTING.
+    METHODS itab_distinct_ref_field     FOR TESTING.
+    METHODS itab_sum_by_table_field     FOR TESTING.
+    METHODS itab_group_sum_table_field  FOR TESTING.
+    METHODS itab_sort_by_table_field    FOR TESTING.
+    METHODS itab_sort_by_name_in_blanks FOR TESTING.
+    METHODS itab_filter_lower_name      FOR TESTING.
+    METHODS itab_csv_table_of_refs      FOR TESTING.
+    METHODS itab_paginate_empty_size_0  FOR TESTING.
+    METHODS data_set_by_path_table      FOR TESTING.
+    METHODS data_diff_new_no_structure  FOR TESTING.
+    METHODS data_diff_old_is_table      FOR TESTING.
+    METHODS data_diff_unlike_kinds      FOR TESTING.
+    METHODS gs1_get_value_empty_ai      FOR TESTING.
+    METHODS sel_tab_type_ref_to_struct  FOR TESTING.
+
+    METHODS rows
+      RETURNING
+        VALUE(result) TYPE ty_t_row.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_e IMPLEMENTATION.
+
+  METHOD rows.
+
+    result = VALUE #( ( name = `b` num = 2 tags = VALUE #( ( `x` ) ) )
+                      ( name = `a` num = 1 )
+                      ( name = `c` num = 3 ) ).
+
+  ENDMETHOD.
+
+  METHOD sql_string_over_lines.
+
+    " the line break in front of FROM, WHERE and ORDER BY: the table was
+    " not found and the call raised `text behind the literal`
+    DATA(ls_sql) = zabaputil_cl_util_util_context=>filter_get_sql_by_sql_string(
+                       |SELECT *\n  FROM t100\n  WHERE arbgb = 'X'\n  ORDER BY msgnr| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `T100`
+                                        act = ls_sql-tabname ).
+    cl_abap_unit_assert=>assert_equals( exp = `arbgb = 'X'`
+                                        act = ls_sql-where ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( ls_sql-t_filter ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `X`
+                                        act = ls_sql-t_filter[ 1 ]-t_range[ 1 ]-low ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_over_lines.
+
+    " AND at the start of a line, a tab in front of the value
+    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where(
+                          |A = '1'\r\nAND B =\t'2'| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_filter ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `B`
+                                        act = lt_filter[ 2 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_filter[ 2 ]-t_range[ 1 ]-low ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_break_in_literal.
+
+    " a line break inside the quotes is part of the value and stays
+    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( |A = 'x\ny'| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = |x\ny|
+                                        act = lt_filter[ 1 ]-t_range[ 1 ]-low ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_empty_in_list.
+
+    " it came back as a filter on A without a range - no restriction
+    TRY.
+        zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `A IN ( )` ).
+        cl_abap_unit_assert=>fail( `IN ( ) is no filter` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `A IN ( ): IN without a list`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD sql_where_empty_parens.
+
+    " it came back as a filter without a name
+    TRY.
+        zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `A = '1' AND ( )` ).
+        cl_abap_unit_assert=>fail( `( ) is no condition` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `A = '1' AND ( ): parentheses without a condition`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD sql_where_option_initial.
+
+    " in variables: a literal that is no sign or option of a range is a
+    " finding of the linter
+    DATA(lv_none) = ``.
+    DATA(lv_i) = `i`.
+    DATA(lv_e) = `e`.
+    DATA(lv_eq) = `eq`.
+
+    " a row without an option and one with eq are EQ, e is an excluding
+    " sign: all three fell out of the WHERE or were read as including
+    cl_abap_unit_assert=>assert_equals(
+        exp = `( ( A = '1' OR A = '2' ) AND A <> '3' )`
+        act = zabaputil_cl_util_util_context=>filter_get_sql_where(
+                  VALUE #( ( name    = `A`
+                             t_range = VALUE #( ( sign = `I` option = lv_none low = `1` )
+                                                ( sign = lv_i option = lv_eq low = `2` )
+                                                ( sign = lv_e option = lv_eq low = `3` ) ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_option_unknown.
+
+    DATA(lv_unknown) = `XX`.
+
+    " an option that is none is still left out, the row beside it is not
+    cl_abap_unit_assert=>assert_equals(
+        exp = `( A = '2' )`
+        act = zabaputil_cl_util_util_context=>filter_get_sql_where(
+                  VALUE #( ( name    = `A`
+                             t_range = VALUE #( ( sign = `I` option = lv_unknown low = `1` )
+                                                ( sign = `I` option = `EQ` low = `2` ) ) ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD range_check_lower_case.
+
+    DATA lt_exclude TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA lt_include TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    " in variables - see sql_where_option_initial
+    DATA(lv_i) = `i`.
+    DATA(lv_e) = `e`.
+    DATA(lv_eq) = `eq`.
+    DATA(lv_bt) = `bt`.
+
+    " e/eq matched nothing and counted as an including row: the excluded
+    " value was the only one that was in the range
+    lt_exclude = VALUE #( ( sign = lv_e option = lv_eq low = `3` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `3`
+                                                                                           range = lt_exclude ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `4`
+                                                                                           range = lt_exclude ) ).
+
+    lt_include = VALUE #( ( sign = lv_i option = lv_bt low = `3` high = `5` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_true
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `4`
+                                                                                           range = lt_include ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = zabaputil_cl_util_util_context=>range_check( val   = `6`
+                                                                                           range = lt_include ) ).
+
+  ENDMETHOD.
+
+  METHOD token_sign_lower_case.
+
+    DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    " in a variable - see sql_where_option_initial
+    DATA(lv_e) = `e`.
+
+    " the excluding row showed as the including token =3
+    lt_range = VALUE #( ( sign = lv_e option = `EQ` low = `3` ) ).
+    DATA(lt_token) = zabaputil_cl_util_util_context=>filter_get_token_t_by_range_t( lt_range ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `!(=3)`
+                                        act = lt_token[ 1 ]-key ).
+
+  ENDMETHOD.
+
+  METHOD sql_like_inner_blanks.
+
+    " the blanks around the pattern go, the two inside it stay - they were
+    " made one and the value with two was not found
+    cl_abap_unit_assert=>assert_equals( exp = `NAME LIKE 'a  b%' ESCAPE '#'`
+                                        act = zabaputil_cl_util_util_context=>sql_like( column  = `name`
+                                                                                        pattern = ` a  b* ` ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_last_day_december_9999.
+
+    " every day of the last month of the calendar answered 00000000
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '99991231' )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_month( '99991215' ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '20241231' )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_month( '20241201' ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_add_months_year_9999.
+
+    " 0 months returned 00000000 for the 31.12.9999, a month into December
+    " 9999 too
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '99991231' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '99991231'
+                                                              months = 0 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '99991231' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '99990131'
+                                                              months = 11 ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_add_months_off_calendar.
+
+    " 10000031 and a day of the year 0000 are no dates: initial
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '00000000' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '99991231'
+                                                              months = 1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '00000000' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '00010115'
+                                                              months = -1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( '00010115' )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = '00010215'
+                                                              months = -1 ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_periods_december_9999.
+
+    " the month of the date itself came back as 000000
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `999911` ) ( `999912` ) )
+        act = zabaputil_cl_util_util_context=>cal_get_periods( date         = '99991231'
+                                                               months       = 2
+                                                               with_current = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD cal_workdays_behind_9999.
+
+    " the count went on from the 01.01.0001 and answered 00010103
+    TRY.
+        zabaputil_cl_util_util_context=>cal_add_workdays( date = '99991231'
+                                                          days = 1 ).
+        cl_abap_unit_assert=>fail( `there is no working day behind the 31.12.9999` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `CAL_ADD_WORKDAYS: 1 working days from 99991231 leave the calendar`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD cal_workdays_before_0001.
+
+    " the loop never ended
+    TRY.
+        zabaputil_cl_util_util_context=>cal_add_workdays( date = '00010101'
+                                                          days = -1 ).
+        cl_abap_unit_assert=>fail( `there is no working day before the 01.01.0001` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `CAL_ADD_WORKDAYS: -1 working days from 00010101 leave the calendar`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_count_by_table_field.
+
+    " a table has no text: the string template ended the program
+    TRY.
+        zabaputil_cl_util_util_context=>itab_count_by( tab       = rows( )
+                                                       fieldname = `tags` ).
+        cl_abap_unit_assert=>fail( `a table column cannot be counted by` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_COUNT_BY: TAGS is a table, a reference or a deep structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_distinct_ref_field.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_distinct( tab       = rows( )
+                                                       fieldname = `ref` ).
+        cl_abap_unit_assert=>fail( `a reference has no value to list` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_DISTINCT: REF is a table, a reference or a deep structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_sum_by_table_field.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_sum_by( tab       = rows( )
+                                                     fieldname = `tags` ).
+        cl_abap_unit_assert=>fail( `a table column cannot be added up` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_SUM_BY: TAGS is a table, a reference or a structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_group_sum_table_field.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = rows( )
+                                                           group_by = `tags`
+                                                           sum_by   = `num` ).
+        cl_abap_unit_assert=>fail( `a table column forms no groups` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_GROUP_SUM_BY: TAGS or NUM is a table, a reference or a structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_sort_by_table_field.
+
+    " as for a field the rows do not have: the table stays as it is
+    DATA(lt_row) = rows( ).
+
+    zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = `tags`
+                                                  CHANGING  tab       = lt_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `b`
+                                        act = lt_row[ 1 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_row ) ).
+
+  ENDMETHOD.
+
+  METHOD itab_sort_by_name_in_blanks.
+
+    " itab_sort_by_order takes ` num `, itab_sort_by left the table unsorted
+    DATA(lt_row) = rows( ).
+
+    zabaputil_cl_util_util_context=>itab_sort_by( EXPORTING fieldname = ` num `
+                                                  CHANGING  tab       = lt_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `a`
+                                        act = lt_row[ 1 ]-name ).
+    cl_abap_unit_assert=>assert_equals( exp = `c`
+                                        act = lt_row[ 3 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD itab_filter_lower_name.
+
+    " the name as filter_get_multi_by_sql_where returns it for name = 'a'.
+    " The transpiled runtime finds a component in any case, a system does
+    " not - there this test is the proof
+    DATA(lt_row) = rows( ).
+
+    zabaputil_cl_util_util_context=>itab_filter_by_t_range(
+      EXPORTING val = zabaputil_cl_util_util_context=>filter_get_multi_by_sql_where( `name = 'a'` )
+      CHANGING  tab = lt_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_row ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lt_row[ 1 ]-num ).
+
+  ENDMETHOD.
+
+  METHOD itab_csv_table_of_refs.
+
+    DATA lt_ref TYPE STANDARD TABLE OF REF TO data WITH EMPTY KEY.
+
+    " CX_SY_MOVE_CAST_ERROR left the method
+    INSERT INITIAL LINE INTO TABLE lt_ref.
+    TRY.
+        zabaputil_cl_util_util_context=>itab_get_csv_by_itab( lt_ref ).
+        cl_abap_unit_assert=>fail( `a table of references has no cells` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `ITAB_GET_CSV_BY_ITAB: the lines of val are neither structures nor elementary`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD itab_paginate_empty_size_0.
+
+    DATA lt_row   TYPE ty_t_row.
+    DATA lv_pages TYPE i.
+
+    " an empty table has no page - with a page size of 0 it had one
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab         = lt_row
+                                                             page_size   = 0
+                                                   IMPORTING total_pages = lv_pages ).
+    cl_abap_unit_assert=>assert_equals( exp = 0
+                                        act = lv_pages ).
+
+    lt_row = rows( ).
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab         = lt_row
+                                                             page_size   = 0
+                                                   IMPORTING total_pages = lv_pages ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lv_pages ).
+
+  ENDMETHOD.
+
+  METHOD data_set_by_path_table.
+
+    DATA(ls_row) = VALUE ty_s_row( name = `a` ).
+
+    " a text moved into a table ended the program
+    TRY.
+        zabaputil_cl_util_util_context=>data_set_by_path( EXPORTING path  = `tags`
+                                                                    value = `x`
+                                                          CHANGING  data  = ls_row ).
+        cl_abap_unit_assert=>fail( `a table takes no text` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `DATA_SET_BY_PATH: tags is a table, a reference or a deep structure`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD data_diff_new_no_structure.
+
+    DATA(ls_row) = VALUE ty_s_row( name = `a` ).
+
+    " no component of 5 could be read, and the empty result said that
+    " nothing differs
+    TRY.
+        zabaputil_cl_util_util_context=>data_diff( old = ls_row
+                                                   new = 5 ).
+        cl_abap_unit_assert=>fail( `a structure and a number are not to be compared` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `DATA_DIFF: old and new have to be structures`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD data_diff_old_is_table.
+
+    DATA(lt_old) = rows( ).
+    DATA(ls_new) = VALUE ty_s_row( name = `z` ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>data_diff( old = lt_old
+                                                   new = ls_new ).
+        cl_abap_unit_assert=>fail( `a table and a structure are not to be compared` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `DATA_DIFF: old and new have to be structures`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD data_diff_unlike_kinds.
+
+    TYPES:
+      BEGIN OF ty_s_new,
+        name TYPE string,
+        tags TYPE string,
+      END OF ty_s_new.
+
+    " TAGS is a table in old and a text in new: not comparable with an
+    " operator, so they differ - the table has no text, the text has
+    DATA(lt_diff) = zabaputil_cl_util_util_context=>data_diff( old = VALUE ty_s_row( name = `a` )
+                                                               new = VALUE ty_s_new( name = `a` tags = `x` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_field_diff( ( fieldname = `TAGS` new_value = `x` ) )
+        act = lt_diff ).
+
+  ENDMETHOD.
+
+  METHOD gs1_get_value_empty_ai.
+
+    DATA lt_gs1 TYPE zabaputil_cl_util_util_context=>ty_t_gs1.
+
+    " every AI starts with an empty one: it answered A
+    lt_gs1 = VALUE #( ( ai = `10` value = `A` ) ( ai = `3103` value = `000500` ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>barcode_gs1_get_value( t_gs1 = lt_gs1
+                                                                                                     ai    = `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `000500`
+                                        act = zabaputil_cl_util_util_context=>barcode_gs1_get_value( t_gs1 = lt_gs1
+                                                                                                     ai    = `310` ) ).
+
+  ENDMETHOD.
+
+  METHOD sel_tab_type_ref_to_struct.
+
+    DATA(ls_row) = VALUE ty_s_row( name = `a` ).
+
+    " the ASSIGN to a table-typed field symbol ended the program
+    TRY.
+        zabaputil_cl_util_util_context=>rtti_create_sel_tab_type( REF #( ls_row ) ).
+        cl_abap_unit_assert=>fail( `a reference to a structure is no table reference` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals(
+            exp = `RTTI_CREATE_SEL_TAB_TYPE: the reference points to no internal table`
+            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.

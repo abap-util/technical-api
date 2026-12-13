@@ -744,9 +744,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Renders a filter as the WHERE clause of a dynamic SELECT.
     "! Never raises: an entry without a range, without a name or with a
     "! name of other characters than letters, digits, _ and / is left
-    "! out, and so is a range line with an unknown option. Quotes in the
-    "! values are doubled; an excluding line is written as its negation
-    "! and joined with AND.
+    "! out, and so is a range line with an unknown option. An empty
+    "! option counts as EQ, option and sign are read in any case. Quotes
+    "! in the values are doubled; an excluding line is written as its
+    "! negation and joined with AND.
     "! @parameter val    | the filter; only name and t_range of an entry are read, the tokens are not
     "! @parameter result | the conditions without the word WHERE, e.g. ( A = '1' OR A = '2' ) AND ( B LIKE 'X%' ESCAPE '#' ); empty when no entry has a range
     CLASS-METHODS filter_get_sql_where
@@ -764,7 +765,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises also for a value that is no single literal and for a field
     "! name with other characters than letters, digits, _ and /. NOT IN
     "! and the excluding conditions come back as lines with sign E.
-    "! @parameter val    | the conditions without the word WHERE; a value is a literal in single quotes or a single word
+    "! @parameter val    | the conditions without the word WHERE; a value is a literal in single quotes or a single word; a line break or a tab outside of a literal is a blank
     "! @parameter result | one entry per group of conditions, with the field name as written and its t_range, no tokens; empty for an empty text
     CLASS-METHODS filter_get_multi_by_sql_where
       IMPORTING
@@ -777,7 +778,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! filter_get_multi_by_sql_where. Without a WHERE, where and t_filter
     "! stay empty; ORDER BY, GROUP BY, HAVING, UP TO, INTO and what
     "! follows them are cut off.
-    "! @parameter val    | the statement as text, e.g. SELECT FROM tab FIELDS a, b WHERE a = '1'
+    "! @parameter val    | the statement as text, e.g. SELECT FROM tab FIELDS a, b WHERE a = '1'; it may run over several lines
     "! @parameter result | tabname (upper case), where (the conditions as text) and t_filter are filled, the other components stay initial
     CLASS-METHODS filter_get_sql_by_sql_string
       IMPORTING
@@ -1362,7 +1363,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Deletes the rows of a table that do not match a filter of ranges per field.
     "! An entry with an empty range, or with a name the rows do not have,
     "! deletes nothing.
-    "! @parameter val | the filter: name is the component of the rows, t_range its ranges; the tokens are not read
+    "! @parameter val | the filter: name is the component of the rows, upper or lower case, t_range its ranges; the tokens are not read
     "! @parameter tab | the table; a row is deleted when one of the fields is not in its range
     CLASS-METHODS itab_filter_by_t_range
       IMPORTING
@@ -1823,8 +1824,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " ========== Itab Extras ==========
 
     "! Sorts a table by a field given by name; the sort is stable.
-    "! The table stays as it is when the rows do not have the field.
-    "! @parameter fieldname  | the component name, upper or lower case
+    "! The table stays as it is when the rows do not have the field, and
+    "! when the field is a table, a reference or a deep structure.
+    "! @parameter fieldname  | the component name, upper or lower case, blanks around it do not count
     "! @parameter descending | abap_true sorts from high to low; the default is ascending
     "! @parameter tab        | the table, sorted in place; numbers by their value, every other type by its text
     CLASS-METHODS itab_sort_by
@@ -1995,7 +1997,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       CHANGING
         data TYPE any.
 
-    "! Number of rows per value of a field
+    "! Number of rows per value of a field.
+    "! Raises for a field that is a table, a reference or a deep structure.
     "! @parameter tab       | an internal table of structures
     "! @parameter fieldname | the component name, upper or lower case
     "! @parameter result    | n the value as text, v the number of rows with it, in the order the values first appear; empty for an unknown field
@@ -2175,7 +2178,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! `3103` whatever the decimal places are.
     "! @parameter t_gs1  | the parsed barcode, the result of barcode_gs1_parse
     "! @parameter ai     | the AI as digits without brackets; an exact match wins, else the first AI that starts with it
-    "! @parameter result | the value of the first matching element as scanned; initial when no element matches
+    "! @parameter result | the value of the first matching element as scanned; initial when no element matches and for an empty AI
     CLASS-METHODS barcode_gs1_get_value
       IMPORTING
         t_gs1         TYPE ty_t_gs1
@@ -3651,7 +3654,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     TYPES ty_t_field_diff TYPE STANDARD TABLE OF ty_s_field_diff WITH EMPTY KEY.
 
     "! Components of two structures whose values differ, with the old and the new value.
-    "! Raises when old is an elementary value.
+    "! Raises when old or new is no structure - a value, a table or a
+    "! reference. Components of unlike kinds differ.
     "! @parameter old    | the structure before; its components are the ones compared
     "! @parameter new    | the structure after; a component it does not have is skipped
     "! @parameter result | one row per differing component - fieldname, old_value and new_value as text, both empty for a table, a structure and a reference; empty when none differs
@@ -3730,7 +3734,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Sets a value in nested data by a path of component names (A-B-C).
     "! Does nothing, and reports nothing, when a name of the path is no
     "! component. Raises when the value cannot be converted into the
-    "! component - letters for a number.
+    "! component - letters for a number - and when the component is a
+    "! table, a reference or a deep structure.
     "! @parameter path  | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY
     "! @parameter value | the new value as text; it is moved into the component with the usual conversion
     "! @parameter data  | the structure to change
@@ -5946,7 +5951,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Never raises.
     "! @parameter date   | a valid date - it is not checked
     "! @parameter months | the number of months; negative goes back, 0 returns the date unchanged
-    "! @parameter result | the same day of the target month, or its last day when the month is shorter
+    "! @parameter result | the same day of the target month, or its last day when the month is shorter; initial when that month lies outside the years 0001 to 9999
     CLASS-METHODS cal_add_months
       IMPORTING
         !date         TYPE d
@@ -6000,9 +6005,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Adds working days (Monday to Friday) to a date.
     "! Raises for a date that is initial or not a day of the calendar
-    "! (20240230), and when calendar_id is given and days is not 0: no
-    "! factory calendar is read yet, a working day is every Monday to
-    "! Friday and public holidays count as working days.
+    "! (20240230), when the days lead out of the calendar (before the
+    "! 01.01.0001 or behind the 31.12.9999), and when calendar_id is
+    "! given and days is not 0: no factory calendar is read yet, a
+    "! working day is every Monday to Friday and public holidays count
+    "! as working days.
     "! @parameter date        | the date to start from; it is not counted and may be a weekend; an initial or invalid date raises
     "! @parameter days        | the working days to go; negative goes back, 0 returns the date unchanged, a weekend too
     "! @parameter calendar_id | leave it initial - any value raises, a factory calendar is not implemented yet
@@ -6551,7 +6558,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Sum of a numeric field over all rows.
-    "! Raises for a value that is no number.
+    "! Raises for a value that is no number, and for a field that is a
+    "! table, a reference or a structure.
     "! @parameter tab       | an internal table of structures
     "! @parameter fieldname | the component name, upper or lower case; it has to hold numbers
     "! @parameter result    | the sum; 0 for an empty table and for a field the rows do not have
@@ -6562,7 +6570,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE decfloat34.
 
-    "! The distinct values of a field
+    "! The distinct values of a field.
+    "! Raises for a field that is a table, a reference or a deep structure.
     "! @parameter tab       | an internal table of structures
     "! @parameter fieldname | the component name, upper or lower case
     "! @parameter result    | each value once, as text, in the order of its first row; empty for a field the rows do not have
@@ -6574,7 +6583,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string_table.
 
     "! Sum of a numeric field per value of another field.
-    "! Raises for a value of sum_by that is no number.
+    "! Raises for a value of sum_by that is no number, and for a field
+    "! that is a table, a reference or a structure (group_by: a deep one).
     "! @parameter tab      | an internal table of structures
     "! @parameter group_by | the component whose values form the groups, upper or lower case
     "! @parameter sum_by   | the numeric component to add up, upper or lower case
@@ -8028,8 +8038,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " E/EQ and I/CP. On an SAP system IN and SELECT ... WHERE IN do the same
     "! True if a value matches a range table (like IN).
     "! An empty option counts as EQ, a row with an unknown option matches
-    "! nothing. With excluding rows only, every value they do not match
-    "! is abap_true.
+    "! nothing; option and sign are read in any case. With excluding rows
+    "! only, every value they do not match is abap_true.
     "! @parameter val    | the value to test
     "! @parameter range  | a range table - rows with SIGN, OPTION, LOW and HIGH; a row without these components is skipped
     "! @parameter result | abap_true for an empty range, and when an including row matches and no excluding one does
@@ -10717,6 +10727,14 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE i.
 
+    " A statement on one line: a line break or a tab outside of a quoted
+    " literal becomes a blank, one inside a literal stays.
+    CLASS-METHODS filter_sql_unfold
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
     " Removes the parentheses around a condition, as long as the first one
     " closes at the very end: `( A ) OR ( B )` keeps its own.
     CLASS-METHODS filter_sql_strip_parens
@@ -11593,7 +11611,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       " an excluding row must not render like its including twin - negate the
       " token so the MultiInput shows the filter's real meaning
-      IF lr_row->sign = `E`.
+      IF to_upper( lr_row->sign ) = `E`.
         lv_value = |!({ lv_value })|.
       ENDIF.
 
@@ -12370,7 +12388,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD filter_get_sql_by_sql_string.
 
-    DATA(lv_sql) = CONV string( val ).
+    DATA(lv_sql) = filter_sql_unfold( CONV string( val ) ).
 
     DATA(lv_squished) = lv_sql.
     lv_squished = replace( val = lv_squished sub = ` ` with = `` occ = 0 ).
@@ -12911,7 +12929,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           CONTINUE.
         ENDIF.
 
-        ASSIGN ref->(ls_filter-name) TO FIELD-SYMBOL(<field>).
+        " in upper case: filter_get_multi_by_sql_where hands the name over as
+        " the statement wrote it, and a dynamic component is not found in
+        " lower case - the filter was not applied and every row stayed
+        DATA(lv_name) = to_upper( ls_filter-name ).
+        ASSIGN ref->(lv_name) TO FIELD-SYMBOL(<field>).
         IF sy-subrc <> 0.
           CONTINUE.
         ENDIF.
@@ -12967,7 +12989,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         IF lv_cond IS INITIAL.
           CONTINUE.
         ENDIF.
-        IF ls_range-sign = `E`.
+        IF to_upper( ls_range-sign ) = `E`.
           lv_exclude = COND #( WHEN lv_exclude IS INITIAL THEN lv_cond
                                ELSE |{ lv_exclude } AND { lv_cond }| ).
         ELSE.
@@ -13007,9 +13029,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                              sub  = `'`
                              with = `''`
                              occ  = 0 ).
-    DATA(lv_option) = range-option.
+    " a row appended with sign and low only, or one with `eq`: the token
+    " list and range_check read both as EQ, here the row fell out of the
+    " WHERE and the SELECT answered with rows the filter does not allow
+    DATA(lv_option) = to_upper( range-option ).
+    IF lv_option IS INITIAL.
+      lv_option = `EQ`.
+    ENDIF.
 
-    IF range-sign = `E`.
+    IF to_upper( range-sign ) = `E`.
       lv_option = filter_option_negate( lv_option ).
     ENDIF.
 
@@ -13071,7 +13099,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD filter_get_multi_by_sql_where.
-    DATA(lv_where) = c_trim( CONV string( val ) ).
+    DATA(lv_where) = c_trim( filter_sql_unfold( CONV string( val ) ) ).
     IF lv_where IS INITIAL.
       RETURN.
     ENDIF.
@@ -13091,6 +13119,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT lt_groups INTO DATA(lv_group).
 
       lv_group = filter_sql_strip_parens( lv_group ).
+      " `( )` is no condition - it came back as a filter without a name
+      IF lv_group IS INITIAL.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |{ lv_where }: parentheses without a condition|.
+      ENDIF.
 
       DATA(lt_parts) = filter_sql_split_top_level( val = lv_group
                                                    sep = ` AND ` ).
@@ -14212,6 +14246,19 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
           val = `RTTI_CREATE_SEL_TAB_TYPE: no table reference supplied`.
+    ENDIF.
+    " asked before the ASSIGN: a reference to a structure or a value does
+    " not fit the table-typed field symbol, and that ends the program
+    " (ASSIGN_TYPE_CONFLICT) before the cast below can fail
+    DATA lo_ref_type TYPE REF TO cl_abap_typedescr.
+    cl_abap_typedescr=>describe_by_data_ref( EXPORTING  p_data_ref           = ir_tab
+                                             RECEIVING  p_descr_ref          = lo_ref_type
+                                             EXCEPTIONS reference_is_initial = 1
+                                                        OTHERS               = 2 ).
+    IF sy-subrc <> 0 OR lo_ref_type->kind <> cl_abap_typedescr=>kind_table.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `RTTI_CREATE_SEL_TAB_TYPE: the reference points to no internal table`.
     ENDIF.
     ASSIGN ir_tab->* TO <tab>.
 
@@ -15600,7 +15647,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lt_key TYPE STANDARD TABLE OF ty_s_sort_key WITH EMPTY KEY.
     DATA lv_numeric TYPE abap_bool.
 
-    DATA(lv_field) = to_upper( fieldname ).
+    " blanks around the name are no part of it, as itab_sort_by_order reads it
+    DATA(lv_field) = to_upper( condense( fieldname ) ).
 
     LOOP AT tab ASSIGNING FIELD-SYMBOL(<row>).
       DATA(lv_tabix) = sy-tabix.
@@ -15609,6 +15657,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         RETURN.
       ENDIF.
       IF lv_tabix = 1.
+        " a table, a reference or a deep structure has no order, and the move
+        " into the sort key below ended the program: nothing to sort by
+        IF rtti_get_type_kind( <val> ) CA `vhrl`.
+          RETURN.
+        ENDIF.
         lv_numeric = rtti_check_numeric( <val> ).
       ENDIF.
       INSERT INITIAL LINE INTO TABLE lt_key ASSIGNING FIELD-SYMBOL(<key>).
@@ -16004,7 +16057,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD itab_paginate.
 
     total_count = lines( tab ).
-    total_pages = COND #( WHEN page_size <= 0 THEN 1
+    " no rows, no page - also for the one page of a page size of 0
+    total_pages = COND #( WHEN total_count = 0 THEN 0
+                          WHEN page_size <= 0 THEN 1
                           ELSE ( total_count + page_size - 1 ) DIV page_size ).
 
     DATA(lv_from) = ( page - 1 ) * page_size + 1.
@@ -16055,11 +16110,22 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lt_order TYPE string_table.
     " upper case, as itab_sum_by, itab_distinct and itab_group_sum_by take it
     DATA(lv_fieldname) = to_upper( fieldname ).
+    DATA lv_checked TYPE abap_bool.
 
     LOOP AT tab ASSIGNING <row>.
       ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO <field>.
       IF sy-subrc <> 0.
         CONTINUE.
+      ENDIF.
+      " a table, a reference or a deep structure has no text: the string
+      " template below ended the program with it, and no CATCH sees that
+      IF lv_checked = abap_false.
+        lv_checked = abap_true.
+        IF rtti_get_type_kind( <field> ) CA `vhrl`.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |ITAB_COUNT_BY: { lv_fieldname } is a table, a reference or a deep structure|.
+        ENDIF.
       ENDIF.
       DATA(lv_val) = |{ <field> }|.
       ASSIGN lt_count[ n = lv_val ] TO <count>.
@@ -16309,6 +16375,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lt_comps) = rtti_get_t_attri_by_any( old ).
 
+    " a table of structures and a reference to one have components too, but
+    " none can be read of them here: every one was skipped, and the empty
+    " result said that nothing differs
+    IF cl_abap_typedescr=>describe_by_data( old )->kind <> cl_abap_typedescr=>kind_struct
+        OR cl_abap_typedescr=>describe_by_data( new )->kind <> cl_abap_typedescr=>kind_struct.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `DATA_DIFF: old and new have to be structures`.
+    ENDIF.
+
     LOOP AT lt_comps REFERENCE INTO DATA(lr_comp).
       ASSIGN COMPONENT lr_comp->name OF STRUCTURE old TO <old_field>.
       IF sy-subrc <> 0.
@@ -16318,7 +16394,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
-      IF <old_field> <> <new_field>.
+      " data_equals, not the operator: a table in old against a text in new
+      " is not comparable, and a text that is no number against a number
+      " ends the program
+      IF data_equals( a = <old_field>
+                      b = <new_field> ) = abap_false.
         " a table, a structure and a reference have no text, and in a string
         " template they are a runtime error: the row names the component
         CLEAR ls_diff.
@@ -16442,6 +16522,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         RETURN.
       ENDIF.
       IF sy-tabix = lv_last_idx.
+        " a table, a reference or a deep structure takes no text: the move
+        " below ended the program with it, and no CATCH sees that
+        IF rtti_get_type_kind( <field> ) CA `vhrl`.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |DATA_SET_BY_PATH: { path } is a table, a reference or a deep structure|.
+        ENDIF.
         " a text the component does not take (letters for a number) is a
         " conversion error of the runtime - it leaves as the exception of
         " this catalog
@@ -23568,6 +23655,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD cal_get_last_day_of_month.
 
+    " December 9999 has no next month: the step below left the calendar and
+    " answered 00000000 for every day of it
+    IF date+4(2) = `12`.
+      result = |{ date(4) }1231|.
+      RETURN.
+    ENDIF.
+
     " the first of the next month, one day back
     DATA(lv_next) = CONV d( |{ date(6) }28| ).
     lv_next = lv_next + 4.
@@ -23593,6 +23687,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_index) = CONV i( date(4) ) * 12 + CONV i( date+4(2) ) - 1 + months.
     DATA(lv_year) = lv_index DIV 12.
     DATA(lv_month) = lv_index MOD 12 + 1.
+    " a date has four digits for the year: 31.12.9999 + 1 month was written
+    " as 10000031, a month before the year 1 as a day of the year 0000
+    IF lv_year < 1 OR lv_year > 9999.
+      RETURN.
+    ENDIF.
     DATA(lv_first) = CONV d( |{ lv_year WIDTH = 4 ALIGN = RIGHT PAD = `0` }{ lv_month WIDTH = 2 ALIGN = RIGHT PAD = `0` }01| ).
     DATA(lv_last) = cal_get_last_day_of_month( lv_first ).
     IF date+6(2) > lv_last+6(2).
@@ -23676,6 +23775,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     result = date.
     WHILE lv_remaining > 0.
       result = result + lv_step.
+      " a step out of the calendar leaves the date initial: forward the count
+      " went on from 01.01.0001, backward the loop never ended
+      IF result IS INITIAL.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |CAL_ADD_WORKDAYS: { days } working days from { date } leave the calendar|.
+      ENDIF.
       IF cal_is_workday( date = result calendar_id = calendar_id ) = abap_true.
         lv_remaining = lv_remaining - 1.
       ENDIF.
@@ -25371,10 +25477,21 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     FIELD-SYMBOLS <row> TYPE any.
     DATA(lv_fieldname) = to_upper( fieldname ).
+    DATA lv_checked TYPE abap_bool.
 
     LOOP AT tab ASSIGNING <row>.
       ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO FIELD-SYMBOL(<val>).
       IF sy-subrc = 0.
+        " a table, a structure or a reference is no number, and adding one
+        " up ends the program where no CATCH sees it
+        IF lv_checked = abap_false.
+          lv_checked = abap_true.
+          IF rtti_get_type_kind( <val> ) CA `uvhrl`.
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val = |ITAB_SUM_BY: { lv_fieldname } is a table, a reference or a structure|.
+          ENDIF.
+        ENDIF.
         " a text that is no number is a conversion error of the runtime -
         " it leaves as the exception of this catalog
         TRY.
@@ -25397,11 +25514,21 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " a near-unique column of n rows cost n * n / 2 comparisons
     DATA lt_seen TYPE HASHED TABLE OF string WITH UNIQUE KEY table_line.
     DATA(lv_fieldname) = to_upper( fieldname ).
+    DATA lv_checked TYPE abap_bool.
 
     LOOP AT tab ASSIGNING <row>.
       ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO FIELD-SYMBOL(<val>).
       IF sy-subrc <> 0.
         CONTINUE.
+      ENDIF.
+      " no text to be had of it - see itab_count_by
+      IF lv_checked = abap_false.
+        lv_checked = abap_true.
+        IF rtti_get_type_kind( <val> ) CA `vhrl`.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |ITAB_DISTINCT: { lv_fieldname } is a table, a reference or a deep structure|.
+        ENDIF.
       ENDIF.
       " a string template, not CONV: a plain move writes the sign of a
       " number behind it (`5-`), where itab_count_by and the UI write `-5`
@@ -25436,6 +25563,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lv_group_by) = to_upper( group_by ).
     DATA(lv_sum_by) = to_upper( sum_by ).
+    DATA lv_checked TYPE abap_bool.
 
     LOOP AT tab ASSIGNING <row>.
 
@@ -25446,6 +25574,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ASSIGN COMPONENT lv_sum_by OF STRUCTURE <row> TO FIELD-SYMBOL(<val>).
       IF sy-subrc <> 0.
         CONTINUE.
+      ENDIF.
+
+      " neither a text nor a number to be had of it - see itab_count_by
+      IF lv_checked = abap_false.
+        lv_checked = abap_true.
+        IF rtti_get_type_kind( <group> ) CA `vhrl` OR rtti_get_type_kind( <val> ) CA `uvhrl`.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |ITAB_GROUP_SUM_BY: { lv_group_by } or { lv_sum_by } is a table, a reference or a structure|.
+        ENDIF.
       ENDIF.
 
       " a string template, not CONV - see itab_distinct
@@ -28342,6 +28480,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD barcode_gs1_get_value.
 
     DATA(lv_ai) = CONV string( ai ).
+
+    " every AI starts with an empty one: it answered with the value of the
+    " first element, whatever that was
+    IF lv_ai IS INITIAL.
+      RETURN.
+    ENDIF.
 
     LOOP AT t_gs1 INTO DATA(ls_gs1) WHERE ai = lv_ai.
       result = ls_gs1-value.
@@ -31691,6 +31835,34 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD filter_sql_unfold.
+
+    DATA lv_pos      TYPE i.
+    DATA lv_in_quote TYPE abap_bool.
+
+    " the keywords are searched with a blank on both sides - a statement
+    " written over several lines had none and was read as one condition
+    IF val NA |\r\n\t|.
+      result = val.
+      RETURN.
+    ENDIF.
+
+    DATA(lv_len) = strlen( val ).
+    WHILE lv_pos < lv_len.
+      DATA(lv_char) = substring( val = val
+                                 off = lv_pos
+                                 len = 1 ).
+      IF lv_char = `'`.
+        lv_in_quote = xsdbool( lv_in_quote = abap_false ).
+      ELSEIF lv_in_quote = abap_false AND lv_char CA |\r\n\t|.
+        lv_char = ` `.
+      ENDIF.
+      result = result && lv_char.
+      lv_pos = lv_pos + 1.
+    ENDWHILE.
+
+  ENDMETHOD.
+
   METHOD filter_sql_strip_parens.
 
     DATA lv_pos      TYPE i.
@@ -31788,7 +31960,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           DATA(lv_list) = c_trim( substring( val = lv_cond
                                              off = lv_in + 3 ) ).
           DATA(lv_items) = filter_sql_strip_parens( lv_list ).
-          IF lv_items = lv_list.
+          " `IN ( )` too: no value gave a filter without a range, which
+          " restricts nothing - the opposite of a list nothing is in
+          IF lv_items = lv_list OR lv_items IS INITIAL.
             RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
               EXPORTING
                 val = |{ lv_cond }: IN without a list|.
@@ -34436,7 +34610,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                    option = <option>
                                    low    = <low>
                                    high   = <high> ).
-      IF <sign> = `E`.
+      " `e` as the token list and the WHERE clause read it: an excluding row
+      IF to_upper( CONV string( <sign> ) ) = `E`.
         IF lv_match = abap_true.
           RETURN.
         ENDIF.
@@ -34455,7 +34630,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD range_line_check.
 
-    CASE option.
+    " `eq` is EQ, as the token list and the WHERE clause read it
+    CASE to_upper( CONV string( option ) ).
       WHEN `EQ` OR ``.
         result = xsdbool( val = low ).
       WHEN `NE`.
@@ -35118,7 +35294,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD sql_like.
 
-    DATA(lv_pattern) = condense( CONV string( pattern ) ).
+    " the blanks around the pattern only: condense( ) alone also made one
+    " blank of two inside it, and the value with two was not found
+    DATA(lv_pattern) = shift_left( shift_right( CONV string( pattern ) ) ).
     IF lv_pattern NA `*+` OR column IS INITIAL.
       RETURN.
     ENDIF.

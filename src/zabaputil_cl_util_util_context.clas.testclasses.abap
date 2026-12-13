@@ -15734,3 +15734,479 @@ CLASS ltcl_fix_e IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+" one call per method with literal arguments and the value it returns:
+" the API pages take the call of a method from here
+CLASS ltcl_hunt_f DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    TYPES:
+      BEGIN OF ty_s_ret,
+        type       TYPE c LENGTH 1,
+        id         TYPE c LENGTH 20,
+        number     TYPE n LENGTH 3,
+        message    TYPE c LENGTH 220,
+        message_v1 TYPE c LENGTH 50,
+        message_v2 TYPE c LENGTH 50,
+        message_v3 TYPE c LENGTH 50,
+        message_v4 TYPE c LENGTH 50,
+      END OF ty_s_ret,
+      ty_t_ret TYPE STANDARD TABLE OF ty_s_ret WITH EMPTY KEY.
+
+    METHODS text_align               FOR TESTING RAISING cx_static_check.
+    METHODS xml_stringify_parse      FOR TESTING RAISING cx_static_check.
+    METHODS xml_srtti_descr          FOR TESTING RAISING cx_static_check.
+    METHODS entity_select            FOR TESTING RAISING cx_static_check.
+    METHODS uuid_get_c32             FOR TESTING RAISING cx_static_check.
+    METHODS uuid_get_c22             FOR TESTING RAISING cx_static_check.
+    METHODS uuid_get_c36             FOR TESTING RAISING cx_static_check.
+    METHODS app_get_url_source_code  FOR TESTING RAISING cx_static_check.
+    METHODS url_escape               FOR TESTING RAISING cx_static_check.
+    METHODS itab_filter_by_t_range   FOR TESTING RAISING cx_static_check.
+    METHODS itab_to_json             FOR TESTING RAISING cx_static_check.
+    METHODS itab_from_json           FOR TESTING RAISING cx_static_check.
+    METHODS itab_filter_check_field  FOR TESTING RAISING cx_static_check.
+    METHODS filter_get_data_by_multi FOR TESTING RAISING cx_static_check.
+    METHODS rtti_check_serializable  FOR TESTING RAISING cx_static_check.
+    METHODS rtti_typedescr_by_ref    FOR TESTING RAISING cx_static_check.
+    METHODS rtti_create_sel_tab_type FOR TESTING RAISING cx_static_check.
+    METHODS rtti_check_kind_dref     FOR TESTING RAISING cx_static_check.
+    METHODS rtti_check_boolean_descr FOR TESTING RAISING cx_static_check.
+    METHODS ui5_get_model_type       FOR TESTING RAISING cx_static_check.
+    METHODS ui5_get_format_options   FOR TESTING RAISING cx_static_check.
+    METHODS ui5_binding_by_kind      FOR TESTING RAISING cx_static_check.
+    METHODS msg_get_by_msg           FOR TESTING RAISING cx_static_check.
+    METHODS x_raise                  FOR TESTING RAISING cx_static_check.
+    METHODS msg_get_text             FOR TESTING RAISING cx_static_check.
+    METHODS msg_get_by_sy            FOR TESTING RAISING cx_static_check.
+    METHODS msg_map                  FOR TESTING RAISING cx_static_check.
+    METHODS bapi_msg_add_sy          FOR TESTING RAISING cx_static_check.
+    METHODS cal_is_workday           FOR TESTING RAISING cx_static_check.
+    METHODS time_get_user_timezone   FOR TESTING RAISING cx_static_check.
+    METHODS context_get_tenant       FOR TESTING RAISING cx_static_check.
+    METHODS context_get_sy           FOR TESTING RAISING cx_static_check.
+    METHODS context_get_user         FOR TESTING RAISING cx_static_check.
+    METHODS param_get_user_default   FOR TESTING RAISING cx_static_check.
+    METHODS db_check_table_exists    FOR TESTING RAISING cx_static_check.
+    METHODS db_select_by_name        FOR TESTING RAISING cx_static_check.
+    METHODS db_count_by_name         FOR TESTING RAISING cx_static_check.
+
+ENDCLASS.
+
+
+CLASS ltcl_hunt_f IMPLEMENTATION.
+
+  METHOD text_align.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `   abc`
+        act = zabaputil_cl_util_util_context=>text_align( val = `abc` width = 6 align = `RIGHT` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `  abc   `
+        act = zabaputil_cl_util_util_context=>text_align( val = `abc` width = 8 align = `CENTER` ) ).
+
+  ENDMETHOD.
+
+  METHOD xml_stringify_parse.
+
+    " what xml_stringify writes, xml_parse reads back into a variable of the same type
+    DATA lv_text TYPE string.
+
+    zabaputil_cl_util_util_context=>xml_parse(
+      EXPORTING xml = zabaputil_cl_util_util_context=>xml_stringify( `abc` )
+      IMPORTING any = lv_text ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `abc`
+                                        act = lv_text ).
+    cl_abap_unit_assert=>assert_true(
+        xsdbool( zabaputil_cl_util_util_context=>xml_stringify( `abc` ) CS `<DATA>abc</DATA>` ) ).
+
+  ENDMETHOD.
+
+  METHOD xml_srtti_descr.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>xml_srtti_descr( `text` ) ).
+
+  ENDMETHOD.
+
+  METHOD entity_select.
+
+    " the table of this catalog is the one entity every target has
+    cl_abap_unit_assert=>assert_not_initial(
+        zabaputil_cl_util_util_context=>entity_select( entity = `ZABAPUTIL_T_91` max = 10 ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_get_c32.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>uuid_get_c32( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 32
+                                        act = strlen( zabaputil_cl_util_util_context=>uuid_get_c32( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_get_c22.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>uuid_get_c22( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 22
+                                        act = strlen( zabaputil_cl_util_util_context=>uuid_get_c22( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_get_c36.
+
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>uuid_get_c36( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 36
+                                        act = strlen( zabaputil_cl_util_util_context=>uuid_get_c36( ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-`
+        act = substring( val = zabaputil_cl_util_util_context=>uuid_get_c36( ) off = 8 len = 1 ) ).
+
+  ENDMETHOD.
+
+  METHOD app_get_url_source_code.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `https://my.host:44300/sap/bc/adt/oo/classes/ZCL_MY_APP/source/main`
+        act = zabaputil_cl_util_util_context=>app_get_url_source_code( classname = `ZCL_MY_APP`
+                                                                       origin    = `https://my.host:44300` ) ).
+
+  ENDMETHOD.
+
+  METHOD url_escape.
+
+    cl_abap_unit_assert=>assert_equals( exp = `a%20b%2Fc%3Fd%3De%26f`
+                                        act = zabaputil_cl_util_util_context=>url_escape( `a b/c?d=e&f` ) ).
+
+  ENDMETHOD.
+
+  METHOD itab_filter_by_t_range.
+
+    DATA(lt_tab) = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `A` v = `1` )
+                                                                          ( n = `B` v = `2` ) ).
+
+    zabaputil_cl_util_util_context=>itab_filter_by_t_range(
+      EXPORTING val = VALUE #( ( name = `N` t_range = VALUE #( ( sign = `I` option = `EQ` low = `B` ) ) ) )
+      CHANGING  tab = lt_tab ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_tab ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_tab[ 1 ]-v ).
+
+  ENDMETHOD.
+
+  METHOD itab_to_json.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `[{"n":"A","v":"1"}]`
+        act = zabaputil_cl_util_util_context=>itab_to_json(
+                  VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `A` v = `1` ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD itab_from_json.
+
+    DATA lt_tab TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+
+    zabaputil_cl_util_util_context=>itab_from_json( EXPORTING val  = `[{"n":"A","v":"1"},{"n":"B","v":"2"}]`
+                                                    CHANGING  data = lt_tab ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_tab ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `B`
+                                        act = lt_tab[ 2 ]-n ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_tab[ 2 ]-v ).
+
+  ENDMETHOD.
+
+  METHOD itab_filter_check_field.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>itab_filter_check_field( field       = `Hello World`
+                                                                 search      = `world`
+                                                                 ignore_case = abap_true ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>itab_filter_check_field( field       = `Hello World`
+                                                                 search      = `world`
+                                                                 ignore_case = abap_false ) ).
+
+  ENDMETHOD.
+
+  METHOD filter_get_data_by_multi.
+
+    " the entry without a range and without a token is left out
+    DATA(lt_filter) = zabaputil_cl_util_util_context=>filter_get_data_by_multi(
+        VALUE #( ( name = `MATNR` )
+                 ( name = `WERKS` t_range = VALUE #( ( sign = `I` option = `EQ` low = `1000` ) ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_filter ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `WERKS`
+                                        act = lt_filter[ 1 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_serializable.
+
+    " the log class does not implement if_serializable_object
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_serializable( NEW zabaputil_cl_util_util_log( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD rtti_typedescr_by_ref.
+
+    " the description is the one of the string, not of the reference to it
+    DATA lv_text TYPE string.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = cl_abap_typedescr=>typekind_string
+        act = zabaputil_cl_util_util_context=>rtti_get_typedescr_by_data_ref( REF #( lv_text ) )->type_kind ).
+
+  ENDMETHOD.
+
+  METHOD rtti_create_sel_tab_type.
+
+    " a table of N and V gets a third component for the selection flag
+    DATA lt_tab TYPE zabaputil_cl_util_util_context=>ty_t_name_value.
+
+    DATA(ls_type) = zabaputil_cl_util_util_context=>rtti_create_sel_tab_type( ir_tab        = REF #( lt_tab )
+                                                                              add_sel_field = abap_true ).
+    DATA(lo_line) = CAST cl_abap_structdescr( ls_type-tabledescr->get_table_line_type( ) ).
+    DATA(lt_comp) = lo_line->get_components( ).
+
+    cl_abap_unit_assert=>assert_false( ls_type-check_table_line ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_comp ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZZSELKZ`
+                                        act = lt_comp[ 3 ]-name ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_kind_dref.
+
+    DATA lv_text TYPE string.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>rtti_check_type_kind_dref( REF #( lv_text ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_type_kind_dref( lv_text ) ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_boolean_descr.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>rtti_check_boolean_descr(
+            cl_abap_typedescr=>describe_by_name( `ABAP_BOOL` ) ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_boolean_descr(
+            cl_abap_typedescr=>describe_by_name( `STRING` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD ui5_get_model_type.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `DateType`
+        act = zabaputil_cl_util_util_context=>ui5_get_model_type( cl_abap_typedescr=>typekind_date ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `CurrType`
+        act = zabaputil_cl_util_util_context=>ui5_get_model_type( type_kind      = cl_abap_typedescr=>typekind_packed
+                                                                  check_currency = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD ui5_get_format_options.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{minFractionDigits: 2, maxFractionDigits: 2, groupingEnabled: true}`
+        act = zabaputil_cl_util_util_context=>ui5_get_format_options( type_kind = cl_abap_typedescr=>typekind_packed
+                                                                      decimals  = 2 ) ).
+
+  ENDMETHOD.
+
+  METHOD ui5_binding_by_kind.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{path: '/amount', type: 'IntType', formatOptions: {groupingEnabled: true}}`
+        act = zabaputil_cl_util_util_context=>ui5_binding_by_kind( path      = `/amount`
+                                                                   type_kind = cl_abap_typedescr=>typekind_int ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{path: '/day', type: 'DateType', formatOptions: {source: {pattern: 'yyyy-MM-dd'}}}`
+        act = zabaputil_cl_util_util_context=>ui5_binding_by_kind( path      = `/day`
+                                                                   type_kind = cl_abap_typedescr=>typekind_date ) ).
+
+  ENDMETHOD.
+
+  METHOD msg_get_by_msg.
+
+    " the class comes back in upper case, the variable as it was given
+    cl_abap_unit_assert=>assert_equals(
+        exp = `ZMY_MSG`
+        act = zabaputil_cl_util_util_context=>msg_get_by_msg( id = `zmy_msg` no = `007` v1 = `4711` )-id ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `4711`
+        act = zabaputil_cl_util_util_context=>msg_get_by_msg( id = `zmy_msg` no = `007` v1 = `4711` )-v1 ).
+
+  ENDMETHOD.
+
+  METHOD x_raise.
+
+    TRY.
+        zabaputil_cl_util_util_context=>x_raise( `ORDER_NOT_FOUND` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+    ENDTRY.
+
+    cl_abap_unit_assert=>assert_bound( lx ).
+    cl_abap_unit_assert=>assert_equals( exp = `ORDER_NOT_FOUND`
+                                        act = lx->get_text( ) ).
+
+  ENDMETHOD.
+
+  METHOD msg_get_text.
+
+    " the text of an exception - the first message msg_get_t finds in it
+    cl_abap_unit_assert=>assert_equals(
+        exp = `Order 4711 not found`
+        act = zabaputil_cl_util_util_context=>msg_get_text(
+                  NEW zabaputil_cx_util_util_error( val = `Order 4711 not found` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD msg_get_by_sy.
+
+    DATA(lv_id) = `ZMY_MSG`.
+    MESSAGE ID lv_id TYPE `W` NUMBER `007` WITH `4711` INTO DATA(lv_text) ##NEEDED.
+
+    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_by_sy( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_msg ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZMY_MSG`
+                                        act = lt_msg[ 1 ]-id ).
+    cl_abap_unit_assert=>assert_equals( exp = `007`
+                                        act = lt_msg[ 1 ]-no ).
+    cl_abap_unit_assert=>assert_equals( exp = `W`
+                                        act = lt_msg[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_equals( exp = `4711`
+                                        act = lt_msg[ 1 ]-v1 ).
+
+  ENDMETHOD.
+
+  METHOD msg_map.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_msg( type = `S` text = `Saved` )
+        act = zabaputil_cl_util_util_context=>msg_map( name = `TEXT` val = `Saved` msg = VALUE #( type = `S` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD bapi_msg_add_sy.
+
+    " the message a function module left in sy-msg* becomes one error row
+    DATA lt_return TYPE ty_t_ret.
+    DATA(lv_id) = `ZMY_MSG`.
+    MESSAGE ID lv_id TYPE `W` NUMBER `007` WITH `4711` INTO DATA(lv_text) ##NEEDED.
+
+    zabaputil_cl_util_util_context=>bapi_msg_add_sy( EXPORTING iv_context = `BAPI_PO_CREATE1`
+                                                     CHANGING  ct_bapiret = lt_return ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_return ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `E`
+                                        act = lt_return[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZMY_MSG`
+                                        act = lt_return[ 1 ]-id ).
+    cl_abap_unit_assert=>assert_equals( exp = `007`
+                                        act = lt_return[ 1 ]-number ).
+    cl_abap_unit_assert=>assert_equals( exp = `4711`
+                                        act = lt_return[ 1 ]-message_v1 ).
+
+  ENDMETHOD.
+
+  METHOD cal_is_workday.
+
+    " 8 January 2024 is a Monday, 6 January 2024 a Saturday
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>cal_is_workday( CONV d( `20240108` ) ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>cal_is_workday( CONV d( `20240106` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD time_get_user_timezone.
+
+    " which zone is the system's - a time zone key has six characters at most
+    DATA(lv_zone) = zabaputil_cl_util_util_context=>time_get_user_timezone( ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( strlen( lv_zone ) <= 6 ) ).
+
+  ENDMETHOD.
+
+  METHOD context_get_tenant.
+
+    " the id alone is the id of the tenant structure - both empty off ABAP Cloud
+    DATA(ls_tenant) = zabaputil_cl_util_util_context=>context_get_tenant_info( ).
+    DATA(lv_tenant) = zabaputil_cl_util_util_context=>context_get_tenant( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = ls_tenant-id
+                                        act = lv_tenant ).
+
+  ENDMETHOD.
+
+  METHOD context_get_sy.
+
+    cl_abap_unit_assert=>assert_equals( exp = sy-uname
+                                        act = zabaputil_cl_util_util_context=>context_get_sy( )-uname ).
+
+  ENDMETHOD.
+
+  METHOD context_get_user.
+
+    cl_abap_unit_assert=>assert_equals( exp = sy-uname
+                                        act = zabaputil_cl_util_util_context=>context_get_user_tech( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = sy-uname
+                                        act = zabaputil_cl_util_util_context=>context_get_user_info( )-uname ).
+
+  ENDMETHOD.
+
+  METHOD param_get_user_default.
+
+    " the plant of the user's parameters, empty when the user has none - a value has 40 characters at most
+    DATA(lv_plant) = zabaputil_cl_util_util_context=>param_get_user_default( `WRK` ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( strlen( lv_plant ) <= 40 ) ).
+
+  ENDMETHOD.
+
+  METHOD db_check_table_exists.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>db_check_table_exists( `zabaputil_t_91` ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>db_check_table_exists( `ZNO_SUCH_TABLE` ) ).
+
+  ENDMETHOD.
+
+  METHOD db_select_by_name.
+
+    cl_abap_unit_assert=>assert_not_initial(
+        zabaputil_cl_util_util_context=>db_select_by_name( tabname  = `ZABAPUTIL_T_91`
+                                                           where    = `UNAME = 'DEVELOPER'`
+                                                           max_rows = 10 ) ).
+
+  ENDMETHOD.
+
+  METHOD db_count_by_name.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = zabaputil_cl_util_util_context=>db_count_by_name( tabname = `ZABAPUTIL_T_91`
+                                                                where   = `ID = 'NO_SUCH_ID'` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

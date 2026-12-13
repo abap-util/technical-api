@@ -417,7 +417,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! a sorted or hashed table, for anything that is no table, and for a
     "! reference RTTI cannot describe.
     "! Never raises.
-    "! @parameter val | the data reference; an unbound one answers abap_false
+    "! @parameter val    | the data reference; an unbound one answers abap_false
+    "! @parameter result | abap_true only for a standard table; abap_false in every other case
     CLASS-METHODS rtti_check_table_standard
       IMPORTING
         val           TYPE REF TO data
@@ -846,7 +847,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! rtti_get_data_element_texts takes it), empty for a type declared in a
     "! program or a class and for a description that is not bound.
     "! Never raises.
-    "! @parameter type | the type description, e.g. the type of a component from rtti_get_t_attri_by_any; may be unbound
+    "! @parameter type   | the type description, e.g. the type of a component from rtti_get_t_attri_by_any; may be unbound
+    "! @parameter result | the name of the dictionary type in upper case, e.g. MATNR; empty when the type is no dictionary type
     CLASS-METHODS rtti_get_ddic_name
       IMPORTING
         type          TYPE REF TO cl_abap_typedescr
@@ -1670,6 +1672,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Renders a date as text in the format named (default YYYY-MM-DD)
     "! @parameter val    | the date; an initial date gives zeros in place of year, month and day
     "! @parameter format | a pattern with YYYY, MM and DD in upper case; the first of each is replaced, everything else stays
+    "! @parameter result | the format with YYYY, MM and DD replaced by the digits of the date; a format without them comes back unchanged
     CLASS-METHODS conv_date_to_string
       IMPORTING
         val           TYPE d
@@ -1787,9 +1790,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Renders a number as text with a number of decimals and an optional thousands separator.
     "! sep_decimal is the decimal separator (a dot when it is initial): with
     "! sep_thousands = `.` and sep_decimal = `,` 1234.5 is `1.234,5`
+    "! @parameter val           | the number, any numeric type
     "! @parameter decimals      | the number of decimals, rounded half up and filled with zeros; negative (default -1): the number as it is
     "! @parameter sep_thousands | one character between the groups of three digits; initial (default): none
     "! @parameter sep_decimal   | one character; initial gives a dot
+    "! @parameter result        | the text: a leading minus for a negative number, the separators as asked for, no decimal separator when no decimals follow
     CLASS-METHODS conv_number_to_string
       IMPORTING
         val           TYPE numeric
@@ -1970,7 +1975,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Serializes an internal table to a JSON array.
     "! Raises when the serializer fails.
-    "! @parameter val | the internal table; any other data object is serialized the same way
+    "! @parameter val    | the internal table; any other data object is serialized the same way
+    "! @parameter result | the JSON text: an array with one element per row, a structured row as an object with its component names in lower case; an empty text for an empty table
     CLASS-METHODS itab_to_json
       IMPORTING
         val           TYPE any
@@ -3154,6 +3160,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A number as short text for a screen: no trailing zeros after the
     "! decimal separator, no separator when nothing follows it - 12.500
     "! becomes `12,5`, 120.000 becomes `120`, -0.250 becomes `-0,25`
+    "! @parameter val           | the number, any numeric type
     "! @parameter sep_decimal   | the decimal separator written
     "! @parameter zero_as_blank | abap_true: 0 is an empty text
     "! @parameter result        | the text; `0` for 0 unless zero_as_blank is set
@@ -4081,6 +4088,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Encodes binary as base64 text.
     "! Never raises: where the system has no base64 class the text is
     "! built in plain ABAP.
+    "! @parameter val    | the bytes to encode; no bytes give an empty text
     "! @parameter result | the base64 text, filled with = to full groups of four characters
     CLASS-METHODS conv_encode_x_base64
       IMPORTING
@@ -4092,7 +4100,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises when the bytes are no valid UTF-8 (INVALID_UTF8) and when
     "! the system has no code page conversion class
     "! (UNSUPPORTED_CODEPAGE_API).
-    "! @parameter val | the bytes of a text in UTF-8
+    "! @parameter val    | the bytes of a text in UTF-8
+    "! @parameter result | the text the bytes stand for; empty for no bytes
     CLASS-METHODS conv_get_string_by_xstring
       IMPORTING
         val           TYPE xstring
@@ -4103,6 +4112,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises only when neither CL_ABAP_CONV_CODEPAGE nor
     "! CL_ABAP_CONV_OUT_CE can convert on the system
     "! (UNSUPPORTED_CODEPAGE_API).
+    "! @parameter val    | the text; an empty text gives no bytes
+    "! @parameter result | the bytes of the text in UTF-8, without a byte order mark
     CLASS-METHODS conv_get_xstring_by_string
       IMPORTING
         val           TYPE string
@@ -5821,7 +5832,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Day of the week of a date, 1 (Monday) to 7 (Sunday).
     "! Never raises. Plain date arithmetic, no calendar of the system is
     "! read.
-    "! @parameter date | a valid date - it is not checked, an initial one gives a number without meaning
+    "! @parameter date   | a valid date - it is not checked, an initial one gives a number without meaning
+    "! @parameter result | 1 Monday, 2 Tuesday, 3 Wednesday, 4 Thursday, 5 Friday, 6 Saturday, 7 Sunday
     CLASS-METHODS cal_get_weekday
       IMPORTING
         !date         TYPE d
@@ -5843,7 +5855,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! first week of a year is the one with its first Thursday - the
     "! 31.12.2024 is in week 1 (of 2025), the 01.01.2027 in week 53 (of 2026).
     "! Never raises. The year of the week comes from cal_get_week_year.
-    "! @parameter date | a valid date - it is not checked, an initial one gives a number without meaning
+    "! @parameter date   | a valid date - it is not checked, an initial one gives a number without meaning
+    "! @parameter result | the week number, 1 to 53; the first and the last days of a year can belong to a week of the neighbouring year
     CLASS-METHODS cal_get_week
       IMPORTING
         !date         TYPE d
@@ -6396,7 +6409,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! userinfo. The scheme comes back lower-cased.
     "! Never raises. Any other scheme than http or https gives `` as
     "! well, and host and port come back as written.
-    "! @parameter val | the URL; only http and https count as a scheme, in upper or lower case
+    "! @parameter val    | the URL; only http and https count as a scheme, in upper or lower case
+    "! @parameter result | scheme, host and port without a slash at the end, e.g. https://host:8443; empty when val names no origin
     CLASS-METHODS url_get_origin
       IMPORTING
         val           TYPE clike
@@ -6597,6 +6611,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Never raises. UP rounds away from zero and DOWN toward zero;
     "! HALF_UP and HALF_DOWN decide the tie by the absolute value, so
     "! -2.5 gives -3 and -2.
+    "! @parameter val      | the number to round
     "! @parameter decimals | the decimals to keep; 0 and any negative value round to a whole number
     "! @parameter mode     | one of HALF_UP, HALF_DOWN, HALF_EVEN, UP, DOWN, CEILING, FLOOR, upper or lower case; any other name rounds half up
     "! @parameter result   | the rounded number; 0 without a sign when it rounds to zero
@@ -6887,7 +6902,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! CL_ABAP_MESSAGE_DIGEST knows them; raises HASH_CALCULATION_FAILED.
     "! It raises for an algorithm the class does not know and where the
     "! class is missing.
+    "! @parameter val       | the bytes to hash
     "! @parameter algorithm | the name as CL_ABAP_MESSAGE_DIGEST knows it, upper or lower case
+    "! @parameter result    | the digest as bytes: 16 for MD5, 20 for SHA1, 32 for SHA256
     CLASS-METHODS hash_calculate_raw
       IMPORTING
         val           TYPE xstring
@@ -7081,6 +7098,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Never raises. The letters are compared case-sensitively, so a
     "! lower-case letter is none of the waiting ones and counts as final.
     "! @parameter status | a status letter of job_get_status; blanks around it are cut, upper and lower case differ
+    "! @parameter result | abap_true for every status but those of a job that waits or runs; abap_false for P, S, Y, Z, R and for an empty status
     CLASS-METHODS job_status_is_final
       IMPORTING
         status        TYPE clike
@@ -7394,6 +7412,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter tab       | an internal table of structures, or of elementary lines when fieldname is left out
     "! @parameter val       | the value to look for, compared as data_equals does
     "! @parameter fieldname | the component name, upper or lower case; empty or TABLE_LINE compares the whole row
+    "! @parameter result    | abap_true when at least one row matches; abap_false when none does and for an empty table
     CLASS-METHODS itab_contains
       IMPORTING
         tab           TYPE ANY TABLE
@@ -7406,6 +7425,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Components val cannot be compared with are skipped
     "! @parameter struct | a structure; only its top level components are compared - anything that is no structure gives abap_false
     "! @parameter val    | the value to look for, compared as data_equals does
+    "! @parameter result | abap_true when at least one component equals val; abap_false when none does
     CLASS-METHODS data_contains_value
       IMPORTING
         struct        TYPE any
@@ -7531,6 +7551,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! same answer within one system; it is never stored for longer than a
     "! draft lives.
     "! Never raises.
+    "! @parameter val    | the text, of any length - a c field is read without its trailing blanks
     "! @parameter result | the digest, or val unchanged where no digest is available - so the length is not always 64
     CLASS-METHODS hash_string
       IMPORTING
@@ -7546,6 +7567,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter field       | the value of one component, any type; a table, a structure or a reference holds no text and gives abap_false
     "! @parameter search      | the text to look for inside the value
     "! @parameter ignore_case | abap_true finds the text whatever its case, abap_false needs the exact case
+    "! @parameter result      | abap_true when search stands somewhere in the value written as text; abap_false when not and for a value that holds no text
     CLASS-METHODS itab_filter_check_field
       IMPORTING
         field         TYPE any
@@ -7727,7 +7749,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises when the bytes are neither valid UTF-8 nor Windows-1252
     "! (UNSUPPORTED_ENCODING) and when the system has no code page
     "! conversion class (UNSUPPORTED_CODEPAGE_API).
-    "! @parameter val | the bytes of the file
+    "! @parameter val    | the bytes of the file
+    "! @parameter result | the text, read as UTF-8 where the bytes are valid UTF-8 and as Windows-1252 otherwise; empty for no bytes
     CLASS-METHODS conv_get_string_by_file
       IMPORTING
         val           TYPE xstring
@@ -8119,6 +8142,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! not a form field).
     "! A percent sign that two hex digits do not follow stays as a
     "! character.
+    "! @parameter val    | the percent-encoded text, e.g. the data part of a data URI
     "! @parameter result | the bytes; empty for an empty val
     CLASS-METHODS url_unescape_x
       IMPORTING
@@ -8143,6 +8167,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! val for a URL: every byte of its UTF-8 but the unreserved characters
     "! A-Z a-z 0-9 - _ . ~ as %XX
+    "! @parameter val    | the text to encode; an empty text stays empty
     "! @parameter result | the encoded text; a blank is %20, a slash %2F
     CLASS-METHODS url_escape
       IMPORTING
@@ -8155,6 +8180,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Bytes as base64url (RFC 4648, section 5) - `-` and `_` in place of
     "! `+` and `/`, no padding: what a JSON Web Token and a URL carry.
     "! Never raises.
+    "! @parameter val    | the bytes to encode; no bytes give an empty text
+    "! @parameter result | the base64url text: only A-Z, a-z, 0-9, - and _, no = at the end
     CLASS-METHODS conv_encode_x_base64url
       IMPORTING
         val           TYPE xstring
@@ -8165,7 +8192,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! base64 is read as well. Raises for a length no encoding has.
     "! Only the length is checked - a character that is no base64 does
     "! not raise.
-    "! @parameter val | the text; blanks and tabs around it are removed
+    "! @parameter val    | the text; blanks and tabs around it are removed
+    "! @parameter result | the decoded bytes; no bytes for an empty text
     CLASS-METHODS conv_decode_x_base64url
       IMPORTING
         val           TYPE clike
@@ -8180,6 +8208,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! @parameter val       | the bytes to sign
     "! @parameter key       | the key as bytes
     "! @parameter algorithm | the digest: MD5, SHA1, SHA256, SHA384 or SHA512, upper or lower case
+    "! @parameter result    | the HMAC as bytes, as long as the digest: 32 bytes for SHA256
     CLASS-METHODS hash_hmac_raw
       IMPORTING
         val           TYPE xstring
@@ -8263,6 +8292,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises also for a key of another length and for an iv that is not
     "! 16 bytes.
     "! @parameter val    | the plain bytes to encrypt, or the encrypted bytes to decrypt
+    "! @parameter key    | the AES key: 16, 24 or 32 bytes; any other length raises
+    "! @parameter iv     | the first counter block: exactly 16 bytes, a new one for every message under the same key
     "! @parameter result | the encrypted bytes, or the plain bytes when val was encrypted with the same key and iv
     CLASS-METHODS crypt_aes_ctr
       IMPORTING
@@ -8278,7 +8309,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! byte of the last block is the number of padding bytes. Raises where
     "! the system has no such class. Not yet verified on a system.
     "! Raises also for a key that is not 16, 24 or 32 bytes long.
-    "! @parameter val | the plain bytes
+    "! @parameter val    | the plain bytes
+    "! @parameter key    | the AES key: 16, 24 or 32 bytes; any other length raises
+    "! @parameter result | the 16 bytes of the random IV, then the cipher text in blocks of 16 bytes - what crypt_aes_decrypt takes as val
     CLASS-METHODS crypt_aes_encrypt
       IMPORTING
         val           TYPE xstring
@@ -8292,6 +8325,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Not yet verified on a system.
     "! Raises also for a val of fewer than 32 bytes or of a length that
     "! is no multiple of 16.
+    "! @parameter val    | the IV and the cipher text as crypt_aes_encrypt returns them: at least 32 bytes, a multiple of 16
     "! @parameter key    | the key the bytes were encrypted with: 16, 24 or 32 bytes
     "! @parameter result | the plain bytes
     CLASS-METHODS crypt_aes_decrypt
@@ -8307,8 +8341,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! (CL_ABAP_RANDOM) - for test data and sampling, not for secrets.
     "! Where CL_ABAP_RANDOM is missing or cannot answer, a simple
     "! generator of this class, seeded from a UUID, gives the number.
-    "! @parameter min | the lower bound, negative allowed; a min above max swaps the two
-    "! @parameter max | the upper bound; equal to min gives that value
+    "! @parameter min    | the lower bound, negative allowed; a min above max swaps the two
+    "! @parameter max    | the upper bound; equal to min gives that value
+    "! @parameter result | a number from the lower to the upper bound, both included
     CLASS-METHODS random_int
       IMPORTING
         min           TYPE i DEFAULT 0
@@ -8320,6 +8355,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! without chars. Not for secrets.
     "! @parameter length | the number of characters; 0 or less gives an empty text
     "! @parameter chars  | the characters to draw from - one that stands there twice is drawn twice as often; initial: A-Z a-z 0-9
+    "! @parameter result | length characters out of chars; empty for a length of 0 or less
     CLASS-METHODS random_string
       IMPORTING
         length        TYPE i DEFAULT 16
@@ -8329,6 +8365,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Random bytes - test data, not key material
     "! @parameter length | the number of bytes; 0 or less gives no bytes
+    "! @parameter result | length bytes, each from 00 to FF; no bytes for a length of 0 or less
     CLASS-METHODS random_bytes
       IMPORTING
         length        TYPE i
@@ -8468,6 +8505,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! form, no surrogate, nothing above U+10FFFF, no sequence cut off.
     "! Plain ABAP, byte by byte.
     "! Never raises.
+    "! @parameter val    | the bytes to check
     "! @parameter result | abap_true also for no bytes at all
     CLASS-METHODS conv_check_utf8
       IMPORTING
@@ -8834,6 +8872,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! message of type E are not allowed. abap_false on ABAP Cloud and
     "! where the system does not tell. Not yet verified on a system.
     "! Never raises.
+    "! @parameter result | abap_true only inside the update task; abap_false everywhere else, on ABAP Cloud always
     CLASS-METHODS update_task_is_active
       RETURNING
         VALUE(result) TYPE abap_bool.
@@ -9064,8 +9103,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Not yet verified on a system.
     "! Raises for an initial alias and when CL_BSP_GET_TEXT_BY_ALIAS
     "! cannot be called.
-    "! @parameter alias | package/alias, upper or lower case; initial raises
-    "! @parameter langu | the language, SAP key or ISO code (two letters)
+    "! @parameter alias  | package/alias, upper or lower case; initial raises
+    "! @parameter langu  | the language, SAP key or ISO code (two letters)
+    "! @parameter result | the text of the alias in that language; initial when the alias has none
     CLASS-METHODS otr_get_text
       IMPORTING
         alias         TYPE clike
@@ -9081,6 +9121,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises for a concept that is not 32 hexadecimal characters.
     "! @parameter concept | the 32 hexadecimal characters of the id, upper or lower case; anything else raises
     "! @parameter langu   | the language, SAP key or ISO code (two letters)
+    "! @parameter result  | the short text of the concept, else its long text; initial when it has neither in that language
     CLASS-METHODS otr_get_text_by_id
       IMPORTING
         concept       TYPE clike

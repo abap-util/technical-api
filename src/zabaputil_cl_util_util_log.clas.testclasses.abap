@@ -363,3 +363,32 @@ CLASS ltcl_unit_test IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+" one call per method with literal arguments and the value it returns:
+" the API pages take the call of a method from here
+CLASS ltcl_hunt_f DEFINITION FINAL FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS to_csv FOR TESTING RAISING cx_static_check.
+
+ENDCLASS.
+
+
+CLASS ltcl_hunt_f IMPLEMENTATION.
+
+  METHOD to_csv.
+
+    " an empty log is the header row alone, a message one more row
+    DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `TEXT;ID;NO;TYPE;V1;V2;V3;V4;TIMESTAMPL;T_META`
+                                        act = lo_log->to_csv( ) ).
+
+    lo_log->info( `Saved` ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( lo_log->to_csv( ) CS `Saved;;;I;` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

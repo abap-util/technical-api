@@ -34903,6 +34903,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_offset    TYPE i.
     DATA lv_brand     TYPE string.
     DATA lv_four      TYPE xstring.
+    " compared in an ELSEIF: fields, not expressions - the downport to 7.02
+    " moves an expression of an ELSEIF condition into the branch before it
+    DATA lv_riff      TYPE x LENGTH 4 VALUE '52494646'.
+    DATA lv_ftyp      TYPE x LENGTH 4 VALUE '66747970'.
 
     DATA(lv_len) = xstrlen( val ).
     IF lv_len = 0.
@@ -34944,7 +34948,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " the containers first: the format is named behind the first bytes
     IF lv_len >= 12.
-      IF val(4) = CONV xstring( `52494646` ).
+      IF val(4) = lv_riff.
         " RIFF
         lv_four  = val+8(4).
         lv_brand = file_ascii_head( val = lv_four
@@ -34953,7 +34957,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                      WHEN `WEBP` THEN `webp`
                                      WHEN `WAVE` THEN `wav`
                                      WHEN `AVI ` THEN `avi` ).
-      ELSEIF val+4(4) = CONV xstring( `66747970` ).
+      ELSEIF val+4(4) = lv_ftyp.
         " ISO base media: ftyp and the brand
         lv_four  = val+8(4).
         lv_brand = file_ascii_head( val = lv_four

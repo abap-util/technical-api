@@ -9,6 +9,12 @@
   "notes": [
     "A method that cannot do its work raises `zabaputil_cx_util_util_error` (no-check) - also where the current environment has no implementation for it."
   ],
+  "marks": [
+    { "label": "Standard ABAP only", "match": "Standard ABAP only|Not on ABAP Cloud",
+      "note": "the method has no implementation on ABAP Cloud and raises there." },
+    { "label": "Not verified on a system", "match": "Not (yet )?verified on a system",
+      "note": "the method is written against the interface of the SAP objects it calls and has not run on an SAP system yet - test it before you rely on it." }
+  ],
   "exclude": ["src/00/"],
   "groups": [ { "title": "util", "path": "src/" } ],
   "classText": {

@@ -303,9 +303,16 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD test_set_session_stateful.
 
+    " 1 is stateful (IF_HTTP_SERVER=>CO_ENABLED), 0 stateless again
+    " (CO_DISABLED) - the value goes to the server as it is
     mo_cut->set_session_stateful( 1 ).
 
     cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = mo_server->mv_stateful ).
+
+    mo_cut->set_session_stateful( 0 ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 0
                                         act = mo_server->mv_stateful ).
 
   ENDMETHOD.

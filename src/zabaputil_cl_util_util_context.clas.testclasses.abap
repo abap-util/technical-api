@@ -14295,12 +14295,6 @@ ENDCLASS.
 "! texts and messages
 "! ================================================================
 CLASS ltcl_fix_a DEFINITION FINAL
-"! REVIEW FINDINGS: URL, HTTP, UUID, FILE DETECTION, XML, SOURCE CODE
-"! ================================================================
-CLASS ltcl_fix_b DEFINITION FINAL
-"! Review fixes: time stamps, calendar and change documents refuse what
-"! they cannot work with instead of answering with a wrong value
-CLASS ltcl_fix_d DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 
   PRIVATE SECTION.
@@ -14539,6 +14533,19 @@ CLASS ltcl_fix_a IMPLEMENTATION.
     DATA lx_none TYPE REF TO cx_root.
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>x_get_last_t100( lx_none ) ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+
+"! ================================================================
+"! REVIEW FINDINGS: URL, HTTP, UUID, FILE DETECTION, XML, SOURCE CODE
+"! ================================================================
+CLASS ltcl_fix_b DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
     METHODS encoding_utf16_without_mark    FOR TESTING.
     METHODS etag_weak_current_tag          FOR TESTING.
     METHODS content_type_any_spelling      FOR TESTING.
@@ -14762,6 +14769,17 @@ CLASS ltcl_fix_b IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `payload-value`
                                         act = <name> ).
 
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! Review fixes: time stamps, calendar and change documents refuse what
+"! they cannot work with instead of answering with a wrong value
+CLASS ltcl_fix_d DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
     METHODS diff_ms_no_time_stamp      FOR TESTING.
     METHODS text_by_stampl_known_zone  FOR TESTING.
     METHODS text_by_stampl_long_zone   FOR TESTING.
@@ -14951,6 +14969,216 @@ CLASS ltcl_fix_d IMPLEMENTATION.
         cl_abap_unit_assert=>fail( |no exception, { lv_seconds } s| ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! ================================================================
+"! Review fixes, package e: application log, GOS, jobs, locks,
+"! transport requests. Wrappers of SAP objects the transpiled runtime
+"! does not have - what runs everywhere is the guard in front of the
+"! SAP call, and what a system answers for an object that is not there.
+"! ================================================================
+CLASS ltcl_fix_e DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_fix_e.
+
+CLASS ltcl_fix_e DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    DATA mv_cloud  TYPE abap_bool.
+    DATA mv_cached TYPE abap_bool.
+
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS bal_search_no_criteria   FOR TESTING.
+    METHODS bal_search_no_log        FOR TESTING.
+    METHODS gos_list_no_attachment   FOR TESTING.
+    METHODS job_report_on_cloud      FOR TESTING.
+    METHODS lock_read_on_cloud       FOR TESTING.
+    METHODS lock_delete_on_cloud     FOR TESTING.
+    METHODS lock_owner_lower_names   FOR TESTING.
+    METHODS tr_released_unknown      FOR TESTING.
+    METHODS bus_tr_add_on_cloud      FOR TESTING.
+
+    "! the methods run as on ABAP Cloud until teardown
+    METHODS as_cloud.
+
+    METHODS not_on_cloud
+      IMPORTING
+        error  TYPE REF TO zabaputil_cx_util_util_error
+        method TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_fix_e IMPLEMENTATION.
+
+  METHOD setup.
+
+    mv_cloud  = zabaputil_cl_util_util_context=>gv_check_cloud.
+    mv_cached = zabaputil_cl_util_util_context=>gv_check_cloud_cached.
+
+  ENDMETHOD.
+
+  METHOD teardown.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = mv_cloud.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = mv_cached.
+
+  ENDMETHOD.
+
+  METHOD as_cloud.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = abap_true.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+
+  ENDMETHOD.
+
+  METHOD not_on_cloud.
+
+    cl_abap_unit_assert=>assert_equals( exp = |{ method }: not available on ABAP Cloud|
+                                        act = error->get_text( ) ).
+
+  ENDMETHOD.
+
+  METHOD bal_search_no_criteria.
+
+    " on-premise a search without any criterion is refused by
+    " BAL_DB_SEARCH (NO_FILTER_CRITERIA): it raises and is no empty
+    " result - as every search does that could not be made
+    IF zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_true.
+      RETURN.
+    ENDIF.
+    TRY.
+        zabaputil_cl_util_util_context=>bal_search( ).
+        cl_abap_unit_assert=>fail( `a search that was not made read as no log` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bal_read( object    = ``
+                                                  subobject = ``
+                                                  id        = `` ).
+        cl_abap_unit_assert=>fail( `a read without a search read as no message` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD bal_search_no_log.
+
+    " no log of the object is an empty result, not an exception; a runtime
+    " without the BAL modules raises
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>bal_search( object = `ZABAPUTIL_NO_SUCH_LOG` ) ).
+        zabaputil_cl_util_util_context=>bal_delete_before( object      = `ZABAPUTIL_NO_SUCH_LOG`
+                                                           with_commit = abap_false ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD gos_list_no_attachment.
+
+    " an object without attachments is an empty list; a runtime without
+    " the link service raises - it is not "no attachments" there
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>gos_list( object_type = `ZABAPUTIL`
+                                                      object_key  = `ZABAPUTIL_NO_SUCH_OBJECT` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD job_report_on_cloud.
+
+    " the raise names job_submit_report - it was the one of job_submit,
+    " which asked for a parameter this method does not have
+    as_cloud( ).
+    TRY.
+        zabaputil_cl_util_util_context=>job_submit_report( `ZABAPUTIL_NO_SUCH_REPORT` ).
+        cl_abap_unit_assert=>fail( `a report was submitted on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        not_on_cloud( error  = lx
+                      method = `job_submit_report` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD lock_read_on_cloud.
+
+    as_cloud( ).
+    TRY.
+        zabaputil_cl_util_util_context=>lock_read( ).
+        cl_abap_unit_assert=>fail( `the lock table was read on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        not_on_cloud( error  = lx
+                      method = `lock_read` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD lock_delete_on_cloud.
+
+    " abap_false read as "ENQUE_DELETE refused the entries"
+    as_cloud( ).
+    TRY.
+        zabaputil_cl_util_util_context=>lock_delete_entries( VALUE #( ( lock_object = `ZABAPUTIL_T_91` ) ) ).
+        cl_abap_unit_assert=>fail( `lock entries were deleted on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        not_on_cloud( error  = lx
+                      method = `lock_delete_entries` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD lock_owner_lower_names.
+
+    " the names of the key fields in lower case, as lock_call_function
+    " takes them: they are the key of the lock - read as not given they
+    " matched the lock of any table. Nobody locks this table, so the
+    " owner is empty; never an exception
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>lock_get_owner(
+            val     = `ENQUEUE_E_TABLE`
+            t_param = VALUE #( ( name = `tabname` value = `ZABAPUTIL_NO_SUCH_TABLE` )
+                               ( name = `varkey`  value = `ZABAPUTIL_NO_SUCH_KEY` ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD tr_released_unknown.
+
+    " a request that does not exist is not released (status R and N are);
+    " ABAP Cloud raises for a request it cannot read
+    TRY.
+        cl_abap_unit_assert=>assert_false(
+            zabaputil_cl_util_util_context=>tr_is_released( `ZABAPUTIL_NO_REQUEST` ) ).
+      CATCH zabaputil_cx_util_util_error.
+        cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_abap_cloud( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD bus_tr_add_on_cloud.
+
+    " the call came back without recording anything - the caller took
+    " the entries for recorded
+    DATA lt_row TYPE STANDARD TABLE OF zabaputil_cl_util_util_context=>ty_s_name_value WITH EMPTY KEY.
+
+    as_cloud( ).
+    TRY.
+        zabaputil_cl_util_util_context=>bus_tr_add( ir_data      = REF #( lt_row )
+                                                    iv_tabname   = `ZABAPUTIL_T_91`
+                                                    is_transport = VALUE #( task = `ZABAPUTIL_NO_TASK` ) ).
+        cl_abap_unit_assert=>fail( `nothing was recorded on ABAP Cloud and nothing was said` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        not_on_cloud( error  = lx
+                      method = `bus_tr_add` ).
+    ENDTRY.
+
   ENDMETHOD.
 
 ENDCLASS.

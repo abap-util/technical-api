@@ -433,3 +433,48 @@ CLASS ltcl_unit_test IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+"! review fixes, package e: a reference that points to no table
+CLASS ltcl_fix_e DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS range_is_no_table FOR TESTING.
+    METHODS range_not_bound   FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_fix_e IMPLEMENTATION.
+
+  METHOD range_is_no_table.
+
+    " one row instead of the table: it raises - the assignment to a table
+    " was a runtime error, and an empty condition would select every row
+    DATA(ls_row) = zabaputil_cl_util_util_range=>eq( `AA` ).
+
+    DATA(lo_range) = NEW zabaputil_cl_util_util_range(
+      iv_fieldname = `CARRID`
+      ir_range     = REF #( ls_row ) ).
+
+    TRY.
+        lo_range->get_sql( ).
+        cl_abap_unit_assert=>fail( `a reference to a structure is no range` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `RANGE_GET_SQL` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD range_not_bound.
+
+    DATA lr_range TYPE REF TO data.
+
+    DATA(lo_range) = NEW zabaputil_cl_util_util_range(
+      iv_fieldname = `CARRID`
+      ir_range     = lr_range ).
+
+    cl_abap_unit_assert=>assert_initial( lo_range->get_sql( ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

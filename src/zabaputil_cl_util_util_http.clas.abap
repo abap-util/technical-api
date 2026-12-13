@@ -169,7 +169,7 @@ CLASS zabaputil_cl_util_util_http DEFINITION PUBLIC.
 
     "! Switches the session between stateful and stateless.
     "! Does nothing on an instance of factory_cloud.
-    "! @parameter val | passed unchanged as parameter STATEFUL to the method SET_SESSION_STATEFUL of the server object
+    "! @parameter val | 1 makes the session stateful, 0 stateless again (IF_HTTP_SERVER CO_ENABLED, CO_DISABLED); passed unchanged as STATEFUL to SET_SESSION_STATEFUL of the server object
     METHODS set_session_stateful
       IMPORTING
         val TYPE i.

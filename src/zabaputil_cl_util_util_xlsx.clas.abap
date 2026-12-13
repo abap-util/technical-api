@@ -483,7 +483,8 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
     "! Raises on a workbook that was read (factory_by_xlsx( )), for a
     "! column of the layout that names no component of the rows and for a
     "! value of the layout Excel does not take (a zoom outside 10 to 400,
-    "! a colour, a start_cell).
+    "! a colour, a start_cell). A sheet whose sheet layout raises is not
+    "! added: the next call needs an add_sheet( ) again.
     "! @parameter val    | the rows - not given: a sheet without a table
     "! @parameter name   | empty: Sheet1, Sheet2, ...
     "! @parameter layout | the table and the sheet (the fields below "the sheet")
@@ -521,9 +522,9 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
     "! table. The value is written by its type like a cell of a table (a
     "! number, a date, a flag); raises when the cell is taken already.
     "! Raises also without a sheet (add_sheet( ) first), for a row or
-    "! column outside of a sheet, a val that is a table or a reference
-    "! and a style value that is none. With a formula val is not written;
-    "! format holds for a number, a date and a time only.
+    "! column outside of a sheet, a val that is a structure, a table or a
+    "! reference and a style value that is none. With a formula val is
+    "! not written; format holds for a number, a date and a time only.
     "! @parameter row     | 1 to 1048576
     "! @parameter col     | 1 (A) to 16384 (XFD) - column_to_number( `C` ) gives it
     "! @parameter val     | the value - not given: an empty cell with a style or a formula
@@ -1966,6 +1967,7 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
     DATA lt_field TYPE ty_t_field.
     DATA lv_xml   TYPE string.
     DATA lv_cat   TYPE string.
+    DATA lv_elementary TYPE abap_bool.
 
     sheet_check( ).
     cell_check( row = row
@@ -1994,9 +1996,12 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
       lv_xml = |<c r="{ lv_ref }"{ lv_style }><f>{ lv_formula }</f></c>|.
       mv_formulas = abap_true.
     ELSEIF val IS SUPPLIED.
-      fields_get( EXPORTING row    = val
-                  IMPORTING result = lt_field ).
-      IF lt_field IS INITIAL.
+      fields_get( EXPORTING row        = val
+                  IMPORTING elementary = lv_elementary
+                            result     = lt_field ).
+      " a structure has fields too - it went into the cell as a whole,
+      " under the type of its first component
+      IF lt_field IS INITIAL OR lv_elementary = abap_false.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
             val = |XLSX_CELL_VALUE - the value for { lv_ref } is no elementary value|.
@@ -2672,7 +2677,6 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
     CLEAR ms_cur.
     ms_cur-name = sheet_name_get( name ).
     ms_cur-layout = layout.
-    mv_open = abap_true.
 
     bounds_check( val  = layout-zoom
                   low  = 0
@@ -2723,6 +2727,10 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
         ms_cur-pane = |<pane{ lv_split } topLeftCell="{ lv_cell }" activePane="{ lv_pane }" state="frozen"/>|.
       ENDIF.
     ENDIF.
+
+    " open only now that the layout is checked: a sheet whose layout
+    " raised stayed open and went into the workbook with that layout
+    mv_open = abap_true.
 
   ENDMETHOD.
 

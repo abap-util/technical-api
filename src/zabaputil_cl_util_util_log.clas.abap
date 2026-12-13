@@ -60,13 +60,13 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_log.
 
     "! True if the log holds a message of type E, A or X
-    "! @parameter result | abap_false for an empty log; the type is compared as stored - a lower case e does not count
+    "! @parameter result | abap_false for an empty log; the type counts in upper and lower case
     METHODS has_error
       RETURNING
         VALUE(result) TYPE abap_bool.
 
     "! A warning or worse (W, E, A, X).
-    "! @parameter result | abap_false for an empty log; the type is compared as stored - a lower case w or e does not count
+    "! @parameter result | abap_false for an empty log; the type counts in upper and lower case
     METHODS has_warning
       RETURNING
         VALUE(result) TYPE abap_bool.
@@ -302,16 +302,31 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
   METHOD has_error.
 
     " A (abort) and X (exit) are errors as well - a log that holds only
-    " an abort message reported "no error"
-    result = xsdbool( line_exists( mt_log[ type = `E` ] )
-                   OR line_exists( mt_log[ type = `A` ] )
-                   OR line_exists( mt_log[ type = `X` ] ) ).
+    " an abort message reported "no error". Upper and lower case alike, as
+    " to_otlp( ) and to_prometheus( ) read the type: a message of type e
+    " was an error there and none here
+    LOOP AT mt_log INTO DATA(ls_msg).
+      DATA(lv_type) = to_upper( ls_msg-type ).
+      IF lv_type = `E` OR lv_type = `A` OR lv_type = `X`.
+        result = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
 
   ENDMETHOD.
 
   METHOD has_warning.
 
-    result = xsdbool( has_error( ) OR line_exists( mt_log[ type = `W` ] ) ).
+    IF has_error( ) = abap_true.
+      result = abap_true.
+      RETURN.
+    ENDIF.
+    LOOP AT mt_log INTO DATA(ls_msg).
+      IF to_upper( ls_msg-type ) = `W`.
+        result = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
 
   ENDMETHOD.
 

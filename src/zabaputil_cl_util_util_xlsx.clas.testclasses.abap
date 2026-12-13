@@ -2536,3 +2536,78 @@ CLASS ltcl_read IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+"! review fixes, package e: a sheet whose layout raises, a structure as
+"! the value of a cell
+CLASS ltcl_fix_e DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    METHODS sheet_layout_raises FOR TESTING.
+    METHODS cell_structure      FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_fix_e IMPLEMENTATION.
+
+  METHOD sheet_layout_raises.
+
+    " the layout is checked before the sheet opens: a sheet that raised
+    " is not in the workbook, and no cell goes to it
+    DATA(lo_xlsx) = zabaputil_cl_util_util_xlsx=>factory( ).
+    lo_xlsx->add_sheet( name = `First` ).
+    TRY.
+        lo_xlsx->add_sheet( name   = `Second`
+                            layout = VALUE #( zoom = 5 ) ).
+        cl_abap_unit_assert=>fail( `a zoom of 5 percent has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_LAYOUT` ) ).
+    ENDTRY.
+
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `First` ) )
+                                        act = lo_xlsx->get_sheet_names( ) ).
+    TRY.
+        lo_xlsx->set_cell( row = 1
+                           col = 1
+                           val = 1 ).
+        cl_abap_unit_assert=>fail( `a cell went to the sheet that raised` ).
+      CATCH zabaputil_cx_util_util_error INTO x.
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_NO_SHEET` ) ).
+    ENDTRY.
+
+    " the workbook goes on with the next sheet
+    lo_xlsx->add_sheet( name = `Second` ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `First` ) ( `Second` ) )
+                                        act = lo_xlsx->get_sheet_names( ) ).
+
+  ENDMETHOD.
+
+  METHOD cell_structure.
+
+    " a structure has elementary fields and is none itself: it went into
+    " the cell as a whole
+    TYPES:
+      BEGIN OF ty_s_row,
+        id   TYPE i,
+        name TYPE string,
+      END OF ty_s_row.
+    DATA(ls_row) = VALUE ty_s_row( id   = 1
+                                   name = `A` ).
+
+    DATA(lo_xlsx) = zabaputil_cl_util_util_xlsx=>factory( )->add_sheet( ).
+    TRY.
+        lo_xlsx->set_cell( row = 1
+                           col = 1
+                           val = ls_row ).
+        cl_abap_unit_assert=>fail( `a structure is no value of a cell` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_CELL_VALUE` ) ).
+    ENDTRY.
+    " the cell is still free
+    lo_xlsx->set_cell( row = 1
+                       col = 1
+                       val = ls_row-id ).
+
+  ENDMETHOD.
+
+ENDCLASS.

@@ -18,7 +18,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 473 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 494 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 18 |
@@ -54,7 +54,7 @@ A language model behind one call. Source: [src/zabaputil_cl_util_util_ai.clas.ab
 
 The façade: every wrapper that needs no state, as a static method, sorted by name prefix. Source: [src/zabaputil_cl_util_util_context.clas.abap](src/zabaputil_cl_util_util_context.clas.abap)
 
-[Strings, regular expressions, escaping](#zabaputil-cl-util-util-context-strings-regular-expressions-escaping) · [Validation and checks](#zabaputil-cl-util-util-context-validation-and-checks) · [Conversion, base64, numbers](#zabaputil-cl-util-util-context-conversion-base64-numbers) · [JSON, XML, CSV](#zabaputil-cl-util-util-context-json-xml-csv) · [UUID, hashing, compression](#zabaputil-cl-util-util-context-uuid-hashing-compression) · [URL and outbound HTTP](#zabaputil-cl-util-util-context-url-and-outbound-http) · [Internal tables and data access](#zabaputil-cl-util-util-context-internal-tables-and-data-access) · [Ranges, filters, tokens](#zabaputil-cl-util-util-context-ranges-filters-tokens) · [RTTI and DDIC](#zabaputil-cl-util-util-context-rtti-and-ddic) · [Messages and errors](#zabaputil-cl-util-util-context-messages-and-errors) · [BAPI calls](#zabaputil-cl-util-util-context-bapi-calls) · [Time, calendar, factory calendar](#zabaputil-cl-util-util-context-time-calendar-factory-calendar) · [Currency, units, languages](#zabaputil-cl-util-util-context-currency-units-languages) · [Barcodes](#zabaputil-cl-util-util-context-barcodes) · [Context: user, system, session](#zabaputil-cl-util-util-context-context-user-system-session) · [Database](#zabaputil-cl-util-util-context-database) · [Locks](#zabaputil-cl-util-util-context-locks) · [Application log (BAL)](#zabaputil-cl-util-util-context-application-log-bal) · [Transport requests](#zabaputil-cl-util-util-context-transport-requests) · [Background, parallel, RFC, messaging](#zabaputil-cl-util-util-context-background-parallel-rfc-messaging) · [Files, documents, output](#zabaputil-cl-util-util-context-files-documents-output)
+[Strings, regular expressions, escaping](#zabaputil-cl-util-util-context-strings-regular-expressions-escaping) · [Validation and checks](#zabaputil-cl-util-util-context-validation-and-checks) · [Conversion, base64, numbers](#zabaputil-cl-util-util-context-conversion-base64-numbers) · [JSON, XML, CSV](#zabaputil-cl-util-util-context-json-xml-csv) · [UUID, hashing, compression](#zabaputil-cl-util-util-context-uuid-hashing-compression) · [Tokens, encryption, random values](#zabaputil-cl-util-util-context-tokens-encryption-random-values) · [URL and outbound HTTP](#zabaputil-cl-util-util-context-url-and-outbound-http) · [Internal tables and data access](#zabaputil-cl-util-util-context-internal-tables-and-data-access) · [Ranges, filters, tokens](#zabaputil-cl-util-util-context-ranges-filters-tokens) · [RTTI and DDIC](#zabaputil-cl-util-util-context-rtti-and-ddic) · [Messages and errors](#zabaputil-cl-util-util-context-messages-and-errors) · [BAPI calls](#zabaputil-cl-util-util-context-bapi-calls) · [Time, calendar, factory calendar](#zabaputil-cl-util-util-context-time-calendar-factory-calendar) · [Currency, units, languages](#zabaputil-cl-util-util-context-currency-units-languages) · [Barcodes](#zabaputil-cl-util-util-context-barcodes) · [Context: user, system, session](#zabaputil-cl-util-util-context-context-user-system-session) · [Database](#zabaputil-cl-util-util-context-database) · [Locks](#zabaputil-cl-util-util-context-locks) · [Application log (BAL)](#zabaputil-cl-util-util-context-application-log-bal) · [Transport requests](#zabaputil-cl-util-util-context-transport-requests) · [Background, parallel, RFC, messaging](#zabaputil-cl-util-util-context-background-parallel-rfc-messaging) · [Files, documents, output](#zabaputil-cl-util-util-context-files-documents-output)
 
 ### <a id="zabaputil-cl-util-util-context-strings-regular-expressions-escaping"></a>Strings, regular expressions, escaping
 
@@ -93,6 +93,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `c_wrap` | val broken into lines of at most width characters: a line ends at the last blank that still fits, a word longer than width is cut at width | `val` clike<br>`width` i | `result` string_table |
 | `c_split_by_length` | val cut into pieces of len characters, the last one as long as what is left | `val` clike<br>`len` i | `result` string_table |
 | `text_align` | val in width characters, aligned LEFT, RIGHT or CENTER with blanks | `val` string<br>`width` i<br>`[align]` string = `LEFT` | `result` string |
+| `c_to_camel_case` | A name as camelCase - from snake_case, kebab-case, words or UPPER_CASE; upper_first gives PascalCase | `val` clike<br>`[upper_first]` abap_bool = abap_false | `result` string |
+| `c_to_snake_case` | A name as snake_case - from camelCase, PascalCase, kebab-case or words; sep `-` gives kebab-case | `val` clike<br>`[sep]` clike = `_` | `result` string |
+| `text_diff` | The lines of two texts as one list - what stayed, what was removed and what was added, by the longest common subsequence | `t_old` string_table<br>`t_new` string_table | `result` ty_t_text_diff |
 
 ### <a id="zabaputil-cl-util-util-context-validation-and-checks"></a>Validation and checks
 
@@ -109,6 +112,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `check_max_length` | True if the text is not longer than the maximum | `val` clike<br>`max` i | `result` abap_bool |
 | `check_is_gs1_check_digit` | abap_true if the last digit of val is the correct GS1 check digit | `val` clike | `result` abap_bool |
 | `check_abap_cloud` | True if the system is ABAP Cloud - decided once by whether the classic DDIC can be described |  | `result` abap_bool |
+| `check_is_iban` | True if the text is an IBAN: country, two check digits and up to 30 letters and digits, the check digits right (ISO 13616, modulo 97) and the length ... | `val` clike | `result` abap_bool |
 
 ### <a id="zabaputil-cl-util-util-context-conversion-base64-numbers"></a>Conversion, base64, numbers
 
@@ -149,6 +153,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `conv_alpha_in_by_type` | the conversion exit ALPHA of the data element of val, as SAP GUI runs it on input: 4711 into a KUNNR is 0000004711 - else val stays | `val` any | `val` any |
 | `conv_to_text` | Renders a value as text - date and time in the format of the user | `val` any | `result` string |
 | `value_check` | VALUE CHECK - is val one of the fixed values of its domain or a key of its value table | `val` any | `result` abap_bool |
+| `conv_encode_x_base64url` | Bytes as base64url (RFC 4648, section 5) - `-` and `_` in place of `+` and `/`, no padding: what a JSON Web Token and a URL carry | `val` xstring | `result` string |
+| `conv_decode_x_base64url` | The bytes of a base64url text, with or without padding - plain base64 is read as well | `val` clike | `result` xstring |
+| `conv_check_utf8` | True if the bytes are well-formed UTF-8 (RFC 3629) - no overlong form, no surrogate, nothing above U+10FFFF, no sequence cut off | `val` xstring | `result` abap_bool |
 
 ### <a id="zabaputil-cl-util-util-context-json-xml-csv"></a>JSON, XML, CSV
 
@@ -195,6 +202,22 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `hash_hmac` | HMAC of a text with a key as hex (SHA-256 by default) | `val` clike<br>`key` clike<br>`[algorithm]` clike = `SHA256` | `result` string |
 | `hash_checksum` | A checksum of a text for a cache validator, not a cryptographic hash | `val` clike | `result` string |
 | `hash_string` | A digest of a text for EQUALITY comparisons only | `val` clike | `result` string |
+| `hash_hmac_raw` | HMAC of bytes with a key of bytes, as bytes (SHA-256 by default) - CL_ABAP_HMAC, and RFC 2104 over hash_calculate_raw where the class is missing | `val` xstring<br>`key` xstring<br>`[algorithm]` clike = `SHA256` | `result` xstring |
+
+### <a id="zabaputil-cl-util-util-context-tokens-encryption-random-values"></a>Tokens, encryption, random values
+
+| Method | What it does | In | Out |
+|---|---|---|---|
+| `jwt_create` | A signed JSON Web Token (RFC 7519, JWS compact) of a payload given as JSON, signed with a shared secret: HS256, HS384 or HS512 | `payload` clike<br>`secret` clike<br>`[algorithm]` clike = `HS256`<br>`[t_header]` ty_t_name_value | `result` string |
+| `jwt_decode` | Header and payload of a JSON Web Token - with a secret, `verified` says whether the signature is the one the secret makes (HS256, HS384, HS512; `none` ... | `token` clike<br>`[secret]` clike | `result` ty_s_jwt |
+| `crypt_aes_ctr` | AES in counter mode (CTR, CL_SEC_SXML_WRITER) - one call encrypts and decrypts | `val` xstring<br>`key` xstring<br>`iv` xstring | `result` xstring |
+| `crypt_aes_encrypt` | AES-CBC encryption of bytes with a random IV (CL_SEC_SXML_WRITER) - result: the 16 bytes of the IV followed by the cipher text | `val` xstring<br>`key` xstring | `result` xstring |
+| `crypt_aes_decrypt` | The bytes crypt_aes_encrypt encrypted - val: the IV followed by the cipher text (PKCS#7 padding is read as well) | `val` xstring<br>`key` xstring | `result` xstring |
+| `random_int` | A random whole number from min to max, both included (CL_ABAP_RANDOM) - for test data and sampling, not for secrets | `[min]` i = 0<br>`max` i | `result` i |
+| `random_string` | A random text of length characters out of chars - letters and digits without chars | `[length]` i = 16<br>`[chars]` clike | `result` string |
+| `random_bytes` | Random bytes - test data, not key material | `length` i | `result` xstring |
+| `random_pick` | A copy of a random row of a table - not bound for an empty table | `tab` ANY TABLE | `result` REF TO data |
+| `random_shuffle` | The rows of a table in a random order (Fisher-Yates) | `tab` STANDARD TABLE | `tab` STANDARD TABLE |
 
 ### <a id="zabaputil-cl-util-util-context-url-and-outbound-http"></a>URL and outbound HTTP
 
@@ -437,6 +460,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `time_get_iso_by_stamp` | A UTC time stamp as an ISO 8601 instant, `YYYY-MM-DDTHH:MM:SSZ` - `0000-00-00T00:00:00Z` for an initial one and for one that is no valid point in time | `val` timestamp | `result` string |
 | `time_get_iso_by_stampl` | The same for a long time stamp, with its fraction | `val` timestampl | `result` string |
 | `time_diff_milliseconds` | Milliseconds from time_from to time_to - two time_get_timestampl( ) readings - negative when time_to lies before time_from, 0 when either is initial | `time_from` timestampl<br>`time_to` timestampl | `result` i |
+| `time_get_unix_by_stamp` | Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now without one - UNIX time, the NumericDate of a token (`exp`, `iat`) | `[val]` timestamp | `result` ty_unix_seconds |
 
 ### <a id="zabaputil-cl-util-util-context-currency-units-languages"></a>Currency, units, languages
 
@@ -633,6 +657,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `source_method_to_file` | Joins source lines to one text, the leading comment column removed | `it_source` string_table | `result` string |
 | `file_get_mimetype` | MIME type for a file name by its extension | `val` clike | `result` string |
 | `file_get_name_by_path` | The file name of a path as a browser or an upload hands it over | `val` clike | `result` string |
+| `file_detect_type` | What a file is by its first bytes, not by its name - PDF, images, archives, Office documents, audio, video, fonts, XML, JSON, HTML and plain text | `val` xstring | `result` ty_s_file_type |
+| `file_detect_encoding` | The encoding of the bytes of a text file | `val` xstring | `result` string |
 
 ### <a id="zabaputil-cl-util-util-context-types"></a>Types
 
@@ -790,6 +816,11 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `ty_t_fix_value` | STANDARD TABLE OF ty_s_fix_value WITH EMPTY KEY |
 | `ty_s_value_table` | `table` string<br>`field` string<br>`fields` string_table |
 | `ty_s_search_help` | `name` string<br>`field` string |
+| `ty_unix_seconds` | p LENGTH 16 DECIMALS 0 |
+| `ty_s_jwt` | `header` string<br>`payload` string<br>`signature` string<br>`algorithm` string<br>`verified` abap_bool<br>`expired` abap_bool |
+| `ty_s_text_diff` | `operation` string<br>`line` string<br>`old_index` i<br>`new_index` i |
+| `ty_t_text_diff` | STANDARD TABLE OF ty_s_text_diff WITH EMPTY KEY |
+| `ty_s_file_type` | `extension` string<br>`mimetype` string |
 
 ## zabaputil_cl_util_util_db
 

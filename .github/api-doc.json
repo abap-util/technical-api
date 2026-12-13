@@ -28,6 +28,7 @@
       { "title": "Conversion, base64, numbers", "prefixes": ["conv_", "convexit_", "num_", "boolean_", "value_"] },
       { "title": "JSON, XML, CSV", "prefixes": ["json_", "xml_", "csv_", "entity_"] },
       { "title": "UUID, hashing, compression", "prefixes": ["uuid_", "hash_", "zip_", "gzip_", "zlib_"] },
+      { "title": "Tokens, encryption, random values", "prefixes": ["jwt_", "crypt_", "random_"] },
       { "title": "URL and outbound HTTP", "prefixes": ["url_", "http_", "app_"] },
       { "title": "Internal tables and data access", "prefixes": ["itab_", "tab_", "data_", "unassign_", "expand_"] },
       { "title": "Ranges, filters, tokens", "prefixes": ["filter_", "range_", "sql_", "search_"] },

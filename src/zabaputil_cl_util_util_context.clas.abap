@@ -6103,6 +6103,255 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    " ========== Base64url, HMAC, tokens, AES ==========
+
+    "! Bytes as base64url (RFC 4648, section 5) - `-` and `_` in place of
+    "! `+` and `/`, no padding: what a JSON Web Token and a URL carry
+    CLASS-METHODS conv_encode_x_base64url
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The bytes of a base64url text, with or without padding - plain
+    "! base64 is read as well. Raises for a length no encoding has.
+    CLASS-METHODS conv_decode_x_base64url
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! HMAC of bytes with a key of bytes, as bytes (SHA-256 by default) -
+    "! CL_ABAP_HMAC, and RFC 2104 over hash_calculate_raw where the class is
+    "! missing. For a text and a hex result see hash_hmac.
+    CLASS-METHODS hash_hmac_raw
+      IMPORTING
+        val           TYPE xstring
+        key           TYPE xstring
+        algorithm     TYPE clike DEFAULT `SHA256`
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    TYPES ty_unix_seconds TYPE p LENGTH 16 DECIMALS 0.
+
+    "! Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now
+    "! without one - UNIX time, the NumericDate of a token (`exp`, `iat`)
+    CLASS-METHODS time_get_unix_by_stamp
+      IMPORTING
+        val           TYPE timestamp OPTIONAL
+      RETURNING
+        VALUE(result) TYPE ty_unix_seconds.
+
+    TYPES:
+      BEGIN OF ty_s_jwt,
+        "! the header as JSON
+        header    TYPE string,
+        "! the payload as it was signed - JSON for a JWT
+        payload   TYPE string,
+        "! the signature as it is in the token (base64url)
+        signature TYPE string,
+        "! `alg` of the header
+        algorithm TYPE string,
+        "! a secret was given and the signature is the one it makes
+        verified  TYPE abap_bool,
+        "! the payload has an `exp` and it is over
+        expired   TYPE abap_bool,
+      END OF ty_s_jwt.
+
+    "! A signed JSON Web Token (RFC 7519, JWS compact) of a payload given
+    "! as JSON, signed with a shared secret: HS256, HS384 or HS512. t_header
+    "! adds header fields (`kid`); `alg` and `typ` are set here. Raises
+    "! without a secret and for another algorithm.
+    CLASS-METHODS jwt_create
+      IMPORTING
+        payload       TYPE clike
+        secret        TYPE clike
+        algorithm     TYPE clike DEFAULT `HS256`
+        t_header      TYPE ty_t_name_value OPTIONAL
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! Header and payload of a JSON Web Token - with a secret, `verified`
+    "! says whether the signature is the one the secret makes (HS256, HS384,
+    "! HS512; `none` and the asymmetric algorithms are never verified).
+    "! Nothing of the payload may be trusted while verified is false.
+    "! Raises for a text that is no token.
+    CLASS-METHODS jwt_decode
+      IMPORTING
+        token         TYPE clike
+        secret        TYPE clike OPTIONAL
+      RETURNING
+        VALUE(result) TYPE ty_s_jwt.
+
+    "! AES in counter mode (CTR, CL_SEC_SXML_WRITER) - one call encrypts and
+    "! decrypts. key: 16, 24 or 32 bytes (AES-128, -192, -256); iv: the 16
+    "! bytes of the first counter block, never twice with the same key. No
+    "! padding, no integrity check - sign the result (hash_hmac_raw) where
+    "! it can be changed on its way. Raises where the system has no such
+    "! method.
+    CLASS-METHODS crypt_aes_ctr
+      IMPORTING
+        val           TYPE xstring
+        key           TYPE xstring
+        iv            TYPE xstring
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! AES-CBC encryption of bytes with a random IV (CL_SEC_SXML_WRITER) -
+    "! result: the 16 bytes of the IV followed by the cipher text. key: 16,
+    "! 24 or 32 bytes. The padding is the one of XML Encryption: the last
+    "! byte of the last block is the number of padding bytes. Raises where
+    "! the system has no such class.
+    CLASS-METHODS crypt_aes_encrypt
+      IMPORTING
+        val           TYPE xstring
+        key           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! The bytes crypt_aes_encrypt encrypted - val: the IV followed by the
+    "! cipher text (PKCS#7 padding is read as well). Raises for a wrong key
+    "! length and for bytes that cannot be decrypted.
+    CLASS-METHODS crypt_aes_decrypt
+      IMPORTING
+        val           TYPE xstring
+        key           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    " ========== Random values ==========
+
+    "! A random whole number from min to max, both included
+    "! (CL_ABAP_RANDOM) - for test data and sampling, not for secrets
+    CLASS-METHODS random_int
+      IMPORTING
+        min           TYPE i DEFAULT 0
+        max           TYPE i
+      RETURNING
+        VALUE(result) TYPE i.
+
+    "! A random text of length characters out of chars - letters and digits
+    "! without chars. Not for secrets.
+    CLASS-METHODS random_string
+      IMPORTING
+        length        TYPE i DEFAULT 16
+        chars         TYPE clike OPTIONAL
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! Random bytes - test data, not key material
+    CLASS-METHODS random_bytes
+      IMPORTING
+        length        TYPE i
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    "! A copy of a random row of a table - not bound for an empty table
+    CLASS-METHODS random_pick
+      IMPORTING
+        tab           TYPE ANY TABLE
+      RETURNING
+        VALUE(result) TYPE REF TO data.
+
+    "! The rows of a table in a random order (Fisher-Yates)
+    CLASS-METHODS random_shuffle
+      CHANGING
+        tab TYPE STANDARD TABLE.
+
+    " ========== Names, IBAN, text comparison ==========
+
+    "! A name as camelCase - from snake_case, kebab-case, words or
+    "! UPPER_CASE; upper_first gives PascalCase. A word in mixed case keeps
+    "! its inner capitals (`userID` stays).
+    CLASS-METHODS c_to_camel_case
+      IMPORTING
+        val           TYPE clike
+        upper_first   TYPE abap_bool DEFAULT abap_false
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! A name as snake_case - from camelCase, PascalCase, kebab-case or
+    "! words; sep `-` gives kebab-case. A run of capitals is one word
+    "! (`HTTPRequest` is `http_request`).
+    CLASS-METHODS c_to_snake_case
+      IMPORTING
+        val           TYPE clike
+        sep           TYPE clike DEFAULT `_`
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! True if the text is an IBAN: country, two check digits and up to 30
+    "! letters and digits, the check digits right (ISO 13616, modulo 97) and
+    "! the length the one of the country where it is one of the SEPA area.
+    "! Blanks are ignored. Says nothing about whether the account exists.
+    CLASS-METHODS check_is_iban
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    TYPES:
+      BEGIN OF ty_s_text_diff,
+        "! `=` in both texts, `+` only in the new one, `-` only in the old one
+        operation TYPE string,
+        line      TYPE string,
+        "! the number of the line in the old text, 0 for an added line
+        old_index TYPE i,
+        "! the number of the line in the new text, 0 for a removed line
+        new_index TYPE i,
+      END OF ty_s_text_diff.
+    TYPES ty_t_text_diff TYPE STANDARD TABLE OF ty_s_text_diff WITH EMPTY KEY.
+
+    "! The lines of two texts as one list - what stayed, what was removed
+    "! and what was added, by the longest common subsequence. The lines that
+    "! differ between the common beginning and end are compared row by row:
+    "! above four million pairs they are listed as removed and added
+    "! without a comparison.
+    CLASS-METHODS text_diff
+      IMPORTING
+        t_old         TYPE string_table
+        t_new         TYPE string_table
+      RETURNING
+        VALUE(result) TYPE ty_t_text_diff.
+
+    " ========== File content ==========
+
+    TYPES:
+      BEGIN OF ty_s_file_type,
+        "! `pdf`, `png`, `xlsx`, ... - initial for bytes that are not known
+        extension TYPE string,
+        mimetype  TYPE string,
+      END OF ty_s_file_type.
+
+    "! What a file is by its first bytes, not by its name - PDF, images,
+    "! archives, Office documents, audio, video, fonts, XML, JSON, HTML and
+    "! plain text. Both fields are initial for bytes that are not known. To
+    "! check an upload: compare with what its name says (file_get_mimetype).
+    CLASS-METHODS file_detect_type
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE ty_s_file_type.
+
+    "! The encoding of the bytes of a text file - `UTF-8`, `UTF-16LE`,
+    "! `UTF-16BE` (by the byte order mark), `US-ASCII`, and initial for
+    "! bytes that are no UTF-8: a single-byte code page nobody can tell
+    "! from another
+    CLASS-METHODS file_detect_encoding
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! True if the bytes are well-formed UTF-8 (RFC 3629) - no overlong
+    "! form, no surrogate, nothing above U+10FFFF, no sequence cut off.
+    "! Plain ABAP, byte by byte.
+    CLASS-METHODS conv_check_utf8
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
   PROTECTED SECTION.
 
     " Whether an elementary type can carry more significant digits than the
@@ -7760,6 +8009,86 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       IMPORTING
         hex           TYPE string
         raw           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " HMAC by its definition (RFC 2104) over hash_calculate_raw - for a
+    " runtime without CL_ABAP_HMAC
+    CLASS-METHODS hash_hmac_by_digest
+      IMPORTING
+        val           TYPE xstring
+        key           TYPE xstring
+        algorithm     TYPE string
+      RETURNING
+        VALUE(result) TYPE xstring.
+
+    " the digest of a token algorithm: HS256 is SHA256 - raises for any
+    " algorithm that is no HMAC
+    CLASS-METHODS jwt_digest
+      IMPORTING
+        algorithm     TYPE clike
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " the base64url signature of the signing input header.payload
+    CLASS-METHODS jwt_sign
+      IMPORTING
+        input         TYPE string
+        secret        TYPE clike
+        digest        TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " the algorithm name of XML Encryption for a key of 16, 24 or 32 bytes -
+    " raises for another length
+    CLASS-METHODS crypt_aes_algorithm
+      IMPORTING
+        key           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " the generator of random_int, created with a seed at the first call
+    CLASS-DATA go_random TYPE REF TO object.
+    " the state of the generator below
+    CLASS-DATA gv_random_state TYPE ty_unix_seconds.
+
+    " 0 to range - 1 from a linear congruential generator, seeded from a
+    " UUID - for a runtime without CL_ABAP_RANDOM
+    CLASS-METHODS random_fallback
+      IMPORTING
+        range         TYPE ty_unix_seconds
+      RETURNING
+        VALUE(result) TYPE ty_unix_seconds.
+
+    " the first max bytes as text: printable ASCII as it is, tab and line
+    " breaks as a blank, every other byte as `?`
+    CLASS-METHODS file_ascii_head
+      IMPORTING
+        val           TYPE xstring
+        max           TYPE i
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " what a ZIP archive holds, by the names of its files: an Office
+    " document, a Java archive - or a plain archive
+    CLASS-METHODS file_detect_zip
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " a text file by its beginning: xml, svg, html, rtf, ps, json, txt -
+    " initial for bytes that are no text
+    CLASS-METHODS file_detect_text
+      IMPORTING
+        val           TYPE xstring
+      RETURNING
+        VALUE(result) TYPE string.
+
+    " the MIME type of an extension file_detect_type answers with
+    CLASS-METHODS file_type_mimetype
+      IMPORTING
+        extension     TYPE string
       RETURNING
         VALUE(result) TYPE string.
 
@@ -32835,6 +33164,1190 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
              workitem_id = lv_id
              t_value     = VALUE #( ( n = `USER_ID` v = lv_user ) )
              t_optional  = wf_commit_param( with_commit ) ).
+
+  ENDMETHOD.
+
+  METHOD conv_encode_x_base64url.
+
+    result = conv_encode_x_base64( val ).
+    result = replace( val  = result
+                      sub  = `+`
+                      with = `-`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = `/`
+                      with = `_`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = `=`
+                      with = ``
+                      occ  = 0 ).
+
+  ENDMETHOD.
+
+  METHOD conv_decode_x_base64url.
+
+    DATA(lv_val) = c_trim( val ).
+    lv_val = replace( val  = lv_val
+                      sub  = `-`
+                      with = `+`
+                      occ  = 0 ).
+    lv_val = replace( val  = lv_val
+                      sub  = `_`
+                      with = `/`
+                      occ  = 0 ).
+    lv_val = replace( val  = lv_val
+                      sub  = `=`
+                      with = ``
+                      occ  = 0 ).
+
+    " the padding the text was written without
+    CASE strlen( lv_val ) MOD 4.
+      WHEN 1.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = `conv_decode_x_base64url: not a base64url text`.
+      WHEN 2.
+        lv_val = |{ lv_val }==|.
+      WHEN 3.
+        lv_val = |{ lv_val }=|.
+    ENDCASE.
+
+    result = conv_decode_x_base64( lv_val ).
+
+  ENDMETHOD.
+
+  METHOD hash_hmac_raw.
+
+    " a string, as IF_ALGORITHM is typed: a dynamic call does not convert
+    DATA lv_class TYPE string.
+    DATA lv_alg   TYPE string.
+
+    lv_alg = to_upper( c_trim( algorithm ) ).
+    TRY.
+        lv_class = `CL_ABAP_HMAC`.
+        CALL METHOD (lv_class)=>(`CALCULATE_HMAC_FOR_RAW`)
+          EXPORTING
+            if_algorithm   = lv_alg
+            if_key         = key
+            if_data        = val
+          IMPORTING
+            ef_hmacxstring = result.
+        RETURN.
+      CATCH cx_root ##NO_HANDLER.
+        " no such class, or not this algorithm - by the definition below,
+        " which raises for an algorithm the digest class does not know
+    ENDTRY.
+
+    result = hash_hmac_by_digest( val       = val
+                                  key       = key
+                                  algorithm = lv_alg ).
+
+  ENDMETHOD.
+
+  METHOD hash_hmac_by_digest.
+
+    CONSTANTS lc_ipad TYPE x LENGTH 1 VALUE '36'.
+    CONSTANTS lc_opad TYPE x LENGTH 1 VALUE '5C'.
+
+    " an xstring has no append operator: the bytes are put together in hex
+    DATA lv_byte  TYPE x LENGTH 1.
+    DATA lv_x     TYPE x LENGTH 1.
+    DATA lv_inner TYPE string.
+    DATA lv_outer TYPE string.
+    DATA lv_bytes TYPE xstring.
+
+    " the block of the digest: 128 bytes for SHA-384 and SHA-512, 64 for
+    " MD5, SHA-1 and SHA-256
+    DATA(lv_block) = COND i( WHEN algorithm = `SHA384` OR algorithm = `SHA512` THEN 128 ELSE 64 ).
+
+    " a key longer than a block is its digest
+    DATA(lv_key) = key.
+    IF xstrlen( lv_key ) > lv_block.
+      lv_key = hash_calculate_raw( val       = lv_key
+                                   algorithm = algorithm ).
+    ENDIF.
+    DATA(lv_key_length) = xstrlen( lv_key ).
+
+    " the key, filled up with zero bytes, XOR 36 and XOR 5C
+    DO lv_block TIMES.
+      DATA(lv_off) = sy-index - 1.
+      CLEAR lv_byte.
+      IF lv_off < lv_key_length.
+        lv_byte = lv_key+lv_off(1).
+      ENDIF.
+      lv_x = lv_byte BIT-XOR lc_ipad.
+      lv_inner = lv_inner && CONV string( lv_x ).
+      lv_x = lv_byte BIT-XOR lc_opad.
+      lv_outer = lv_outer && CONV string( lv_x ).
+    ENDDO.
+
+    lv_bytes = lv_inner && CONV string( val ).
+    lv_bytes = lv_outer && CONV string( hash_calculate_raw( val       = lv_bytes
+                                                            algorithm = algorithm ) ).
+    result = hash_calculate_raw( val       = lv_bytes
+                                 algorithm = algorithm ).
+
+  ENDMETHOD.
+
+  METHOD time_get_unix_by_stamp.
+
+    CONSTANTS lc_utc   TYPE c LENGTH 6 VALUE 'UTC'.
+    CONSTANTS lc_epoch TYPE d VALUE '19700101'.
+
+    DATA lv_date    TYPE d.
+    DATA lv_time    TYPE t.
+    DATA lv_days    TYPE i.
+    DATA lv_seconds TYPE i.
+
+    DATA(lv_stamp) = val.
+    IF lv_stamp IS INITIAL.
+      lv_stamp = time_get_timestamp( ).
+    ENDIF.
+
+    CONVERT TIME STAMP lv_stamp TIME ZONE lc_utc
+      INTO DATE lv_date TIME lv_time.
+    lv_days    = lv_date - lc_epoch.
+    lv_seconds = lv_time.
+    result = lv_days.
+    result = result * 86400 + lv_seconds.
+
+  ENDMETHOD.
+
+  METHOD jwt_digest.
+
+    DATA(lv_alg) = to_upper( c_trim( algorithm ) ).
+    CASE lv_alg.
+      WHEN `HS256`.
+        result = `SHA256`.
+      WHEN `HS384`.
+        result = `SHA384`.
+      WHEN `HS512`.
+        result = `SHA512`.
+      WHEN OTHERS.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |JWT: algorithm { lv_alg } is not supported - HS256, HS384 or HS512|.
+    ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD jwt_sign.
+
+    result = conv_encode_x_base64url(
+                 hash_hmac_raw( val       = conv_get_xstring_by_string( input )
+                                key       = conv_get_xstring_by_string( CONV string( secret ) )
+                                algorithm = digest ) ).
+
+  ENDMETHOD.
+
+  METHOD jwt_create.
+
+    IF secret IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `jwt_create: no secret`.
+    ENDIF.
+
+    DATA(lv_alg) = to_upper( c_trim( algorithm ) ).
+    DATA(lv_digest) = jwt_digest( lv_alg ).
+
+    DATA(lv_header) = |\{"alg":"{ lv_alg }","typ":"JWT"|.
+    LOOP AT t_header INTO DATA(ls_header) WHERE n <> `alg` AND n <> `typ`.
+      lv_header = |{ lv_header },"{ c_escape_json( ls_header-n ) }":"{ c_escape_json( ls_header-v ) }"|.
+    ENDLOOP.
+    lv_header = |{ lv_header }\}|.
+
+    DATA(lv_input) = |{ conv_encode_x_base64url( conv_get_xstring_by_string( lv_header ) ) }.| &&
+                     |{ conv_encode_x_base64url( conv_get_xstring_by_string( CONV string( payload ) ) ) }|.
+    result = |{ lv_input }.{ jwt_sign( input  = lv_input
+                                       secret = secret
+                                       digest = lv_digest ) }|.
+
+  ENDMETHOD.
+
+  METHOD jwt_decode.
+
+    DATA lv_exp TYPE ty_unix_seconds.
+
+    DATA(lv_token) = c_trim( token ).
+    SPLIT lv_token AT `.` INTO TABLE DATA(lt_part).
+    " an unsigned token ends with its second dot and splits into two parts
+    IF lines( lt_part ) < 2 OR lines( lt_part ) > 3.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `jwt_decode: no token - header.payload.signature expected`.
+    ENDIF.
+
+    TRY.
+        result-header  = conv_get_string_by_xstring( conv_decode_x_base64url( lt_part[ 1 ] ) ).
+        result-payload = conv_get_string_by_xstring( conv_decode_x_base64url( lt_part[ 2 ] ) ).
+        result-algorithm = zabaputil_cl_util_ajs=>parse( result-header )->get_string( `/alg` ).
+      CATCH cx_root.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = `jwt_decode: no token - the header is not base64url of JSON`.
+    ENDTRY.
+    IF lines( lt_part ) = 3.
+      result-signature = lt_part[ 3 ].
+    ENDIF.
+
+    " the payload of a JWT is JSON, the one of another signed message may
+    " be anything - without an `exp` to read nothing has expired
+    TRY.
+        lv_exp = zabaputil_cl_util_ajs=>parse( result-payload )->get_string( `/exp` ).
+      CATCH cx_root.
+        CLEAR lv_exp.
+    ENDTRY.
+    result-expired = xsdbool( lv_exp > 0 AND time_get_unix_by_stamp( ) >= lv_exp ).
+
+    IF secret IS INITIAL OR result-signature IS INITIAL.
+      RETURN.
+    ENDIF.
+    TRY.
+        DATA(lv_expected) = jwt_sign( input  = |{ lt_part[ 1 ] }.{ lt_part[ 2 ] }|
+                                      secret = secret
+                                      digest = jwt_digest( result-algorithm ) ).
+        result-verified = xsdbool( lv_expected = replace( val  = result-signature
+                                                          sub  = `=`
+                                                          with = ``
+                                                          occ  = 0 ) ).
+      CATCH zabaputil_cx_util_util_error.
+        " `none`, RS256, ES256, ...: not an algorithm a shared secret verifies
+        result-verified = abap_false.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD crypt_aes_algorithm.
+
+    CASE xstrlen( key ).
+      WHEN 16.
+        result = `http://www.w3.org/2001/04/xmlenc#aes128-cbc`.
+      WHEN 24.
+        result = `http://www.w3.org/2001/04/xmlenc#aes192-cbc`.
+      WHEN 32.
+        result = `http://www.w3.org/2001/04/xmlenc#aes256-cbc`.
+      WHEN OTHERS.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |AES: a key has 16, 24 or 32 bytes, not { xstrlen( key ) }|.
+    ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD crypt_aes_ctr.
+
+    DATA lv_class TYPE string.
+
+    crypt_aes_algorithm( key ).
+    IF xstrlen( iv ) <> 16.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |crypt_aes_ctr: the counter block has 16 bytes, not { xstrlen( iv ) }|.
+    ENDIF.
+
+    TRY.
+        lv_class = `CL_SEC_SXML_WRITER`.
+        CALL METHOD (lv_class)=>(`CRYPT_AES_CTR`)
+          EXPORTING
+            input  = val
+            key    = key
+            iv     = iv
+          IMPORTING
+            result = result.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD crypt_aes_encrypt.
+
+    DATA lv_class TYPE string.
+
+    DATA(lv_algorithm) = crypt_aes_algorithm( key ).
+    TRY.
+        lv_class = `CL_SEC_SXML_WRITER`.
+        CALL METHOD (lv_class)=>(`ENCRYPT`)
+          EXPORTING
+            plaintext  = val
+            key        = key
+            algorithm  = lv_algorithm
+          IMPORTING
+            ciphertext = result.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD crypt_aes_decrypt.
+
+    DATA lv_class TYPE string.
+
+    DATA(lv_algorithm) = crypt_aes_algorithm( key ).
+    " the IV and at least one block
+    IF xstrlen( val ) < 32 OR xstrlen( val ) MOD 16 <> 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `crypt_aes_decrypt: not an IV followed by cipher blocks of 16 bytes`.
+    ENDIF.
+
+    TRY.
+        lv_class = `CL_SEC_SXML_WRITER`.
+        CALL METHOD (lv_class)=>(`DECRYPT`)
+          EXPORTING
+            ciphertext = val
+            key        = key
+            algorithm  = lv_algorithm
+          IMPORTING
+            plaintext  = result.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD random_fallback.
+
+    DATA lv_off   TYPE i.
+    DATA lv_digit TYPE string.
+
+    IF range <= 1.
+      RETURN.
+    ENDIF.
+
+    IF gv_random_state IS INITIAL.
+      " the first six hex digits of a UUID as a number: 24 bits, random or
+      " built from the time and a counter
+      DATA(lv_uuid) = to_upper( uuid_get_c32( ) ).
+      WHILE lv_off < 6 AND lv_off < strlen( lv_uuid ).
+        lv_digit = lv_uuid+lv_off(1).
+        lv_off = lv_off + 1.
+        gv_random_state = gv_random_state * 16 + nmax( val1 = find( val = `0123456789ABCDEF`
+                                                                    sub = lv_digit )
+                                                       val2 = 0 ).
+      ENDWHILE.
+      gv_random_state = gv_random_state + 1.
+    ENDIF.
+
+    " the generator of the C standard's example: the low bits repeat fast,
+    " the number is taken from the bits above them
+    gv_random_state = ( gv_random_state * 1103515245 + 12345 ) MOD 2147483648.
+    result = ( gv_random_state DIV 256 ) MOD range.
+
+  ENDMETHOD.
+
+  METHOD random_int.
+
+    DATA lv_range TYPE ty_unix_seconds.
+    DATA lv_zero  TYPE i.
+    DATA lv_span  TYPE i.
+    FIELD-SYMBOLS <value> TYPE any.
+
+    DATA(lv_low)  = nmin( val1 = min
+                          val2 = max ).
+    DATA(lv_high) = nmax( val1 = min
+                          val2 = max ).
+    IF lv_low = lv_high.
+      result = lv_low.
+      RETURN.
+    ENDIF.
+
+    " the number of values less one - as a packed number, the whole range
+    " of an integer does not fit into one
+    lv_range = lv_high.
+    lv_range = lv_range - lv_low.
+
+    IF lv_range < 2147483647.
+      TRY.
+          IF go_random IS NOT BOUND.
+            " by dyn_call: the names of the returning parameters are not
+            " ours to assume
+            DATA(lr_seed) = dyn_call( class_name = `CL_ABAP_RANDOM`
+                                      name       = `SEED` ).
+            ASSIGN lr_seed->* TO <value>.
+            go_random = dyn_call_obj( class_name = `CL_ABAP_RANDOM`
+                                      name       = `CREATE`
+                                      arg        = <value>
+                                      arg_name   = `SEED` ).
+            UNASSIGN <value>.
+          ENDIF.
+          " drawn from 0 on and moved to min: not every runtime takes a
+          " negative lower bound
+          lv_span = lv_range.
+          DATA(lr_value) = dyn_call(
+              obj     = go_random
+              name    = `INTINRANGE`
+              t_param = VALUE #( ( name = `LOW`  kind = cl_abap_objectdescr=>exporting value = REF #( lv_zero ) )
+                                 ( name = `HIGH` kind = cl_abap_objectdescr=>exporting value = REF #( lv_span ) ) ) ).
+          ASSIGN lr_value->* TO <value>.
+          lv_span = <value>.
+          IF lv_span >= 0 AND lv_span <= lv_range.
+            result = lv_low + lv_span.
+            RETURN.
+          ENDIF.
+        CATCH cx_root ##NO_HANDLER.
+          " no such class - the generator below
+      ENDTRY.
+    ENDIF.
+
+    lv_range = lv_range + 1.
+    lv_range = lv_low + random_fallback( lv_range ).
+    result = lv_range.
+
+  ENDMETHOD.
+
+  METHOD random_string.
+
+    DATA(lv_chars) = CONV string( chars ).
+    IF lv_chars IS INITIAL.
+      lv_chars = `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789`.
+    ENDIF.
+    DATA(lv_last) = strlen( lv_chars ) - 1.
+
+    DO length TIMES.
+      DATA(lv_off) = random_int( min = 0
+                                 max = lv_last ).
+      result = result && lv_chars+lv_off(1).
+    ENDDO.
+
+  ENDMETHOD.
+
+  METHOD random_bytes.
+
+    " an xstring has no append operator: the bytes are put together in hex
+    DATA lv_byte TYPE x LENGTH 1.
+    DATA lv_hex  TYPE string.
+
+    DO length TIMES.
+      lv_byte = random_int( min = 0
+                            max = 255 ).
+      lv_hex = lv_hex && CONV string( lv_byte ).
+    ENDDO.
+    result = lv_hex.
+
+  ENDMETHOD.
+
+  METHOD random_pick.
+
+    FIELD-SYMBOLS <row>  TYPE any.
+    FIELD-SYMBOLS <copy> TYPE any.
+
+    IF tab IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    DATA(lv_index) = random_int( min = 1
+                                 max = lines( tab ) ).
+    LOOP AT tab ASSIGNING <row>.
+      IF sy-tabix = lv_index.
+        CREATE DATA result LIKE <row>.
+        ASSIGN result->* TO <copy>.
+        <copy> = <row>.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD random_shuffle.
+
+    DATA lr_row TYPE REF TO data.
+    FIELD-SYMBOLS <row>   TYPE any.
+    FIELD-SYMBOLS <other> TYPE any.
+    FIELD-SYMBOLS <keep>  TYPE any.
+
+    DATA(lv_index) = lines( tab ).
+    IF lv_index < 2.
+      RETURN.
+    ENDIF.
+    CREATE DATA lr_row LIKE LINE OF tab.
+    ASSIGN lr_row->* TO <keep>.
+
+    " from the last row down: each row changes places with one of the rows
+    " up to it, itself included
+    WHILE lv_index > 1.
+      DATA(lv_other) = random_int( min = 1
+                                   max = lv_index ).
+      IF lv_other <> lv_index.
+        ASSIGN tab[ lv_index ] TO <row>.
+        ASSIGN tab[ lv_other ] TO <other>.
+        <keep>  = <row>.
+        <row>   = <other>.
+        <other> = <keep>.
+      ENDIF.
+      lv_index = lv_index - 1.
+    ENDWHILE.
+
+  ENDMETHOD.
+
+  METHOD c_to_camel_case.
+
+    DATA(lv_val) = translate( val  = c_trim( val )
+                              from = `-_.`
+                              to   = `   ` ).
+    SPLIT lv_val AT ` ` INTO TABLE DATA(lt_word).
+    DELETE lt_word WHERE table_line IS INITIAL.
+
+    LOOP AT lt_word INTO DATA(lv_word).
+      DATA(lv_first) = xsdbool( sy-tabix = 1 ).
+      " a word in capitals only is a word, not a list of initials
+      IF lv_word = to_upper( lv_word ).
+        lv_word = to_lower( lv_word ).
+      ENDIF.
+      DATA(lv_head) = substring( val = lv_word
+                                 len = 1 ).
+      DATA(lv_tail) = ``.
+      IF strlen( lv_word ) > 1.
+        lv_tail = substring( val = lv_word
+                             off = 1 ).
+      ENDIF.
+      IF lv_first = abap_true AND upper_first = abap_false.
+        result = to_lower( lv_head ) && lv_tail.
+      ELSE.
+        result = result && to_upper( lv_head ) && lv_tail.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD c_to_snake_case.
+
+    DATA lv_char      TYPE string.
+    DATA lv_prev      TYPE string.
+    DATA lv_next      TYPE string.
+    DATA lv_off       TYPE i.
+    DATA lv_next_off  TYPE i.
+    DATA lv_pending   TYPE abap_bool.
+    DATA lv_upper     TYPE abap_bool.
+    DATA lv_prev_up   TYPE abap_bool.
+    DATA lv_prev_word TYPE abap_bool.
+    DATA lv_next_low  TYPE abap_bool.
+
+    DATA(lv_val) = c_trim( val ).
+    DATA(lv_sep) = CONV string( sep ).
+    DATA(lv_len) = strlen( lv_val ).
+
+    WHILE lv_off < lv_len.
+      lv_char = lv_val+lv_off(1).
+      lv_next_off = lv_off + 1.
+      lv_off = lv_next_off.
+
+      IF lv_char = ` ` OR lv_char = `-` OR lv_char = `_` OR lv_char = `.`.
+        " one separator for a run of them, none in front of the first word
+        lv_pending = xsdbool( result IS NOT INITIAL ).
+        CLEAR lv_prev.
+        CONTINUE.
+      ENDIF.
+
+      lv_upper = xsdbool( to_lower( lv_char ) <> lv_char ).
+      IF lv_upper = abap_true AND lv_prev IS NOT INITIAL.
+        " a capital starts a word behind a small letter or a digit
+        " (`userId`, `line2Text`), and where it ends a run of capitals
+        " (`HTTPRequest`: the R)
+        lv_prev_up   = xsdbool( to_lower( lv_prev ) <> lv_prev ).
+        lv_prev_word = xsdbool( to_upper( lv_prev ) <> lv_prev OR lv_prev CO `0123456789` ).
+        lv_next_low  = abap_false.
+        IF lv_next_off < lv_len.
+          lv_next = lv_val+lv_next_off(1).
+          lv_next_low = xsdbool( to_upper( lv_next ) <> lv_next ).
+        ENDIF.
+        IF lv_prev_word = abap_true OR ( lv_prev_up = abap_true AND lv_next_low = abap_true ).
+          lv_pending = abap_true.
+        ENDIF.
+      ENDIF.
+
+      IF lv_pending = abap_true.
+        result = result && lv_sep.
+        lv_pending = abap_false.
+      ENDIF.
+      result = result && to_lower( lv_char ).
+      lv_prev = lv_char.
+    ENDWHILE.
+
+  ENDMETHOD.
+
+  METHOD check_is_iban.
+
+    CONSTANTS lc_alpha   TYPE string VALUE `ABCDEFGHIJKLMNOPQRSTUVWXYZ`.
+    CONSTANTS lc_digits  TYPE string VALUE `0123456789`.
+    " the length of an IBAN of the countries of the SEPA area that fix it
+    CONSTANTS lc_lengths TYPE string
+      VALUE `AT20BE16BG22CH21CY28CZ24DE22DK18EE20ES24FI18FR27GB22GR27HR21HU28IE22IT27LI21LT20LU20LV21MT31NL18NO15PL28PT25RO24SE24SI19SK24`.
+
+    DATA lv_rest     TYPE i.
+    DATA lv_num      TYPE i.
+    DATA lv_expected TYPE i.
+    DATA lv_off      TYPE i.
+    DATA lv_char     TYPE string.
+
+    DATA(lv_iban) = to_upper( replace( val  = CONV string( val )
+                                       sub  = ` `
+                                       with = ``
+                                       occ  = 0 ) ).
+    DATA(lv_len) = strlen( lv_iban ).
+    IF lv_len < 15 OR lv_len > 34.
+      RETURN.
+    ENDIF.
+    IF lv_iban(2) CN lc_alpha OR lv_iban+2(2) CN lc_digits OR lv_iban CN |{ lc_alpha }{ lc_digits }|.
+      RETURN.
+    ENDIF.
+
+    DATA(lv_country) = lv_iban(2).
+    DATA(lv_pos) = find( val = lc_lengths
+                         sub = lv_country ).
+    IF lv_pos >= 0.
+      lv_off = lv_pos + 2.
+      lv_expected = lc_lengths+lv_off(2).
+      IF lv_len <> lv_expected.
+        RETURN.
+      ENDIF.
+    ENDIF.
+
+    " the account with the country and its check digits moved behind it,
+    " a letter as its place in the alphabet plus 9, modulo 97 - digit by
+    " digit, as the whole number has up to 68 of them
+    DATA(lv_text) = lv_iban+4 && lv_iban(4).
+    CLEAR lv_off.
+    WHILE lv_off < lv_len.
+      lv_char = lv_text+lv_off(1).
+      lv_off = lv_off + 1.
+      IF lv_char CO lc_digits.
+        lv_num  = lv_char.
+        lv_rest = ( lv_rest * 10 + lv_num ) MOD 97.
+      ELSE.
+        lv_num  = find( val = lc_alpha
+                        sub = lv_char ) + 10.
+        lv_rest = ( lv_rest * 100 + lv_num ) MOD 97.
+      ENDIF.
+    ENDWHILE.
+
+    result = xsdbool( lv_rest = 1 ).
+
+  ENDMETHOD.
+
+  METHOD text_diff.
+
+    " the lines between the common beginning and end are compared pair by
+    " pair: above this number of pairs they are not compared at all
+    CONSTANTS lc_max_pairs TYPE i VALUE 4000000.
+
+    DATA lt_lcs   TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    DATA lv_i     TYPE i.
+    DATA lv_j     TYPE i.
+    DATA lv_val   TYPE i.
+    DATA lv_down  TYPE i.
+    DATA lv_right TYPE i.
+    DATA lv_line  TYPE string.
+
+    DATA(lv_old) = lines( t_old ).
+    DATA(lv_new) = lines( t_new ).
+
+    " the lines both texts begin with
+    DATA(lv_head) = 0.
+    WHILE lv_head < lv_old AND lv_head < lv_new.
+      IF t_old[ lv_head + 1 ] <> t_new[ lv_head + 1 ].
+        EXIT.
+      ENDIF.
+      lv_head = lv_head + 1.
+    ENDWHILE.
+
+    " the lines both texts end with
+    DATA(lv_tail) = 0.
+    WHILE lv_tail < lv_old - lv_head AND lv_tail < lv_new - lv_head.
+      IF t_old[ lv_old - lv_tail ] <> t_new[ lv_new - lv_tail ].
+        EXIT.
+      ENDIF.
+      lv_tail = lv_tail + 1.
+    ENDWHILE.
+
+    " what is left in between: n old lines, m new lines
+    DATA(lv_n) = lv_old - lv_head - lv_tail.
+    DATA(lv_m) = lv_new - lv_head - lv_tail.
+    DATA(lv_width) = lv_m + 1.
+
+    DO lv_head TIMES.
+      INSERT VALUE #( operation = `=`
+                      line      = t_old[ sy-index ]
+                      old_index = sy-index
+                      new_index = sy-index ) INTO TABLE result.
+    ENDDO.
+
+    IF lv_n > 0 AND lv_m > 0 AND lv_n <= lc_max_pairs DIV lv_m.
+
+      " cell ( i, j ), at i * width + j + 1: the length of the longest
+      " common subsequence of the old lines from i and the new lines from
+      " j on (both counted from 0) - filled from the end, the last row and
+      " column stay 0
+      DO ( lv_n + 1 ) * lv_width TIMES.
+        INSERT 0 INTO TABLE lt_lcs.
+      ENDDO.
+      lv_i = lv_n - 1.
+      WHILE lv_i >= 0.
+        lv_line = t_old[ lv_head + lv_i + 1 ].
+        lv_j = lv_m - 1.
+        WHILE lv_j >= 0.
+          IF lv_line = t_new[ lv_head + lv_j + 1 ].
+            lv_val = lt_lcs[ ( lv_i + 1 ) * lv_width + lv_j + 2 ] + 1.
+          ELSE.
+            lv_down  = lt_lcs[ ( lv_i + 1 ) * lv_width + lv_j + 1 ].
+            lv_right = lt_lcs[ lv_i * lv_width + lv_j + 2 ].
+            lv_val   = nmax( val1 = lv_down
+                             val2 = lv_right ).
+          ENDIF.
+          lt_lcs[ lv_i * lv_width + lv_j + 1 ] = lv_val.
+          lv_j = lv_j - 1.
+        ENDWHILE.
+        lv_i = lv_i - 1.
+      ENDWHILE.
+
+      " the way through the cells: a common line, else the side that
+      " keeps the longer subsequence
+      lv_i = 0.
+      lv_j = 0.
+      WHILE lv_i < lv_n AND lv_j < lv_m.
+        lv_line = t_old[ lv_head + lv_i + 1 ].
+        IF lv_line = t_new[ lv_head + lv_j + 1 ].
+          INSERT VALUE #( operation = `=`
+                          line      = lv_line
+                          old_index = lv_head + lv_i + 1
+                          new_index = lv_head + lv_j + 1 ) INTO TABLE result.
+          lv_i = lv_i + 1.
+          lv_j = lv_j + 1.
+          CONTINUE.
+        ENDIF.
+        lv_down  = lt_lcs[ ( lv_i + 1 ) * lv_width + lv_j + 1 ].
+        lv_right = lt_lcs[ lv_i * lv_width + lv_j + 2 ].
+        IF lv_down >= lv_right.
+          INSERT VALUE #( operation = `-`
+                          line      = lv_line
+                          old_index = lv_head + lv_i + 1 ) INTO TABLE result.
+          lv_i = lv_i + 1.
+        ELSE.
+          INSERT VALUE #( operation = `+`
+                          line      = t_new[ lv_head + lv_j + 1 ]
+                          new_index = lv_head + lv_j + 1 ) INTO TABLE result.
+          lv_j = lv_j + 1.
+        ENDIF.
+      ENDWHILE.
+
+    ENDIF.
+
+    " what one text has left when the other is through - all of the
+    " middle where it was not compared
+    WHILE lv_i < lv_n.
+      INSERT VALUE #( operation = `-`
+                      line      = t_old[ lv_head + lv_i + 1 ]
+                      old_index = lv_head + lv_i + 1 ) INTO TABLE result.
+      lv_i = lv_i + 1.
+    ENDWHILE.
+    WHILE lv_j < lv_m.
+      INSERT VALUE #( operation = `+`
+                      line      = t_new[ lv_head + lv_j + 1 ]
+                      new_index = lv_head + lv_j + 1 ) INTO TABLE result.
+      lv_j = lv_j + 1.
+    ENDWHILE.
+
+    DO lv_tail TIMES.
+      lv_i = lv_old - lv_tail + sy-index.
+      lv_j = lv_new - lv_tail + sy-index.
+      INSERT VALUE #( operation = `=`
+                      line      = t_old[ lv_i ]
+                      old_index = lv_i
+                      new_index = lv_j ) INTO TABLE result.
+    ENDDO.
+
+  ENDMETHOD.
+
+  METHOD conv_check_utf8.
+
+    DATA lv_byte TYPE i.
+    DATA lv_need TYPE i.
+    DATA lv_low  TYPE i.
+    DATA lv_high TYPE i.
+    DATA lv_off  TYPE i.
+
+    DATA(lv_len) = xstrlen( val ).
+
+    WHILE lv_off < lv_len.
+      lv_byte = val+lv_off(1).
+      lv_off = lv_off + 1.
+
+      IF lv_need > 0.
+        " a following byte: 80 to BF, the first one narrower where the
+        " lead byte allows only part of that range
+        IF lv_byte < lv_low OR lv_byte > lv_high.
+          RETURN.
+        ENDIF.
+        lv_need = lv_need - 1.
+        lv_low  = 128.
+        lv_high = 191.
+        CONTINUE.
+      ENDIF.
+
+      lv_low  = 128.
+      lv_high = 191.
+      IF lv_byte < 128.
+        CONTINUE.
+      ELSEIF lv_byte < 194.
+        " a following byte without a lead byte, or C0 / C1: an overlong form
+        RETURN.
+      ELSEIF lv_byte < 224.
+        lv_need = 1.
+      ELSEIF lv_byte < 240.
+        lv_need = 2.
+        IF lv_byte = 224.
+          " E0: below A0 is an overlong form
+          lv_low = 160.
+        ELSEIF lv_byte = 237.
+          " ED: above 9F is a surrogate
+          lv_high = 159.
+        ENDIF.
+      ELSEIF lv_byte < 245.
+        lv_need = 3.
+        IF lv_byte = 240.
+          " F0: below 90 is an overlong form
+          lv_low = 144.
+        ELSEIF lv_byte = 244.
+          " F4: above 8F is beyond U+10FFFF
+          lv_high = 143.
+        ENDIF.
+      ELSE.
+        RETURN.
+      ENDIF.
+    ENDWHILE.
+
+    " a sequence cut off at the end is no character
+    result = xsdbool( lv_need = 0 ).
+
+  ENDMETHOD.
+
+  METHOD file_detect_encoding.
+
+    DATA lv_byte TYPE i.
+    DATA lv_off  TYPE i.
+
+    DATA(lv_len) = xstrlen( val ).
+    IF lv_len = 0.
+      RETURN.
+    ENDIF.
+
+    " the byte order marks
+    IF lv_len >= 3 AND val(3) = CONV xstring( `EFBBBF` ).
+      result = `UTF-8`.
+      RETURN.
+    ENDIF.
+    IF lv_len >= 2 AND val(2) = CONV xstring( `FFFE` ).
+      result = `UTF-16LE`.
+      RETURN.
+    ENDIF.
+    IF lv_len >= 2 AND val(2) = CONV xstring( `FEFF` ).
+      result = `UTF-16BE`.
+      RETURN.
+    ENDIF.
+
+    result = `US-ASCII`.
+    WHILE lv_off < lv_len.
+      lv_byte = val+lv_off(1).
+      lv_off = lv_off + 1.
+      IF lv_byte > 127.
+        result = COND #( WHEN conv_check_utf8( val ) = abap_true THEN `UTF-8` ).
+        RETURN.
+      ENDIF.
+    ENDWHILE.
+
+  ENDMETHOD.
+
+  METHOD file_ascii_head.
+
+    " the characters of the codes 32 to 126
+    CONSTANTS lc_ascii TYPE string
+      VALUE ` !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_``abcdefghijklmnopqrstuvwxyz{|}~`.
+
+    DATA lv_byte TYPE i.
+    DATA lv_off  TYPE i.
+
+    DATA(lv_len) = nmin( val1 = xstrlen( val )
+                         val2 = max ).
+
+    WHILE lv_off < lv_len.
+      lv_byte = val+lv_off(1).
+      lv_off = lv_off + 1.
+      IF lv_byte >= 32 AND lv_byte <= 126.
+        lv_byte = lv_byte - 32.
+        result = result && lc_ascii+lv_byte(1).
+      ELSEIF lv_byte = 9 OR lv_byte = 10 OR lv_byte = 13.
+        result = |{ result } |.
+      ELSE.
+        result = result && `?`.
+      ENDIF.
+    ENDWHILE.
+
+  ENDMETHOD.
+
+  METHOD file_detect_zip.
+
+    result = `zip`.
+    TRY.
+        DATA(lt_name) = zip_names( zip_load( val ) ).
+      CATCH cx_root.
+        " an archive this runtime cannot open is still an archive
+        RETURN.
+    ENDTRY.
+
+    LOOP AT lt_name INTO DATA(lv_name).
+      IF lv_name = `word/document.xml`.
+        result = `docx`.
+        RETURN.
+      ELSEIF lv_name = `xl/workbook.xml`.
+        result = `xlsx`.
+        RETURN.
+      ELSEIF lv_name = `ppt/presentation.xml`.
+        result = `pptx`.
+        RETURN.
+      ELSEIF lv_name = `META-INF/MANIFEST.MF`.
+        result = `jar`.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD file_detect_text.
+
+    DATA lv_byte TYPE i.
+    DATA lv_off  TYPE i.
+    DATA lv_last TYPE i.
+
+    " without the byte order mark of UTF-8
+    DATA(lv_val) = val.
+    IF xstrlen( lv_val ) > 3 AND lv_val(3) = CONV xstring( `EFBBBF` ).
+      lv_val = lv_val+3.
+    ENDIF.
+    DATA(lv_len) = xstrlen( lv_val ).
+
+    " a control character other than tab and line breaks in the first
+    " bytes: no text
+    DATA(lv_look) = nmin( val1 = lv_len
+                          val2 = 1024 ).
+    WHILE lv_off < lv_look.
+      lv_byte = lv_val+lv_off(1).
+      lv_off = lv_off + 1.
+      IF lv_byte < 32 AND lv_byte <> 9 AND lv_byte <> 10 AND lv_byte <> 13.
+        RETURN.
+      ENDIF.
+    ENDWHILE.
+
+    DATA(lv_text) = to_lower( condense( file_ascii_head( val = lv_val
+                                                         max = 1024 ) ) ).
+    IF lv_text IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    IF lv_text CP `<?xml*`.
+      result = COND #( WHEN lv_text CS `<svg` THEN `svg` ELSE `xml` ).
+    ELSEIF lv_text CP `<svg*`.
+      result = `svg`.
+    ELSEIF lv_text CP `<!doctype html*` OR lv_text CP `<html*`.
+      result = `html`.
+    ELSEIF lv_text CP `{\rtf*`.
+      result = `rtf`.
+    ELSEIF lv_text CP `%!ps*`.
+      result = `ps`.
+    ENDIF.
+    IF result IS NOT INITIAL.
+      RETURN.
+    ENDIF.
+
+    " everything else is text only if all of it is UTF-8
+    IF conv_check_utf8( lv_val ) = abap_false.
+      RETURN.
+    ENDIF.
+
+    " an object or an array from the first to the last character
+    lv_off = nmax( val1 = lv_len - 64
+                   val2 = 0 ).
+    DATA(lv_tail) = lv_val+lv_off.
+    DATA(lv_end) = condense( file_ascii_head( val = lv_tail
+                                              max = 64 ) ).
+    lv_last = strlen( lv_end ) - 1.
+    IF lv_last >= 0
+        AND ( ( lv_text(1) = `{` AND lv_end+lv_last(1) = `}` )
+           OR ( lv_text(1) = `[` AND lv_end+lv_last(1) = `]` ) ).
+      result = `json`.
+      RETURN.
+    ENDIF.
+    result = `txt`.
+
+  ENDMETHOD.
+
+  METHOD file_type_mimetype.
+
+    " what file_get_mimetype does not name, by extension
+    CASE extension.
+      WHEN ``.
+        RETURN.
+      WHEN `bmp`.
+        result = `image/bmp`.
+      WHEN `tif`.
+        result = `image/tiff`.
+      WHEN `heic`.
+        result = `image/heic`.
+      WHEN `wav`.
+        result = `audio/wav`.
+      WHEN `ogg`.
+        result = `audio/ogg`.
+      WHEN `flac`.
+        result = `audio/flac`.
+      WHEN `m4a`.
+        result = `audio/mp4`.
+      WHEN `avi`.
+        result = `video/x-msvideo`.
+      WHEN `mov`.
+        result = `video/quicktime`.
+      WHEN `webm`.
+        result = `video/webm`.
+      WHEN `gz`.
+        result = `application/gzip`.
+      WHEN `bz2`.
+        result = `application/x-bzip2`.
+      WHEN `xz`.
+        result = `application/x-xz`.
+      WHEN `7z`.
+        result = `application/x-7z-compressed`.
+      WHEN `rar`.
+        result = `application/vnd.rar`.
+      WHEN `tar`.
+        result = `application/x-tar`.
+      WHEN `jar`.
+        result = `application/java-archive`.
+      WHEN `class`.
+        result = `application/java-vm`.
+      WHEN `cfb`.
+        result = `application/x-cfb`.
+      WHEN `exe`.
+        result = `application/vnd.microsoft.portable-executable`.
+      WHEN `elf`.
+        result = `application/x-elf`.
+      WHEN `sqlite`.
+        result = `application/vnd.sqlite3`.
+      WHEN `rtf`.
+        result = `application/rtf`.
+      WHEN `ps`.
+        result = `application/postscript`.
+      WHEN OTHERS.
+        result = file_get_mimetype( |file.{ extension }| ).
+    ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD file_detect_type.
+
+    TYPES:
+      BEGIN OF ty_s_signature,
+        offset    TYPE i,
+        hex       TYPE xstring,
+        extension TYPE string,
+      END OF ty_s_signature.
+    DATA lt_signature TYPE STANDARD TABLE OF ty_s_signature WITH EMPTY KEY.
+    DATA lv_length    TYPE i.
+    DATA lv_offset    TYPE i.
+    DATA lv_brand     TYPE string.
+    DATA lv_four      TYPE xstring.
+
+    DATA(lv_len) = xstrlen( val ).
+    IF lv_len = 0.
+      RETURN.
+    ENDIF.
+
+    " the bytes a format begins with (or has at offset) - the longer and
+    " rarer ones first
+    lt_signature = VALUE #(
+        ( hex = `255044462D`                       extension = `pdf` )
+        ( hex = `89504E470D0A1A0A`                 extension = `png` )
+        ( hex = `FFD8FF`                           extension = `jpg` )
+        ( hex = `47494638`                         extension = `gif` )
+        ( hex = `49492A00`                         extension = `tif` )
+        ( hex = `4D4D002A`                         extension = `tif` )
+        ( hex = `504B0304`                         extension = `zip` )
+        ( hex = `504B0506`                         extension = `zip` )
+        ( hex = `1F8B`                             extension = `gz` )
+        ( hex = `425A68`                           extension = `bz2` )
+        ( hex = `FD377A585A00`                     extension = `xz` )
+        ( hex = `377ABCAF271C`                     extension = `7z` )
+        ( hex = `526172211A07`                     extension = `rar` )
+        ( hex = `D0CF11E0A1B11AE1`                 extension = `cfb` )
+        ( hex = `494433`                           extension = `mp3` )
+        ( hex = `FFFB`                             extension = `mp3` )
+        ( hex = `4F676753`                         extension = `ogg` )
+        ( hex = `664C6143`                         extension = `flac` )
+        ( hex = `1A45DFA3`                         extension = `webm` )
+        ( hex = `774F4646`                         extension = `woff` )
+        ( hex = `774F4632`                         extension = `woff2` )
+        ( hex = `4F54544F`                         extension = `otf` )
+        ( hex = `0001000000`                       extension = `ttf` )
+        ( hex = `53514C69746520666F726D6174203300` extension = `sqlite` )
+        ( hex = `7F454C46`                         extension = `elf` )
+        ( hex = `CAFEBABE`                         extension = `class` )
+        ( hex = `00000100`                         extension = `ico` )
+        ( hex = `4D5A`                             extension = `exe` )
+        ( offset = 257 hex = `7573746172`          extension = `tar` ) ).
+
+    " the containers first: the format is named behind the first bytes
+    IF lv_len >= 12.
+      IF val(4) = CONV xstring( `52494646` ).
+        " RIFF
+        lv_four  = val+8(4).
+        lv_brand = file_ascii_head( val = lv_four
+                                    max = 4 ).
+        result-extension = SWITCH #( lv_brand
+                                     WHEN `WEBP` THEN `webp`
+                                     WHEN `WAVE` THEN `wav`
+                                     WHEN `AVI ` THEN `avi` ).
+      ELSEIF val+4(4) = CONV xstring( `66747970` ).
+        " ISO base media: ftyp and the brand
+        lv_four  = val+8(4).
+        lv_brand = file_ascii_head( val = lv_four
+                                    max = 4 ).
+        result-extension = SWITCH #( lv_brand
+                                     WHEN `heic` OR `heix` OR `mif1` THEN `heic`
+                                     WHEN `qt  ` THEN `mov`
+                                     WHEN `M4A ` THEN `m4a`
+                                     ELSE `mp4` ).
+      ENDIF.
+    ENDIF.
+
+    IF result-extension IS INITIAL.
+      LOOP AT lt_signature INTO DATA(ls_signature).
+        lv_length = xstrlen( ls_signature-hex ).
+        lv_offset = ls_signature-offset.
+        IF lv_len >= lv_offset + lv_length AND val+lv_offset(lv_length) = ls_signature-hex.
+          result-extension = ls_signature-extension.
+          EXIT.
+        ENDIF.
+      ENDLOOP.
+    ENDIF.
+    IF result-extension = `zip`.
+      result-extension = file_detect_zip( val ).
+    ENDIF.
+
+    " a bitmap: BM, and the four reserved bytes that are zero
+    IF result-extension IS INITIAL AND lv_len >= 14
+        AND val(2) = CONV xstring( `424D` ) AND val+6(4) = CONV xstring( `00000000` ).
+      result-extension = `bmp`.
+    ENDIF.
+
+    IF result-extension IS INITIAL.
+      result-extension = file_detect_text( val ).
+    ENDIF.
+    result-mimetype = file_type_mimetype( result-extension ).
 
   ENDMETHOD.
 

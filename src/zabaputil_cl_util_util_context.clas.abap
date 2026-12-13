@@ -390,10 +390,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " name) from a component's elementary type, so callers do not reference
     " cl_abap_elemdescr directly.
     "! Type name of an elementary type descriptor, from its absolute name.
-    "! Does not raise zabaputil_cx_util_util_error: a description that is
-    "! not elementary ends in cx_sy_move_cast_error.
-    "! @parameter type   | a bound description of an elementary type, e.g. the type of a component - any other description fails the cast, which is not caught
-    "! @parameter result | the part of the absolute name behind TYPE=, not checked for being a dictionary type; empty when the absolute name has no such part
+    "! Never raises: the name is empty for a description that is not
+    "! bound or not elementary.
+    "! @parameter type   | the description of an elementary type, e.g. the type of a component
+    "! @parameter result | the part of the absolute name behind TYPE=, not checked for being a dictionary type; empty when the absolute name has no such part, for an unbound and for a not elementary description
     CLASS-METHODS rtti_get_ddic_type_name
       IMPORTING
         type          TYPE REF TO cl_abap_datadescr
@@ -623,7 +623,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Fixed values of the domain of a data element with their texts.
     "! Never raises: the result is empty when the name is initial or
     "! unknown or the fixed values cannot be read.
-    "! @parameter rollname | the name of the data element, passed on as given; initial gives an empty result
+    "! @parameter rollname | the name of the data element, upper or lower case; initial gives an empty result
     "! @parameter langu    | the language of the texts, one character as in sy-langu
     "! @parameter result   | low, high and descr (the text) of each fixed value; empty for an unknown name, a type that is not elementary and one without fixed values
     CLASS-METHODS rtti_get_t_ddic_fixed_values
@@ -720,7 +720,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         val     TYPE STANDARD TABLE.
 
     "! Builds an empty filter - one entry per component - for a structure or table.
-    "! Raises for a data reference that is not bound.
+    "! Raises for a data reference that is not bound and for a value
+    "! without components - an elementary value, a table of them.
     "! @parameter val    | a structure, a table of structures or a bound data reference to one of them
     "! @parameter result | one entry per component with its name, ranges and tokens empty; the components of includes count too
     CLASS-METHODS filter_get_multi_by_data
@@ -831,10 +832,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE string.
 
     "! Interface name of the static type of a reference.
-    "! Does not raise zabaputil_cx_util_util_error: a value that is no
-    "! reference ends in cx_sy_move_cast_error.
-    "! @parameter in     | a reference variable typed with an interface - a value that is no reference fails the cast, which is not caught
-    "! @parameter result | the part of the absolute name of the static type behind INTERFACE=; empty when the reference is not typed with an interface
+    "! Never raises: the name is empty for a value that is no reference.
+    "! @parameter in     | a reference variable typed with an interface; it need not be bound
+    "! @parameter result | the part of the absolute name of the static type behind INTERFACE=; empty when the reference is not typed with an interface and for a value that is no reference
     CLASS-METHODS rtti_get_intfname_by_ref
       IMPORTING
         !in           TYPE any
@@ -1045,10 +1045,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE abap_attrdescr_tab.
 
     "! Components of a structure, a table line or a reference to one, includes resolved.
-    "! Raises for a reference that is not bound and for includes nested
-    "! more than 16 levels deep. A value that is no structure and no
-    "! table of structures ends in cx_sy_move_cast_error, which is not
-    "! caught. The result is cached per type.
+    "! Raises for a reference that is not bound, for includes nested
+    "! more than 16 levels deep and for a value that is no structure and
+    "! no table of structures - an elementary value, a table of them.
+    "! The result is cached per type.
     "! @parameter val    | a structure, an internal table with a structured line, or a bound data reference to one of the two
     "! @parameter result | the components, each include replaced by its components with the RENAMING suffix added to the names
     CLASS-METHODS rtti_get_t_attri_by_any
@@ -1060,7 +1060,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Components of a DDIC table or structure given by name.
     "! Raises for an initial name. Does not raise for an unknown one: the
     "! result is empty then, as for a type that has no columns.
-    "! @parameter table_name | the name of a table, a structure or a table type, passed on as given to describe_by_name
+    "! @parameter table_name | the name of a table, a structure or a table type, upper or lower case
     "! @parameter result     | the components, includes replaced by their components; empty for an unknown name and for a type that is no structure and no table of them
     CLASS-METHODS rtti_get_t_attri_by_table_name
       IMPORTING
@@ -1103,7 +1103,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Creates an internal table with the line type of a data type given by name.
     "! Does not raise for an unknown name: the reference is unbound then,
     "! as for a name that is no data type.
-    "! @parameter val    | the name of a data type - a table, a structure, a data element - passed on as given to describe_by_name
+    "! @parameter val    | the name of a data type - a table, a structure, a data element - upper or lower case
     "! @parameter result | a reference to the new, empty table; unbound for an unknown name and for the name of a class or an interface
     CLASS-METHODS rtti_create_tab_by_name
       IMPORTING
@@ -1175,7 +1175,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A component without a name or with a name used before is left out,
     "! a table without a row node is a table of strings.
     "! cx_sy_struct_creation and cx_sy_table_creation reach the caller.
-    "! @parameter val    | the nodes; a kind other than S, T and D is read as elementary; INT1, INT2 and INT8 become I, the decfloats and UTCLONG a STRING
+    "! @parameter val    | the nodes; a kind other than S, T and D is read as elementary; DECFLOAT16 becomes a STRING, and where the system does not know them, INT1, INT2 and INT8 become I and UTCLONG a STRING
     "! @parameter result | a reference to new, initial data of the type; unbound when no node has parent 0 or that node has id 0
     CLASS-METHODS rtti_create_data_by_nodes
       IMPORTING
@@ -1199,7 +1199,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Whether a type of that name exists - a DDIC object, a class, an
     "! interface. Never raises.
-    "! @parameter val    | the name of the type, passed on as given to describe_by_name; initial answers abap_false
+    "! @parameter val    | the name of the type, upper or lower case; initial answers abap_false
     "! @parameter result | abap_false for an initial and for an unknown name
     CLASS-METHODS rtti_check_type_exists
       IMPORTING
@@ -1247,8 +1247,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Applies the added and removed tokens of one filter entry to its token list.
     "! Removed tokens are matched by their key; an added token is
-    "! appended as visible and editable. A name that is not in val ends
-    "! in CX_SY_ITAB_LINE_NOT_FOUND, not in zabaputil_cx_util_util_error.
+    "! appended as visible and editable. Raises for a name that is not
+    "! in val.
     "! @parameter val    | the filter; the entry name carries the changes in t_token_added and t_token_removed
     "! @parameter name   | the name of the entry to update; it has to be in val
     "! @parameter result | a copy of val; in the entry t_token is updated, t_range rebuilt from the token texts, added and removed are cleared
@@ -1332,9 +1332,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Deletes the rows in which no field, or none of the fields named, contains the search text.
     "! Components that are tables, structures or references are not
     "! searched. A name in fields that the rows do not have is ignored -
-    "! when none of the names is a component, every row is deleted.
+    "! when none of the names is a component, the table stays as it is.
     "! @parameter val         | the search text; empty leaves the table as it is
-    "! @parameter fields      | the component names to search, as the line type has them; empty: every component that holds text
+    "! @parameter fields      | the component names to search, upper or lower case; empty: every component that holds text
     "! @parameter ignore_case | abap_true finds the text whatever its case; the default needs the exact case
     "! @parameter tab         | the table; a row stays when one of the fields contains the text - a number is searched as its text
     CLASS-METHODS itab_filter_by_val
@@ -1346,7 +1346,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         !tab        TYPE STANDARD TABLE.
 
     "! Turns a structure into a table of name / value rows, one per elementary component.
-    "! The components of an include come as rows of their own.
+    "! The components of an include come as rows of their own. Raises
+    "! for an elementary value.
     "! @parameter val    | a structure - not a table and not a reference
     "! @parameter result | n the component name, v its value as text; components that are tables, structures or references are left out
     CLASS-METHODS itab_get_by_struc
@@ -1456,10 +1457,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE ty_s_data_uri.
 
     "! Name of the line type of a table, or of the table a reference points to.
-    "! Never raises: the name is empty for a table of scalars and for a
-    "! value that is neither a table nor a reference to one.
-    "! @parameter table  | an internal table with a structured line, or a bound data reference to one
-    "! @parameter result | the relative name of the line type; empty for a table whose line is no structure and for anything that is no table
+    "! Never raises: the name is empty for a table of scalars, for a
+    "! reference that is not bound and for a value that is neither a
+    "! table nor a reference to one.
+    "! @parameter table  | an internal table with a structured line, or a data reference to one
+    "! @parameter result | the relative name of the line type; empty for a table whose line is no structure, an unbound reference and anything that is no table
     CLASS-METHODS rtti_tab_get_relative_name
       IMPORTING
         !table        TYPE any
@@ -1951,9 +1953,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! One page of a table, with the total number of rows and pages
     "! @parameter tab         | the whole table; it is not changed
-    "! @parameter page        | the page number, counted from 1; 0 or a negative page returns all rows
+    "! @parameter page        | the page number, counted from 1; 0 or a negative page is an empty page
     "! @parameter page_size   | rows per page; 0 or a negative value puts all rows on one page
-    "! @parameter result      | a new table of the type of tab with the rows of the page; empty for a page behind the last one
+    "! @parameter result      | a new table of the type of tab with the rows of the page, always bound; empty for a page behind the last one and for a page below 1
     "! @parameter total_count | the number of rows of tab
     "! @parameter total_pages | the number of pages, the last one may be shorter; 0 for an empty table
     CLASS-METHODS itab_paginate
@@ -1988,7 +1990,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Number of rows per value of a field
     "! @parameter tab       | an internal table of structures
-    "! @parameter fieldname | the component name as the line type has it - it is not converted to upper case
+    "! @parameter fieldname | the component name, upper or lower case
     "! @parameter result    | n the value as text, v the number of rows with it, in the order the values first appear; empty for an unknown field
     CLASS-METHODS itab_count_by
       IMPORTING
@@ -3640,10 +3642,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_field_diff.
     TYPES ty_t_field_diff TYPE STANDARD TABLE OF ty_s_field_diff WITH EMPTY KEY.
 
-    "! Components of two structures whose values differ, with the old and the new value
+    "! Components of two structures whose values differ, with the old and the new value.
+    "! Raises when old is an elementary value.
     "! @parameter old    | the structure before; its components are the ones compared
     "! @parameter new    | the structure after; a component it does not have is skipped
-    "! @parameter result | one row per differing component - fieldname, old_value and new_value as text; empty when none differs
+    "! @parameter result | one row per differing component - fieldname, old_value and new_value as text, both empty for a table, a structure and a reference; empty when none differs
     CLASS-METHODS data_diff
       IMPORTING
         old           TYPE any
@@ -3707,8 +3710,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Reads a value out of nested data by a path of component names (A-B-C)
     "! @parameter data   | the structure the path starts in
-    "! @parameter path   | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY; it has to end at an elementary value
-    "! @parameter result | the value as text; empty when a name of the path is no component
+    "! @parameter path   | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY
+    "! @parameter result | the value as text; empty when a name of the path is no component and when the path ends at a structure, a table or a reference
     CLASS-METHODS data_get_by_path
       IMPORTING
         data          TYPE any
@@ -3718,7 +3721,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     "! Sets a value in nested data by a path of component names (A-B-C).
     "! Does nothing, and reports nothing, when a name of the path is no
-    "! component.
+    "! component. Raises when the value cannot be converted into the
+    "! component - letters for a number.
     "! @parameter path  | component names joined with -, upper or lower case, e.g. HEAD-ADDRESS-CITY
     "! @parameter value | the new value as text; it is moved into the component with the usual conversion
     "! @parameter data  | the structure to change
@@ -4127,7 +4131,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Classes that implement an interface, optionally with their descriptions.
     "! On standard ABAP it never raises: the result is empty when the
     "! repository lookup fails, and a class whose description cannot be
-    "! read keeps its row with an empty description.
+    "! read keeps its row with an empty description. On ABAP Cloud it
+    "! raises when the XCO lookup fails.
     "! @parameter val              | the name of the interface; passed on as given, not converted to upper case
     "! @parameter read_description | abap_true also reads the description of each class - one repository read per class; abap_false leaves it empty
     "! @parameter result           | one row per class: classname and description; empty when no class implements the interface
@@ -4661,7 +4666,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises when no search help is found for the field
     "! (F4IF_DETERMINE_SEARCHHELP) and when F4IF_SELECT_VALUES fails. Of
     "! a collective search help the first elementary one is read. A bound
-    "! mt_data is cleared and filled again.
+    "! mt_data is cleared and filled again. A list field without a data
+    "! element is a text column of its output length, one the hit list
+    "! does not describe is left out.
     "! @parameter iv_max_rows    | the most rows to read; 0 reads all
     "! @parameter ms_shlp        | the search help description; initial: determined from mv_table and mv_fname and returned, with the selections that were used
     "! @parameter mv_fname       | the name of the field the value help is for
@@ -6520,7 +6527,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Sum of a numeric field over all rows
+    "! Sum of a numeric field over all rows.
+    "! Raises for a value that is no number.
     "! @parameter tab       | an internal table of structures
     "! @parameter fieldname | the component name, upper or lower case; it has to hold numbers
     "! @parameter result    | the sum; 0 for an empty table and for a field the rows do not have
@@ -6542,7 +6550,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE string_table.
 
-    "! Sum of a numeric field per value of another field
+    "! Sum of a numeric field per value of another field.
+    "! Raises for a value of sum_by that is no number.
     "! @parameter tab      | an internal table of structures
     "! @parameter group_by | the component whose values form the groups, upper or lower case
     "! @parameter sum_by   | the numeric component to add up, upper or lower case
@@ -8011,9 +8020,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the type a value help is looked up for: val itself, or the LOW
     "! component of a range table.
     "! The result is unbound, with no exception, for an internal table
-    "! whose line type is no structure.
+    "! whose line type is no structure or has no component LOW.
     "! @parameter val    | a single value, or a range table - an internal table whose rows have a component LOW
-    "! @parameter result | the descriptor of val, for a range table that of LOW; unbound for a table whose rows are no structure
+    "! @parameter result | the descriptor of val, for a range table that of LOW; unbound for a table whose rows are no structure or have no component LOW
     CLASS-METHODS rtti_get_value_descr
       IMPORTING
         val           TYPE any
@@ -10117,6 +10126,15 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result)    TYPE ty_t_classes.
 
+    "! The type of a column of the hit list of a search help: the data
+    "! element of the field, and a text of the output length for a field
+    "! that has none - the records hold every value as text of that length.
+    CLASS-METHODS bus_search_help_field_type
+      IMPORTING
+        val           TYPE ty_s_dfies_2
+      RETURNING
+        VALUE(result) TYPE REF TO cl_abap_datadescr.
+
     CLASS-METHODS rtti_get_classes_intf_std
       IMPORTING
         val              TYPE clike
@@ -11398,6 +11416,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD filter_update_tokens.
 
     result = val.
+    " an entry that is not there cannot be updated: the exception of this
+    " catalog, not CX_SY_ITAB_LINE_NOT_FOUND of the table expression
+    IF NOT line_exists( result[ name = name ] ).
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |FILTER_UPDATE_TOKENS: the filter has no entry { name }|.
+    ENDIF.
     DATA(lr_filter) = REF #( result[ name = name ] ).
     LOOP AT lr_filter->t_token_removed INTO DATA(ls_token).
       DELETE lr_filter->t_token WHERE key = ls_token-key.
@@ -11580,12 +11605,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         lv_whole_row = rtti_check_printable( <row> ).
       ENDIF.
     ELSE.
+      DATA(lv_known) = abap_false.
       LOOP AT fields REFERENCE INTO DATA(lr_field).
-        ASSIGN COMPONENT lr_field->* OF STRUCTURE <row> TO <field>.
-        IF sy-subrc = 0 AND rtti_check_printable( <field> ) = abap_true.
-          INSERT lr_field->* INTO TABLE lt_name.
+        " a component name is upper case, whatever the caller wrote
+        DATA(lv_name) = to_upper( lr_field->* ).
+        ASSIGN COMPONENT lv_name OF STRUCTURE <row> TO <field>.
+        IF sy-subrc <> 0.
+          CONTINUE.
+        ENDIF.
+        lv_known = abap_true.
+        IF rtti_check_printable( <field> ) = abap_true.
+          INSERT lv_name INTO TABLE lt_name.
         ENDIF.
       ENDLOOP.
+      " none of the names is a component: a filter on nothing, as in
+      " itab_filter_by_t_range - a mistyped name must not empty the table
+      IF lv_known = abap_false.
+        RETURN.
+      ENDIF.
     ENDIF.
 
     " the matching rows go into a copy - a DELETE ... INDEX per dropped row
@@ -11911,6 +11948,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD rtti_get_intfname_by_ref.
 
     DATA(rtti) = cl_abap_typedescr=>describe_by_data( in  ).
+    " a value that is no reference is typed with no interface - an empty
+    " name, as for a reference to a class, not a failing cast
+    IF rtti->kind <> cl_abap_typedescr=>kind_ref.
+      RETURN.
+    ENDIF.
     DATA(ref) = CAST cl_abap_refdescr( rtti ).
     DATA(name) = ref->get_referenced_type( )->absolute_name.
     result = substring_after( val = name
@@ -12046,14 +12088,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ENDIF.
     ENDIF.
 
-    CASE lo_type->kind.
-      WHEN cl_abap_typedescr=>kind_struct.
-        lo_struct = CAST #( lo_type ).
-      WHEN cl_abap_typedescr=>kind_table.
-        lo_struct = CAST #( CAST cl_abap_tabledescr( lo_type )->get_table_line_type( ) ).
-      WHEN OTHERS.
-        lo_struct ?= lo_type.
-    ENDCASE.
+    " a scalar, a table of scalars and a reference to one have no
+    " components: the failing cast leaves as the exception of this catalog,
+    " not as CX_SY_MOVE_CAST_ERROR
+    TRY.
+        CASE lo_type->kind.
+          WHEN cl_abap_typedescr=>kind_struct.
+            lo_struct = CAST #( lo_type ).
+          WHEN cl_abap_typedescr=>kind_table.
+            lo_struct = CAST #( CAST cl_abap_tabledescr( lo_type )->get_table_line_type( ) ).
+          WHEN OTHERS.
+            lo_struct ?= lo_type.
+        ENDCASE.
+      CATCH cx_sy_move_cast_error INTO DATA(lx_cast).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = `RTTI_GET_T_ATTRI_BY_ANY: val is no structure and no table of structures`
+            previous = lx_cast.
+    ENDTRY.
 
     " descriptor instances are singletons per type, so the identity check
     " guards against absolute names reused by other (local/anonymous) types
@@ -12085,7 +12137,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     TRY.
 
-        cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = CONV string( rollname )
+        " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+        cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = to_upper( rollname )
                                              RECEIVING  p_descr_ref    = DATA(typedescr)
                                              EXCEPTIONS type_not_found = 1
                                                         OTHERS         = 2 ).
@@ -12120,8 +12173,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
           WHEN typedesc->kind_ref.
 
+            " an unbound reference leaves the symbol unassigned, and handing
+            " that on is GETWA_NOT_ASSIGNED - a dump the CATCH does not see
+            UNASSIGN <table>.
             ASSIGN table->* TO <table>.
-            result = rtti_tab_get_relative_name( <table> ).
+            IF <table> IS ASSIGNED.
+              result = rtti_tab_get_relative_name( <table> ).
+            ENDIF.
 
         ENDCASE.
       CATCH cx_root ##NO_HANDLER.
@@ -12677,6 +12735,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA lo_obj    TYPE REF TO cl_abap_typedescr.
     DATA lo_struct TYPE REF TO cl_abap_structdescr.
+    DATA lv_name   TYPE string.
 
     IF table_name IS INITIAL.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -12684,7 +12743,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           val = `TABLE_NAME_INITIAL_ERROR`.
     ENDIF.
 
-    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = table_name
+    " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+    lv_name = table_name.
+    lv_name = to_upper( lv_name ).
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_name
                                          RECEIVING  p_descr_ref    = lo_obj
                                          EXCEPTIONS type_not_found = 1
                                                     OTHERS         = 2 ).
@@ -13824,6 +13886,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lo_type      TYPE REF TO cl_abap_typedescr.
     DATA lv_length    TYPE i.
     DATA lv_type      TYPE string.
+    " described by a variable: the one way to the type that every release
+    " and the transpiled runtime have
+    DATA lv_decfloat34 TYPE decfloat34.
 
     IF NOT line_exists( val[ id = id ] ).
       result = cl_abap_elemdescr=>get_string( ).
@@ -13908,8 +13973,29 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             result = cl_abap_elemdescr=>get_t( ).
           WHEN `F`.
             result = cl_abap_elemdescr=>get_f( ).
-          WHEN `I` OR `INT1` OR `INT2` OR `INT8`.
+          WHEN `I`.
             result = cl_abap_elemdescr=>get_i( ).
+          " the types rtti_get_t_type_node_by_name writes come back as they
+          " were read - DECFLOAT34 was a STRING here, the integers an I.
+          " DECFLOAT16 stays a STRING: the transpiled runtime has no
+          " description of that type, and every way to one ends the run there
+          WHEN `DECFLOAT34`.
+            result ?= cl_abap_typedescr=>describe_by_data( lv_decfloat34 ).
+          WHEN `INT1` OR `INT2` OR `INT8` OR `UTCLONG`.
+            " cl_abap_elemdescr has no getter for these on every release:
+            " described by their name. Where the system does not know the
+            " name, the integers are an I and UTCLONG a STRING, as before
+            cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_type
+                                                 RECEIVING  p_descr_ref    = lo_type
+                                                 EXCEPTIONS type_not_found = 1
+                                                            OTHERS         = 2 ).
+            IF sy-subrc = 0 AND lo_type IS BOUND AND lo_type->kind = cl_abap_typedescr=>kind_elem.
+              result ?= lo_type.
+            ELSEIF lv_type = `UTCLONG`.
+              result = cl_abap_elemdescr=>get_string( ).
+            ELSE.
+              result = cl_abap_elemdescr=>get_i( ).
+            ENDIF.
           WHEN `XSTRING`.
             result = cl_abap_elemdescr=>get_xstring( ).
           WHEN OTHERS.
@@ -13928,7 +14014,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    lv_name = val.
+    " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+    lv_name = to_upper( val ).
     " the non-functional form: an unknown name comes back as sy-subrc,
     " where the functional one ends in a classic exception
     cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_name
@@ -13944,7 +14031,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " name ends in a short dump no CATCH stops - so it is handled here and
     " the caller gets an unbound reference instead
     DATA lo_type TYPE REF TO cl_abap_typedescr.
-    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = val
+    " upper case, as rtti_describe_by_name and rtti_check_class_exists ask
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = to_upper( val )
                                          RECEIVING  p_descr_ref    = lo_type
                                          EXCEPTIONS type_not_found = 1
                                                     OTHERS         = 2 ).
@@ -13993,7 +14081,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD rtti_get_ddic_type_name.
 
-    result = substring_after( val = CAST cl_abap_elemdescr( type )->absolute_name
+    " no description and one that is not elementary name no data element:
+    " an empty name, as rtti_get_ddic_name gives it - the cast and the
+    " dereference failed with exceptions of the runtime
+    IF type IS NOT BOUND OR type->kind <> cl_abap_typedescr=>kind_elem.
+      RETURN.
+    ENDIF.
+    result = substring_after( val = type->absolute_name
                               sub = `\TYPE=` ).
 
   ENDMETHOD.
@@ -15805,6 +15899,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_from) = ( page - 1 ) * page_size + 1.
     DATA(lv_to)   = page * page_size.
 
+    " there is no page 0 and none behind the one page of a page size of 0:
+    " an empty page, where itab_slice reads a last index of 0 or less as
+    " "to the end" and gave the whole table
+    IF page < 1 OR ( page_size <= 0 AND page > 1 ).
+      lv_from = total_count + 1.
+      lv_to   = total_count + 1.
+    ENDIF.
+
     result = itab_slice( tab  = tab
                          from = lv_from
                          to   = lv_to ).
@@ -15840,9 +15942,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lt_count TYPE HASHED TABLE OF ty_s_count WITH UNIQUE KEY n.
     " the values in the order they first came, which is the order of result
     DATA lt_order TYPE string_table.
+    " upper case, as itab_sum_by, itab_distinct and itab_group_sum_by take it
+    DATA(lv_fieldname) = to_upper( fieldname ).
 
     LOOP AT tab ASSIGNING <row>.
-      ASSIGN COMPONENT fieldname OF STRUCTURE <row> TO <field>.
+      ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO <field>.
       IF sy-subrc <> 0.
         CONTINUE.
       ENDIF.
@@ -16084,6 +16188,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     FIELD-SYMBOLS <old_field> TYPE any.
     FIELD-SYMBOLS <new_field> TYPE any.
+    DATA ls_diff TYPE ty_s_field_diff.
 
     DATA(lt_comps) = rtti_get_t_attri_by_any( old ).
 
@@ -16097,9 +16202,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       IF <old_field> <> <new_field>.
-        INSERT VALUE #( fieldname = lr_comp->name
-                        old_value = |{ <old_field> }|
-                        new_value = |{ <new_field> }| ) INTO TABLE result.
+        " a table, a structure and a reference have no text, and in a string
+        " template they are a runtime error: the row names the component
+        CLEAR ls_diff.
+        ls_diff-fieldname = lr_comp->name.
+        IF cl_abap_typedescr=>describe_by_data( <old_field> )->kind = cl_abap_typedescr=>kind_elem.
+          ls_diff-old_value = |{ <old_field> }|.
+        ENDIF.
+        IF cl_abap_typedescr=>describe_by_data( <new_field> )->kind = cl_abap_typedescr=>kind_elem.
+          ls_diff-new_value = |{ <new_field> }|.
+        ENDIF.
+        INSERT ls_diff INTO TABLE result.
       ENDIF.
     ENDLOOP.
 
@@ -16183,7 +16296,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ASSIGN <field> TO <current>.
     ENDLOOP.
 
-    result = |{ <current> }|.
+    " a path that ends at a structure, a table or a reference - and an empty
+    " path, which ends at data itself - has no text, and none of them can
+    " go into a string template
+    IF cl_abap_typedescr=>describe_by_data( <current> )->kind = cl_abap_typedescr=>kind_elem.
+      result = |{ <current> }|.
+    ENDIF.
 
   ENDMETHOD.
 
@@ -16207,7 +16325,17 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         RETURN.
       ENDIF.
       IF sy-tabix = lv_last_idx.
-        <field> = value.
+        " a text the component does not take (letters for a number) is a
+        " conversion error of the runtime - it leaves as the exception of
+        " this catalog
+        TRY.
+            <field> = value.
+          CATCH cx_root INTO DATA(lx_error).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val      = |DATA_SET_BY_PATH: { path } does not take the value: { lx_error->get_text( ) }|
+                previous = lx_error.
+        ENDTRY.
       ELSE.
         ASSIGN <field> TO <current>.
       ENDIF.
@@ -16616,11 +16744,20 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ls_clskey-clsname = val.
 
     xco_cp_abap = `XCO_CP_ABAP`.
-    CALL METHOD (xco_cp_abap)=>interface
-      EXPORTING
-        iv_name      = ls_clskey-clsname
-      RECEIVING
-        ro_interface = obj.
+    " what XCO raises leaves as the exception of this catalog - and not as
+    " an empty list, which the caller reads as "nobody implements it"
+    TRY.
+        CALL METHOD (xco_cp_abap)=>interface
+          EXPORTING
+            iv_name      = ls_clskey-clsname
+          RECEIVING
+            ro_interface = obj.
+      CATCH cx_root INTO DATA(lx_error).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
     " an XCO object without the attribute knows no implementations: the
     " answer is the empty list the on-prem twin gives for an interface
@@ -16645,9 +16782,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
     obj = <any>.
 
-    CALL METHOD obj->(`IF_XCO_INTF_IMPLEMENTATIONS~GET_NAMES`)
-      RECEIVING
-        rt_names = lt_implementation_names.
+    TRY.
+        CALL METHOD obj->(`IF_XCO_INTF_IMPLEMENTATIONS~GET_NAMES`)
+          RECEIVING
+            rt_names = lt_implementation_names.
+      CATCH cx_root INTO lx_error.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read: { lx_error->get_text( ) }|
+            previous = lx_error.
+    ENDTRY.
 
     LOOP AT lt_implementation_names INTO implementation_name.
 
@@ -18077,6 +18221,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     TRY.
         TRY.
+            " XCO takes the name of a database table, 16 characters. A longer
+            " name is none, and cut to 16 it would ask for another object -
+            " so it goes the way of the RTTI below, under its whole name
+            IF strlen( tabname ) > 16.
+              RAISE EXCEPTION TYPE cx_sy_dyn_call_illegal_class.
+            ENDIF.
             DATA(lv_method2) = `XCO_CP_ABAP_DICTIONARY`.
             CALL METHOD (lv_method2)=>(`DATABASE_TABLE`)
               EXPORTING
@@ -18098,7 +18248,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ASSIGN lr_ddfields->* TO <ddfields>.
             ASSERT sy-subrc = 0.
             <ddfields> = CAST cl_abap_structdescr( rtti_describe_by_name(
-              lv_tabname ) )->get_ddic_field_list( ).
+              tabname ) )->get_ddic_field_list( ).
             LOOP AT <ddfields> ASSIGNING <any>.
               ASSIGN COMPONENT `KEYFLAG` OF STRUCTURE <any> TO <field>.
               IF sy-subrc <> 0 OR <field> <> abap_true.
@@ -18261,6 +18411,26 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       CATCH cx_sy_dynamic_osql_error.
         CLEAR result.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD bus_search_help_field_type.
+
+    DATA lv_length TYPE i.
+
+    IF val-rollname IS NOT INITIAL.
+      result ?= rtti_describe_by_name( val-rollname ).
+      RETURN.
+    ENDIF.
+
+    " no data element (a field typed directly): an empty name is no type,
+    " and the lookup raised "Type not found" for the whole value help
+    lv_length = val-outputlen.
+    IF lv_length > 0.
+      result = cl_abap_elemdescr=>get_c( lv_length ).
+    ELSE.
+      result = cl_abap_elemdescr=>get_string( ).
+    ENDIF.
 
   ENDMETHOD.
 
@@ -18438,8 +18608,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       DATA(descption) = VALUE #( mt_result_desc[ fieldname = field_props-fieldname ] OPTIONAL ).
 
-      ls_comp-name  = descption-fieldname.
-      ls_comp-type ?= rtti_describe_by_name( descption-rollname ).
+      " a list field the hit list does not describe has no column in the
+      " records: no component - one without a name cannot be created
+      IF descption-fieldname IS INITIAL.
+        CONTINUE.
+      ENDIF.
+
+      ls_comp-name = descption-fieldname.
+      ls_comp-type = bus_search_help_field_type( descption ).
       INSERT ls_comp INTO TABLE lt_comps.
 
     ENDLOOP.
@@ -24985,7 +25161,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT tab ASSIGNING <row>.
       ASSIGN COMPONENT lv_fieldname OF STRUCTURE <row> TO FIELD-SYMBOL(<val>).
       IF sy-subrc = 0.
-        result = result + <val>.
+        " a text that is no number is a conversion error of the runtime -
+        " it leaves as the exception of this catalog
+        TRY.
+            result = result + <val>.
+          CATCH cx_root INTO DATA(lx_error).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val      = |ITAB_SUM_BY: { lv_fieldname } cannot be added up: { lx_error->get_text( ) }|
+                previous = lx_error.
+        ENDTRY.
       ENDIF.
     ENDLOOP.
 
@@ -25059,7 +25244,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         INSERT VALUE #( n   = lv_group
                         idx = lines( lt_sum ) ) INTO TABLE lt_index.
       ENDIF.
-      <sum>-sum = <sum>-sum + <val>.
+      " a text that is no number - see itab_sum_by
+      TRY.
+          <sum>-sum = <sum>-sum + <val>.
+        CATCH cx_root INTO DATA(lx_error).
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val      = |ITAB_GROUP_SUM_BY: { lv_sum_by } cannot be added up: { lx_error->get_text( ) }|
+              previous = lx_error.
+      ENDTRY.
 
     ENDLOOP.
 
@@ -34012,6 +34205,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD rtti_get_value_descr.
 
     DATA lo_line TYPE REF TO cl_abap_structdescr.
+    DATA lo_low  TYPE REF TO cl_abap_datadescr.
 
     TRY.
         result = cl_abap_typedescr=>describe_by_data( val ).
@@ -34019,7 +34213,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           RETURN.
         ENDIF.
         lo_line ?= CAST cl_abap_tabledescr( result )->get_table_line_type( ).
-        result = lo_line->get_component_type( `LOW` ).
+        " COMPONENT_NOT_FOUND is a classic exception: called functionally, a
+        " table of rows without LOW ends the program - no CATCH sees it
+        CLEAR result.
+        lo_line->get_component_type( EXPORTING  p_name              = `LOW`
+                                     RECEIVING  p_descr_ref         = lo_low
+                                     EXCEPTIONS component_not_found = 1
+                                                OTHERS              = 2 ).
+        IF sy-subrc = 0.
+          result = lo_low.
+        ENDIF.
       CATCH cx_root.
         CLEAR result.
     ENDTRY.

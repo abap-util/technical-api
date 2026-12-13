@@ -14773,6 +14773,558 @@ CLASS ltcl_fix_b IMPLEMENTATION.
 
 ENDCLASS.
 
+CLASS ltcl_fix_c DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_fix_c.
+
+CLASS ltcl_fix_c DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_city,
+        name TYPE string,
+        city TYPE string,
+      END OF ty_s_city.
+    TYPES ty_t_city TYPE STANDARD TABLE OF ty_s_city WITH EMPTY KEY.
+    TYPES:
+      BEGIN OF ty_s_item,
+        category TYPE string,
+        amount   TYPE string,
+      END OF ty_s_item.
+    TYPES ty_t_item TYPE STANDARD TABLE OF ty_s_item WITH EMPTY KEY.
+    TYPES:
+      BEGIN OF ty_s_address,
+        city TYPE string,
+      END OF ty_s_address.
+    TYPES:
+      BEGIN OF ty_s_deep,
+        name    TYPE string,
+        count   TYPE i,
+        address TYPE ty_s_address,
+        t_tags  TYPE string_table,
+      END OF ty_s_deep.
+
+    METHODS search_help_field_type   FOR TESTING.
+    METHODS filter_val_unknown_field FOR TESTING.
+    METHODS filter_val_lower_field   FOR TESTING.
+    METHODS paginate_no_such_page    FOR TESTING.
+    METHODS attri_cloud_long_name    FOR TESTING.
+    METHODS relative_name_unbound    FOR TESTING.
+    METHODS count_by_lower_field     FOR TESTING.
+    METHODS type_name_lower_case     FOR TESTING.
+    METHODS data_by_nodes_keeps_type FOR TESTING.
+    METHODS diff_complex_component   FOR TESTING.
+    METHODS diff_elementary_raises   FOR TESTING.
+    METHODS get_by_path_no_text      FOR TESTING.
+    METHODS set_by_path_no_number    FOR TESTING.
+    METHODS filter_multi_no_struct   FOR TESTING.
+    METHODS filter_update_no_entry   FOR TESTING.
+    METHODS get_by_struc_elementary  FOR TESTING.
+    METHODS sum_by_no_number         FOR TESTING.
+    METHODS classes_intf_cloud_error FOR TESTING.
+    METHODS ddic_type_name_no_elem   FOR TESTING.
+    METHODS intfname_no_reference    FOR TESTING.
+    METHODS attri_by_any_no_struct   FOR TESTING.
+    METHODS value_descr_without_low  FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_fix_c IMPLEMENTATION.
+
+  METHOD search_help_field_type.
+    " a list field without a data element is a text of its output length -
+    " the lookup of an empty type name raised for the whole value help
+    DATA lr_data TYPE REF TO data.
+    FIELD-SYMBOLS <value> TYPE any.
+
+    DATA(lo_type) = zabaputil_cl_util_util_context=>bus_search_help_field_type(
+                        VALUE #( fieldname = `CODE` outputlen = 4 ) ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_char
+                                        act = lo_type->type_kind ).
+    CREATE DATA lr_data TYPE HANDLE lo_type.
+    ASSIGN lr_data->* TO <value>.
+    <value> = `ABCDEF`.
+    cl_abap_unit_assert=>assert_equals( exp = `ABCD`
+                                        act = |{ <value> }| ).
+
+    " without a length as well: a string
+    lo_type = zabaputil_cl_util_util_context=>bus_search_help_field_type( VALUE #( fieldname = `CODE` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_string
+                                        act = lo_type->type_kind ).
+
+    " a data element stays the type of the column
+    lo_type = zabaputil_cl_util_util_context=>bus_search_help_field_type(
+                  VALUE #( fieldname = `CODE` rollname = `STRING` outputlen = 4 ) ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_string
+                                        act = lo_type->type_kind ).
+  ENDMETHOD.
+
+  METHOD filter_val_unknown_field.
+    " no name of the list is a component: a filter on nothing, the table
+    " stays - it lost every row
+    DATA(lt_tab) = VALUE ty_t_city( ( name = `Alice` city = `Berlin` )
+                                    ( name = `Bob`   city = `Paris` ) ).
+    zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val    = `Berlin`
+                                                             fields = VALUE #( ( `NO_SUCH_FIELD` ) )
+                                                   CHANGING  tab    = lt_tab ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_tab ) ).
+
+    " one name that is a component is the filter, the unknown one is ignored
+    zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val    = `Berlin`
+                                                             fields = VALUE #( ( `NO_SUCH_FIELD` ) ( `CITY` ) )
+                                                   CHANGING  tab    = lt_tab ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_tab ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Alice`
+                                        act = lt_tab[ 1 ]-name ).
+  ENDMETHOD.
+
+  METHOD filter_val_lower_field.
+    DATA(lt_tab) = VALUE ty_t_city( ( name = `Berlin` city = `Paris` )
+                                    ( name = `Bob`    city = `Berlin` ) ).
+    zabaputil_cl_util_util_context=>itab_filter_by_val( EXPORTING val    = `Berlin`
+                                                             fields = VALUE #( ( `city` ) )
+                                                   CHANGING  tab    = lt_tab ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_tab ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Bob`
+                                        act = lt_tab[ 1 ]-name ).
+  ENDMETHOD.
+
+  METHOD paginate_no_such_page.
+    " page 0 and a negative page are no page: empty, not the whole table
+    DATA lr_result TYPE REF TO data.
+    DATA lv_count  TYPE i.
+    DATA lv_pages  TYPE i.
+    FIELD-SYMBOLS <page> TYPE STANDARD TABLE.
+
+    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) ( `d` ) ( `e` ) ).
+
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab         = lt_tab
+                                                        page        = 0
+                                                        page_size   = 2
+                                              IMPORTING result      = lr_result
+                                                        total_count = lv_count
+                                                        total_pages = lv_pages ).
+    cl_abap_unit_assert=>assert_bound( lr_result ).
+    ASSIGN lr_result->* TO <page>.
+    cl_abap_unit_assert=>assert_initial( <page> ).
+    cl_abap_unit_assert=>assert_equals( exp = 5
+                                        act = lv_count ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lv_pages ).
+
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab       = lt_tab
+                                                        page      = -1
+                                                        page_size = 2
+                                              IMPORTING result    = lr_result ).
+    ASSIGN lr_result->* TO <page>.
+    cl_abap_unit_assert=>assert_initial( <page> ).
+
+    " a page size of 0 puts all rows on page 1 - there is no page 2
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab       = lt_tab
+                                                        page      = 1
+                                                        page_size = 0
+                                              IMPORTING result    = lr_result ).
+    ASSIGN lr_result->* TO <page>.
+    cl_abap_unit_assert=>assert_equals( exp = 5
+                                        act = lines( <page> ) ).
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab       = lt_tab
+                                                        page      = 2
+                                                        page_size = 0
+                                              IMPORTING result    = lr_result ).
+    ASSIGN lr_result->* TO <page>.
+    cl_abap_unit_assert=>assert_initial( <page> ).
+
+    " the last page keeps its rows
+    zabaputil_cl_util_util_context=>itab_paginate( EXPORTING tab       = lt_tab
+                                                        page      = 3
+                                                        page_size = 2
+                                              IMPORTING result    = lr_result ).
+    ASSIGN lr_result->* TO <page>.
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( <page> ) ).
+  ENDMETHOD.
+
+  METHOD attri_cloud_long_name.
+    " a name longer than the 16 characters of a database table is not cut
+    " for the XCO lookup: it is read under its whole name, and one the
+    " system does not know has no fields - no exception
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>rtti_get_t_attri_on_cloud( `ZABAPUTIL_T_91_NO_SUCH_TABLE` ) ).
+  ENDMETHOD.
+
+  METHOD relative_name_unbound.
+    " an unbound reference left the field symbol unassigned, and it was
+    " handed on
+    DATA lr_tab TYPE REF TO data.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_tab_get_relative_name( lr_tab ) ).
+
+    " a reference to a table of scalars still answers empty
+    DATA(lt_text) = VALUE string_table( ( `a` ) ).
+    lr_tab = REF #( lt_text ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_tab_get_relative_name( lr_tab ) ).
+  ENDMETHOD.
+
+  METHOD count_by_lower_field.
+    DATA(lt_tab) = VALUE ty_t_item( ( category = `A` ) ( category = `B` ) ( category = `A` ) ).
+    DATA(lt_count) = zabaputil_cl_util_util_context=>itab_count_by( tab       = lt_tab
+                                                               fieldname = `category` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_count ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `2`
+                                        act = lt_count[ n = `A` ]-v ).
+    cl_abap_unit_assert=>assert_equals( exp = `1`
+                                        act = lt_count[ n = `B` ]-v ).
+  ENDMETHOD.
+
+  METHOD type_name_lower_case.
+    " a type name is upper case, whatever the caller wrote - as
+    " rtti_describe_by_name and rtti_check_class_exists take it
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_type_exists( `string` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_type_exists( `zz_no_such_type_at_all` ) ).
+
+    cl_abap_unit_assert=>assert_bound( zabaputil_cl_util_util_context=>rtti_create_tab_by_name( `string` ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>rtti_create_tab_by_name( `zz_no_such_type_at_all` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = lines( zabaputil_cl_util_util_context=>rtti_get_t_attri_by_table_name( `ZABAPUTIL_T_91` ) )
+        act = lines( zabaputil_cl_util_util_context=>rtti_get_t_attri_by_table_name( `zabaputil_t_91` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = zabaputil_cl_util_util_context=>rtti_get_t_ddic_fixed_values( `XSDBOOLEAN` )
+        act = zabaputil_cl_util_util_context=>rtti_get_t_ddic_fixed_values( `xsdboolean` ) ).
+  ENDMETHOD.
+
+  METHOD data_by_nodes_keeps_type.
+    " the types rtti_get_t_type_node_by_name writes come back as they were
+    " read: DECFLOAT34 was a STRING, the small and the long integer an I
+    DATA ls_statistics TYPE zabaputil_cl_util_util_context=>ty_s_num_statistics.
+    DATA lo_type       TYPE REF TO cl_abap_typedescr.
+    FIELD-SYMBOLS <data>  TYPE any.
+    FIELD-SYMBOLS <field> TYPE any.
+
+    DATA(lr_data) = zabaputil_cl_util_util_context=>rtti_create_data_by_nodes( VALUE #(
+        ( id = 1 parent = 0 kind = `S` )
+        ( id = 2 parent = 1 kind = `E` name = `SUM` type = `DECFLOAT34` )
+        ( id = 3 parent = 1 kind = `E` name = `SHORT` type = `DECFLOAT16` )
+        ( id = 4 parent = 1 kind = `E` name = `LONG` type = `INT8` )
+        ( id = 5 parent = 1 kind = `E` name = `SMALL` type = `INT1` )
+        ( id = 6 parent = 1 kind = `E` name = `COUNT` type = `I` ) ) ).
+    cl_abap_unit_assert=>assert_bound( lr_data ).
+    ASSIGN lr_data->* TO <data>.
+
+    ASSIGN COMPONENT `COUNT` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_int
+                                        act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+
+    ASSIGN COMPONENT `SUM` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>describe_by_data( ls_statistics-sum )->type_kind
+                                        act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+    " a number again: it is calculated with, where the text was joined
+    <field> = `1.5`.
+    cl_abap_unit_assert=>assert_true( xsdbool( <field> * 2 = 3 ) ).
+
+    " DECFLOAT16 stays the text it was: the transpiled runtime describes
+    " no such type
+    ASSIGN COMPONENT `SHORT` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_string
+                                        act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+
+    " the integers by their name: what the system knows is that type, what
+    " it does not know stays the I it was before
+    ASSIGN COMPONENT `LONG` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = `INT8`
+                                         RECEIVING  p_descr_ref    = lo_type
+                                         EXCEPTIONS type_not_found = 1
+                                                    OTHERS         = 2 ).
+    IF sy-subrc = 0.
+      cl_abap_unit_assert=>assert_equals( exp = lo_type->type_kind
+                                          act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+    ELSE.
+      cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_int
+                                          act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+    ENDIF.
+
+    ASSIGN COMPONENT `SMALL` OF STRUCTURE <data> TO <field>.
+    cl_abap_unit_assert=>assert_subrc( ).
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = `INT1`
+                                         RECEIVING  p_descr_ref    = lo_type
+                                         EXCEPTIONS type_not_found = 1
+                                                    OTHERS         = 2 ).
+    IF sy-subrc = 0.
+      cl_abap_unit_assert=>assert_equals( exp = lo_type->type_kind
+                                          act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+    ELSE.
+      cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_int
+                                          act = cl_abap_typedescr=>describe_by_data( <field> )->type_kind ).
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD diff_complex_component.
+    " a component that is a table or a structure has no text: its row names
+    " it, with empty values - it went into a string template
+    DATA(ls_old) = VALUE ty_s_deep( name    = `a`
+                                    count   = 1
+                                    address = VALUE #( city = `Berlin` )
+                                    t_tags  = VALUE #( ( `x` ) ) ).
+    DATA(ls_new) = VALUE ty_s_deep( name    = `b`
+                                    count   = 1
+                                    address = VALUE #( city = `Paris` )
+                                    t_tags  = VALUE #( ( `x` ) ( `y` ) ) ).
+
+    DATA(lt_diff) = zabaputil_cl_util_util_context=>data_diff( old = ls_old
+                                                          new = ls_new ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_diff ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `a`
+                                        act = lt_diff[ fieldname = `NAME` ]-old_value ).
+    cl_abap_unit_assert=>assert_equals( exp = `b`
+                                        act = lt_diff[ fieldname = `NAME` ]-new_value ).
+    cl_abap_unit_assert=>assert_initial( lt_diff[ fieldname = `ADDRESS` ]-old_value ).
+    cl_abap_unit_assert=>assert_initial( lt_diff[ fieldname = `ADDRESS` ]-new_value ).
+    cl_abap_unit_assert=>assert_initial( lt_diff[ fieldname = `T_TAGS` ]-old_value ).
+    cl_abap_unit_assert=>assert_initial( lt_diff[ fieldname = `T_TAGS` ]-new_value ).
+  ENDMETHOD.
+
+  METHOD diff_elementary_raises.
+    TRY.
+        zabaputil_cl_util_util_context=>data_diff( old = `a`
+                                              new = `b` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD get_by_path_no_text.
+    " a path that ends at a structure or a table, and an empty path, have
+    " no text - they went into a string template
+    DATA(ls_data) = VALUE ty_s_deep( name    = `a`
+                                     address = VALUE #( city = `Berlin` )
+                                     t_tags  = VALUE #( ( `x` ) ) ).
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data
+                                                                                     path = `address` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data
+                                                                                     path = `t_tags` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data
+                                                                                     path = `` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Berlin`
+                                        act = zabaputil_cl_util_util_context=>data_get_by_path( data = ls_data
+                                                                                           path = `address-city` ) ).
+  ENDMETHOD.
+
+  METHOD set_by_path_no_number.
+    " letters for a number: the conversion error of the runtime leaves as
+    " the exception of this catalog
+    DATA(ls_data) = VALUE ty_s_deep( count = 1 ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>data_set_by_path( EXPORTING path  = `count`
+                                                               value = `abc`
+                                                     CHANGING  data  = ls_data ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error->previous ).
+    ENDTRY.
+
+    " a value that fits is still set
+    zabaputil_cl_util_util_context=>data_set_by_path( EXPORTING path  = `count`
+                                                           value = `7`
+                                                 CHANGING  data  = ls_data ).
+    cl_abap_unit_assert=>assert_equals( exp = 7
+                                        act = ls_data-count ).
+  ENDMETHOD.
+
+  METHOD filter_multi_no_struct.
+    " a value without components: the exception of this catalog, not the
+    " failing cast of the runtime
+    TRY.
+        zabaputil_cl_util_util_context=>filter_get_multi_by_data( `a text` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error ).
+    ENDTRY.
+
+    DATA(lt_text) = VALUE string_table( ( `a` ) ).
+    TRY.
+        zabaputil_cl_util_util_context=>filter_get_multi_by_data( lt_text ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
+        cl_abap_unit_assert=>assert_bound( lx_error ).
+    ENDTRY.
+
+    " a table of structures keeps its entries
+    DATA(lt_city) = VALUE ty_t_city( ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = 2
+        act = lines( zabaputil_cl_util_util_context=>filter_get_multi_by_data( lt_city ) ) ).
+  ENDMETHOD.
+
+  METHOD filter_update_no_entry.
+    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
+                          ( name          = `CITY`
+                            t_token_added = VALUE #( ( key = `1` text = `Berlin` ) ) ) ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>filter_update_tokens( val  = lt_filter
+                                                         name = `NO_SUCH_ENTRY` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error ).
+    ENDTRY.
+
+    " an entry that is there is updated as before
+    DATA(lt_result) = zabaputil_cl_util_util_context=>filter_update_tokens( val  = lt_filter
+                                                                       name = `CITY` ).
+    DATA(ls_entry) = lt_result[ 1 ].
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( ls_entry-t_token ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `Berlin`
+                                        act = ls_entry-t_range[ 1 ]-low ).
+    cl_abap_unit_assert=>assert_initial( ls_entry-t_token_added ).
+  ENDMETHOD.
+
+  METHOD get_by_struc_elementary.
+    TRY.
+        zabaputil_cl_util_util_context=>itab_get_by_struc( `a text` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD sum_by_no_number.
+    " a text that is no number: the conversion error of the runtime leaves
+    " as the exception of this catalog
+    DATA(lt_tab) = VALUE ty_t_item( ( category = `A` amount = `1` )
+                                    ( category = `A` amount = `abc` ) ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_sum_by( tab       = lt_tab
+                                                fieldname = `amount` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error->previous ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>itab_group_sum_by( tab      = lt_tab
+                                                      group_by = `category`
+                                                      sum_by   = `amount` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
+        cl_abap_unit_assert=>assert_bound( lx_error->previous ).
+    ENDTRY.
+
+    " numbers as text are still added up
+    DELETE lt_tab INDEX 2.
+    INSERT VALUE #( category = `A` amount = `2.5` ) INTO TABLE lt_tab.
+    cl_abap_unit_assert=>assert_equals( exp = CONV decfloat34( `3.5` )
+                                        act = zabaputil_cl_util_util_context=>itab_sum_by( tab       = lt_tab
+                                                                                      fieldname = `amount` ) ).
+  ENDMETHOD.
+
+  METHOD classes_intf_cloud_error.
+    " the XCO lookup of ABAP Cloud: where it fails - as in a runtime
+    " without XCO - the exception is the one of this catalog; where XCO is
+    " there, an interface nobody implements has no classes
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>rtti_get_classes_intf_cloud( `ZABAPUTIL_IF_DOES_NOT_EXIST` ) ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error->previous ).
+      CATCH cx_root.
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD ddic_type_name_no_elem.
+    " no description and one of a structure name no data element: empty,
+    " where the dereference and the cast failed
+    DATA lo_type TYPE REF TO cl_abap_datadescr.
+    DATA ls_city TYPE ty_s_city.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_ddic_type_name( lo_type ) ).
+
+    lo_type ?= cl_abap_typedescr=>describe_by_data( ls_city ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_ddic_type_name( lo_type ) ).
+
+    " an elementary description keeps its name - the part behind TYPE= of
+    " whatever absolute name the runtime gives it
+    lo_type ?= cl_abap_typedescr=>describe_by_name( `STRING` ).
+    cl_abap_unit_assert=>assert_equals( exp = substring_after( val = lo_type->absolute_name
+                                                               sub = `\TYPE=` )
+                                        act = zabaputil_cl_util_util_context=>rtti_get_ddic_type_name( lo_type ) ).
+    cl_abap_unit_assert=>assert_not_initial( zabaputil_cl_util_util_context=>rtti_get_ddic_type_name( lo_type ) ).
+  ENDMETHOD.
+
+  METHOD intfname_no_reference.
+    " a value that is no reference is typed with no interface: empty, where
+    " the cast failed
+    DATA lo_json TYPE REF TO zabaputil_if_util_ajs.
+    DATA lo_this TYPE REF TO ltcl_fix_c.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_intfname_by_ref( `a text` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_intfname_by_ref( 1 ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_intfname_by_ref( lo_this ) ).
+    " a reference typed with an interface is read as before - the part
+    " behind INTERFACE= of whatever absolute name the runtime gives it
+    DATA(lo_ref) = CAST cl_abap_refdescr( cl_abap_typedescr=>describe_by_data( lo_json ) ).
+    cl_abap_unit_assert=>assert_equals( exp = substring_after( val = lo_ref->get_referenced_type( )->absolute_name
+                                                               sub = `\INTERFACE=` )
+                                        act = zabaputil_cl_util_util_context=>rtti_get_intfname_by_ref( lo_json ) ).
+  ENDMETHOD.
+
+  METHOD attri_by_any_no_struct.
+    " a scalar and a table of scalars have no components: the exception of
+    " this catalog, not CX_SY_MOVE_CAST_ERROR
+    TRY.
+        zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( `a text` ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_bound( lx_error->previous ).
+    ENDTRY.
+
+    DATA(lt_text) = VALUE string_table( ( `a` ) ).
+    TRY.
+        zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( lt_text ).
+        cl_abap_unit_assert=>fail( `expected zabaputil_cx_util_util_error` ).
+      CATCH zabaputil_cx_util_util_error INTO lx_error.
+        cl_abap_unit_assert=>assert_bound( lx_error->previous ).
+    ENDTRY.
+
+    " a structure and a table of structures keep their components
+    DATA(lt_city) = VALUE ty_t_city( ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( zabaputil_cl_util_util_context=>rtti_get_t_attri_by_any( lt_city ) ) ).
+  ENDMETHOD.
+
+  METHOD value_descr_without_low.
+    " a table of structures without a component LOW is no range table:
+    " unbound - the lookup of the component was a classic exception
+    DATA lt_city  TYPE ty_t_city.
+    DATA lt_range TYPE RANGE OF string.
+
+    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>rtti_get_value_descr( lt_city ) ).
+
+    DATA(lo_descr) = zabaputil_cl_util_util_context=>rtti_get_value_descr( lt_range ).
+    cl_abap_unit_assert=>assert_bound( lo_descr ).
+    cl_abap_unit_assert=>assert_equals( exp = cl_abap_typedescr=>typekind_string
+                                        act = lo_descr->type_kind ).
+  ENDMETHOD.
+
+ENDCLASS.
+
 "! Review fixes: time stamps, calendar and change documents refuse what
 "! they cannot work with instead of answering with a wrong value
 CLASS ltcl_fix_d DEFINITION FINAL

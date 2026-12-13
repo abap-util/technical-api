@@ -5,6 +5,7 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
   PUBLIC SECTION.
 
     "! Creates the root node of a new XML document
+    "! @parameter result | the root node: it has no name and is not written itself, only the elements added below it
     CLASS-METHODS factory
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
@@ -19,7 +20,17 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
     " and one with an empty value is left out. The value `X` (abap_true) is
     " written as `true`: the builder targets UI5 XML views, where a flag is
     " a boolean - a literal `X` cannot be written through it
-    "! Adds a child element and returns the child
+    "! Adds a child element and returns the child.
+    "! Never raises. An attribute name set twice keeps the last value;
+    "! attributes are written in the order of their names, not as they
+    "! were set. Values are escaped for XML, names are written as given.
+    "! An element has attributes and children, no text of its own.
+    "! @parameter n      | the name of the element, without the namespace prefix; written as given, not checked
+    "! @parameter ns     | the namespace prefix, written as ns:name; empty: no prefix
+    "! @parameter a      | the name of one attribute, set after those of p; empty: no attribute of its own, v is ignored
+    "! @parameter v      | the value of the attribute a; an empty value leaves the attribute out, X is written as true
+    "! @parameter p      | more attributes, one per row with the name in n and the value in v; set before a
+    "! @parameter result | the new child, to go on below it
     METHODS __
       IMPORTING
         n             TYPE clike
@@ -30,7 +41,16 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
-    "! Adds a child element and returns the current node
+    "! Adds a child element and returns the current node.
+    "! Never raises. An attribute name set twice keeps the last value;
+    "! attributes are written in the order of their names. The child
+    "! itself is reached with n_prev( ).
+    "! @parameter n      | the name of the element, without the namespace prefix; written as given, not checked
+    "! @parameter ns     | the namespace prefix, written as ns:name; empty: no prefix
+    "! @parameter a      | the name of one attribute, set after those of p; empty: no attribute of its own, v is ignored
+    "! @parameter v      | the value of the attribute a; an empty value leaves the attribute out, X is written as true
+    "! @parameter p      | more attributes, one per row with the name in n and the value in v; set before a
+    "! @parameter result | the current node, not the new child - the next call adds a sibling of the child
     METHODS _
       IMPORTING
         n             TYPE clike
@@ -41,7 +61,15 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
-    "! Adds a child element if the condition is true and returns the current node
+    "! Adds a child element if the condition is true and returns the current node.
+    "! Never raises.
+    "! @parameter when   | abap_true adds the child; every other value adds nothing
+    "! @parameter n      | the name of the element, without the namespace prefix; written as given, not checked
+    "! @parameter ns     | the namespace prefix, written as ns:name; empty: no prefix
+    "! @parameter a      | the name of one attribute, set after those of p; empty: no attribute of its own, v is ignored
+    "! @parameter v      | the value of the attribute a; an empty value leaves the attribute out, X is written as true
+    "! @parameter p      | more attributes, one per row with the name in n and the value in v; set before a
+    "! @parameter result | the current node, whether the child was added or not
     METHODS _if
       IMPORTING
         when          TYPE abap_bool
@@ -53,7 +81,15 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
-    "! Adds a child element if the condition is true and returns the child, else the current node
+    "! Adds a child element if the condition is true and returns the child, else the current node.
+    "! Never raises.
+    "! @parameter when   | abap_true adds the child; every other value adds nothing
+    "! @parameter n      | the name of the element, without the namespace prefix; written as given, not checked
+    "! @parameter ns     | the namespace prefix, written as ns:name; empty: no prefix
+    "! @parameter a      | the name of one attribute, set after those of p; empty: no attribute of its own, v is ignored
+    "! @parameter v      | the value of the attribute a; an empty value leaves the attribute out, X is written as true
+    "! @parameter p      | more attributes, one per row with the name in n and the value in v; set before a
+    "! @parameter result | the new child when it was added, else the current node - the chain goes on one level deeper or not
     METHODS __if
       IMPORTING
         when          TYPE abap_bool
@@ -65,7 +101,12 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
-    "! Sets an attribute of the current node
+    "! Sets an attribute of the current node.
+    "! Never raises: the name is written as given, the value is escaped
+    "! for XML.
+    "! @parameter n      | the name of the attribute; a name the node has already gets the new value
+    "! @parameter v      | the value; an empty value leaves the attribute out when the node is written, X is written as true
+    "! @parameter result | the current node, to chain the next call
     METHODS p
       IMPORTING
         n             TYPE clike
@@ -73,7 +114,10 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
-    "! Returns the parent node, or the ancestor with the name given
+    "! Returns the parent node, or the ancestor with the name given.
+    "! Never raises: a name no ancestor has ends at the root node.
+    "! @parameter name   | the element name of an ancestor, without prefix and in its exact case; empty: the direct parent
+    "! @parameter result | the nearest ancestor of that name - the root node when none has it, and for the root node itself
     METHODS n
       IMPORTING
         name          TYPE clike OPTIONAL
@@ -81,16 +125,25 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
     "! Returns the node that was added last
+    "! @parameter result | the element added last anywhere in the document, by whatever node; not bound when none was added yet
     METHODS n_prev
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
     "! Returns the root node
+    "! @parameter result | the root node factory( ) made, from every node of the document
     METHODS n_root
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_util_xml.
 
-    "! Renders the node, or the whole document, as XML text
+    "! Renders the node, or the whole document, as XML text.
+    "! Never raises. An attribute with an empty value is left out and the
+    "! value X is written as true; an element without children is closed
+    "! in its own tag. Without indent every opening tag has a blank in
+    "! front.
+    "! @parameter from_root | abap_true renders the whole document, abap_false only this node with what is below it
+    "! @parameter indent    | abap_true puts every tag on a line of its own, two blanks per level; abap_false gives one line
+    "! @parameter result    | the XML text, without an XML declaration; empty when there is no element to write
     METHODS stringify
       IMPORTING
         from_root     TYPE abap_bool DEFAULT abap_true

@@ -36,7 +36,7 @@ A language model behind one call. Source: [src/zabaputil_cl_util_util_ai.clas.ab
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `config_default` | The defaults of a provider: endpoint, model, max_tokens, timeout and the version header | `provider` clike | `result` ty_s_config |
+| `config_default` | The defaults of a provider: endpoint, model, max_tokens and timeout - no header | `provider` clike | `result` ty_s_config |
 | `chat` | Sends the conversation and returns the answer | `messages` ty_t_message<br>`config` ty_s_config | `result` ty_s_answer |
 | `complete` | chat( ) with one user message | `prompt` clike<br>`config` ty_s_config | `result` ty_s_answer |
 | `request_body` | The JSON body chat( ) sends to an HTTP provider | `messages` ty_t_message<br>`config` ty_s_config | `result` string |
@@ -62,9 +62,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `c_trim_upper` | Removes leading and trailing whitespace and converts to upper case | `val` clike | `result` string |
-| `c_trim` | Removes leading and trailing whitespace including tabs and line breaks | `val` any | `result` string |
-| `c_trim_lower` | Removes leading and trailing whitespace and converts to lower case | `val` clike | `result` string |
+| `c_trim_upper` | Removes leading and trailing blanks and tabs and converts to upper case | `val` clike | `result` string |
+| `c_trim` | Removes leading and trailing blanks and tabs - line breaks stay | `val` any | `result` string |
+| `c_trim_lower` | Removes leading and trailing blanks and tabs and converts to lower case | `val` clike | `result` string |
 | `c_contains` | True if the text contains the substring | `val` clike<br>`sub` clike | `result` abap_bool |
 | `c_starts_with` | True if the text starts with the prefix | `val` clike<br>`prefix` clike | `result` abap_bool |
 | `c_ends_with` | True if the text ends with the suffix | `val` clike<br>`suffix` clike | `result` abap_bool |
@@ -76,7 +76,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `c_truncate` | Cuts a text to a maximum length and ends it with an ellipsis | `val` clike<br>`max` i<br>`[ellipsis]` string = `...` | `result` string |
 | `c_substring_safe` | Substring by offset and length that never dumps when either is out of range | `val` clike<br>`[off]` i = 0<br>`[len]` i = -1 | `result` string |
 | `c_replace_all` | Replaces every occurrence of a substring | `val` clike<br>`sub` clike<br>`new_val` clike | `result` string |
-| `c_is_blank` | True if the text is empty or whitespace only | `val` any | `result` abap_bool |
+| `c_is_blank` | True if the text is empty or holds blanks and tabs only | `val` any | `result` abap_bool |
 | `text_edit_mask` | val through an edit mask, as WRITE . | `val` any<br>`mask` clike | `result` string |
 | `c_html_to_text` | The text of an HTML fragment: the tags are taken out, a line ends at a break and at the end of a paragraph, a block, a heading, a table row or a list ... | `val` clike | `result` string |
 | `text_get` | The text of a message with its variables | `msgid` clike<br>`msgno` clike<br>`[v1]` clike<br>`[v2]` clike<br>`[v3]` clike<br>`[v4]` clike<br>`[langu]` clike = sy-langu | `result` string |
@@ -110,7 +110,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `check_is_number_text` | Does conv_string_to_number read val as a number, without leaving anything out | `val` clike | `result` abap_bool |
 | `check_int_digits` | Is val, surrounding blanks aside, one to nine digits | `val` clike | `result` abap_bool |
 | `check_is_date_valid` | True if the text is a date of the calendar in the format named | `val` clike<br>`[format]` clike = `YYYY-MM-DD` | `result` abap_bool |
-| `check_is_guid` | True if the text is a UUID with 32 or 36 characters | `val` clike | `result` abap_bool |
+| `check_is_guid` | True if the text is a UUID: 32 hex digits, hyphens anywhere not counted | `val` clike | `result` abap_bool |
 | `check_max_length` | True if the text is not longer than the maximum | `val` clike<br>`max` i | `result` abap_bool |
 | `check_is_gs1_check_digit` | abap_true if the last digit of val is the correct GS1 check digit | `val` clike | `result` abap_bool |
 | `check_abap_cloud` | True if the system is ABAP Cloud - decided once by whether the classic DDIC can be described |  | `result` abap_bool |
@@ -134,8 +134,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `conv_string_to_number` | Parses a number given as text, with either decimal separator | `val` clike | `result` decfloat34 |
 | `conv_string_to_time` | A time as a user types it - HH:MM:SS, HH:MM, with AM / PM, or the six digits HHMMSS - as a time | `val` clike | `result` t |
 | `conv_get_xstring_by_bintab` | The bytes of a binary table (SOLIX, BAPICONTEN, W3MIME, TLINE holding raw bytes, ...) as one xstring - the inverse of conv_get_bintab_by_xstring | `val` STANDARD TABLE<br>`[length]` i | `result` xstring |
-| `conv_alpha_in` | A document or object number in the internal format: a number padded with leading zeros to iv_length, anything else unchanged | `iv_value` clike<br>`[iv_length]` i = 10 | `rv_result` string |
-| `conv_alpha_out` | A document or object number as a user reads it: a number without its leading zeros, anything else unchanged | `iv_value` clike | `rv_result` string |
+| `conv_alpha_in` | A document or object number in the internal format: a number padded with leading zeros to iv_length, anything else only condensed | `iv_value` clike<br>`[iv_length]` i = 10 | `rv_result` string |
+| `conv_alpha_out` | A document or object number as a user reads it: a number without its leading zeros, anything else only condensed | `iv_value` clike | `rv_result` string |
 | `conv_number_to_string_short` | A number as short text for a screen: no trailing zeros after the decimal separator, no separator when nothing follows it | `val` numeric<br>`[sep_decimal]` c = ','<br>`[zero_as_blank]` abap_bool = abap_false | `result` string |
 | `conv_decode_x_base64` | Decodes base64 text to binary | `val` string | `result` xstring |
 | `conv_encode_x_base64` | Encodes binary as base64 text | `val` xstring | `result` string |
@@ -183,7 +183,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | Method | What it does | In | Out |
 |---|---|---|---|
 | `uuid_get_c32` | Creates a UUID, 32 characters (cl_system_uuid, then GUID_CREATE) |  | `result` string |
-| `uuid_get_c22` | Creates a UUID, 22 characters (base64) |  | `result` string |
+| `uuid_get_c22` | Creates a UUID, 22 characters (the c22 form of the kernel, not base64) |  | `result` string |
 | `zip_pack` | Packs files (name, content) into a ZIP archive | `files` ty_t_zip_file | `result` xstring |
 | `zip_unpack` | Unpacks a ZIP archive into files (name, content) | `val` xstring | `result` ty_t_zip_file |
 | `zip_load` | A ZIP archive opened, its files unpacked one at a time with zip_get( ) - for an archive of which a few files are read | `val` xstring | `result` REF TO object |
@@ -227,7 +227,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 |---|---|---|---|
 | `url_param_get` | Reads one parameter out of the query string of a URL | `val` clike<br>`url` clike | `result` string |
 | `url_param_create_url` | Builds a query string from a table of name / value pairs | `t_params` ty_t_name_value | `result` string |
-| `url_param_set` | Sets one parameter in the query string of a URL | `url` string<br>`name` string<br>`value` string | `result` string |
+| `url_param_set` | Sets one parameter in the query string of a URL; returns the query only | `url` string<br>`name` string<br>`value` string | `result` string |
 | `url_param_get_tab` | Splits the query string of a URL into a table of name / value pairs | `val` clike | `result` ty_t_name_value |
 | `app_get_url` | URL that starts an abap2UI5 app class, built from the parts of the current browser location | `classname` clike<br>`origin` clike<br>`pathname` clike<br>`search` clike<br>`[hash]` clike | `result` string |
 | `app_get_url_source_code` | ADT URL of the source code of a class | `classname` clike<br>`origin` clike | `result` string |
@@ -236,8 +236,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `url_get_origin` | The origin (scheme, host, port) of an absolute URL - `https://host[:port]` or the protocol-relative `//host` | `val` clike | `result` string |
 | `url_get_authority` | The bare host[:port] authority of an Origin, Referer or Host value | `val` clike | `result` string |
 | `http_check_etag_match` | Whether an If-None-Match header matches the current ETag | `if_none_match` clike<br>`etag` clike | `result` abap_bool |
-| `http_get` | Sends a GET request to a URL and returns status, headers and body | `url` clike<br>`[t_header]` ty_t_name_value | `result` ty_s_http_response |
-| `http_post` | Sends a POST request with a body to a URL and returns status, headers and body | `url` clike<br>`body` clike<br>`[content_type]` clike = `application/json`<br>`[t_header]` ty_t_name_value | `result` ty_s_http_response |
+| `http_get` | Sends a GET request to a URL and returns status and body | `url` clike<br>`[t_header]` ty_t_name_value | `result` ty_s_http_response |
+| `http_post` | Sends a POST request with a body to a URL and returns status and body | `url` clike<br>`body` clike<br>`[content_type]` clike = `application/json`<br>`[t_header]` ty_t_name_value | `result` ty_s_http_response |
 | `url_unescape_x` | the bytes of percent-encoded val - %XX is the byte XX, every other character its UTF-8, a + stays a + (the data of a data URI, RFC 2397; not a form ... | `val` string | `result` xstring |
 | `url_escape` | val for a URL: every byte of its UTF-8 but the unreserved characters A-Z a-z 0-9 - _  | `val` string | `result` string |
 | `http_oauth_token` | Fetches an OAuth 2.0 access token from a token endpoint (RFC 6749). **Not verified on a system.** | `url` clike<br>`[client_id]` clike<br>`[client_secret]` clike<br>`[grant_type]` clike = `client_credentials`<br>`[scope]` clike<br>`[username]` clike<br>`[password]` clike<br>`[refresh_token]` clike<br>`[credentials_in_body]` abap_bool = abap_false<br>`[t_param]` ty_t_name_value | `result` ty_s_oauth_token |
@@ -249,7 +249,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 |---|---|---|---|
 | `expand_components` | Resolves the includes of a component table recursively, at most 16 levels deep | `val` abap_component_tab<br>`[depth]` i = 0 | `result` abap_component_tab |
 | `unassign_object` | Dereferences a data reference to an object reference; initial if the reference is not bound | `val` any | `result` REF TO object |
-| `unassign_data` | Dereferences a data reference to its value; initial if the reference is not bound | `val` any | `result` REF TO data |
+| `unassign_data` | Dereferences a reference to a data reference; initial if it is not bound | `val` any | `result` REF TO data |
 | `itab_get_itab_by_csv` | separator: the character between the cells, `;` as before the parameter existed (`,` or a tab for files of other locales) | `val` string<br>`[separator]` string = `;` | `result` REF TO data |
 | `itab_get_csv_by_itab` | separator as in itab_get_itab_by_csv | `val` any<br>`[separator]` string = `;` | `result` string |
 | `itab_corresponding` | Appends the rows of one table to another with MOVE-CORRESPONDING | `val` STANDARD TABLE<br>`tab` STANDARD TABLE | `tab` STANDARD TABLE |
@@ -268,7 +268,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `data_diff` | Components of two structures whose values differ, with the old and the new value | `old` any<br>`new` any | `result` ty_t_field_diff |
 | `data_get_by_path` | Reads a value out of nested data by a path of component names (A-B-C) | `data` any<br>`path` clike | `result` string |
 | `data_set_by_path` | Sets a value in nested data by a path of component names (A-B-C) | `path` clike<br>`value` clike<br>`data` any | `data` any |
-| `tab_get_where_by_dfies` | Builds a WHERE clause from the key fields of a row, for the read of its check table | `mv_check_tab_field` string<br>`ms_data_row` REF TO data<br>`it_dfies` ty_t_dfies | `result` string |
+| `tab_get_where_by_dfies` | Builds a WHERE clause from the key fields and one more field of a row, to read its check table | `mv_check_tab_field` string<br>`ms_data_row` REF TO data<br>`it_dfies` ty_t_dfies | `result` string |
 | `itab_sum_by` | Sum of a numeric field over all rows | `tab` ANY TABLE<br>`fieldname` clike | `result` decfloat34 |
 | `itab_distinct` | The distinct values of a field | `tab` ANY TABLE<br>`fieldname` clike | `result` string_table |
 | `itab_group_sum_by` | Sum of a numeric field per value of another field | `tab` ANY TABLE<br>`group_by` clike<br>`sum_by` clike | `result` ty_t_name_value |
@@ -286,7 +286,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `filter_get_data_by_multi` | Keeps the filter entries that have a range or a token | `val` ty_t_filter_multi | `result` ty_t_filter_multi |
 | `filter_get_sql_where` | Renders a filter as the WHERE clause of a dynamic SELECT | `val` ty_t_filter_multi | `result` string |
 | `filter_get_multi_by_sql_where` | The filters of a WHERE clause written as filter_get_sql_where writes it: conditions on one field joined with OR, those groups joined with AND | `val` clike | `result` ty_t_filter_multi |
-| `filter_get_sql_by_sql_string` | Parses a SELECT statement given as text into table name, fields and filter | `val` clike | `result` ty_s_sql |
+| `filter_get_sql_by_sql_string` | Parses a SELECT statement given as text into table name, WHERE and filter | `val` clike | `result` ty_s_sql |
 | `filter_update_tokens` | Applies the added and removed tokens of one filter entry to its token list | `val` ty_t_filter_multi<br>`name` string | `result` ty_t_filter_multi |
 | `filter_get_range_t_by_token_t` | Converts a table of tokens to a range table | `val` ty_t_token | `result` ty_t_range |
 | `filter_get_range_by_token` | Converts one token (=A, A...B, *A*, &gt;A, ...) to a range row | `val` string | `result` ty_s_range |
@@ -307,7 +307,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_ref_field` | the reference field of the component comp of struc as the DDIC has it | `struc` any<br>`comp` clike | `result` ty_s_ref_field |
 | `rtti_check_serializable` | True if the object implements if_serializable_object (or is not bound) | `val` REF TO object | `result` abap_bool |
 | `rtti_get_data_element_text_l` | Long field label of a data element in the logon language | `val` any | `result` string |
-| `rtti_get_ddic_type_name` | DDIC name of an elementary type descriptor | `type` REF TO cl_abap_datadescr | `result` string |
+| `rtti_get_ddic_type_name` | Type name of an elementary type descriptor, from its absolute name | `type` REF TO cl_abap_datadescr | `result` string |
 | `rtti_get_typedescr_by_data_ref` | Type descriptor of the data a reference points to | `val` REF TO data | `result` REF TO cl_abap_typedescr |
 | `rtti_check_table_standard` | Is the data object behind the reference a STANDARD table | `val` REF TO data | `result` abap_bool |
 | `rtti_check_wide_numbers` | Whether the data object behind a data reference is, or holds anywhere below it (structure components, table lines - references are not followed), a ... | `val` REF TO data | `result` abap_bool |
@@ -320,13 +320,13 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_classname_by_ref` | Class name of an object reference | `val` REF TO object | `result` string |
 | `rtti_get_intfname_by_ref` | Interface name of the static type of a reference | `in` any | `result` string |
 | `rtti_get_ddic_name` | Dictionary name of a type description: its relative name where the type is a dictionary type (the data element of a component, as ... | `type` REF TO cl_abap_typedescr | `result` string |
-| `rtti_get_t_attri_by_oref` | Public attributes of an object with their type descriptions | `val` any | `result` abap_attrdescr_tab |
+| `rtti_get_t_attri_by_oref` | All attributes of an object, public or not, with their type descriptions | `val` any | `result` abap_attrdescr_tab |
 | `rtti_get_t_attri_by_any` | Components of a structure, a table line or a reference to one, includes resolved | `val` any | `result` cl_abap_structdescr=&gt;component_table |
 | `rtti_get_t_attri_by_table_name` | Components of a DDIC table or structure given by name | `table_name` any | `result` cl_abap_structdescr=&gt;component_table |
-| `rtti_get_type_name` | Relative type name of a data object | `val` any | `result` string |
+| `rtti_get_type_name` | Relative type name of an elementary data object | `val` any | `result` string |
 | `rtti_describe_by_name` | The type of the name - raises zabaputil_cx_util_util_error where there is none, where describe_by_name ends the program | `val` clike | `result` REF TO cl_abap_typedescr |
 | `rtti_check_class_exists` | True if a class of that name exists and can be loaded | `val` clike | `result` abap_bool |
-| `rtti_create_tab_by_name` | Creates an internal table with the line type of a DDIC table given by name | `val` clike | `result` REF TO data |
+| `rtti_create_tab_by_name` | Creates an internal table with the line type of a data type given by name | `val` clike | `result` REF TO data |
 | `rtti_create_tab_by_comps` | A standard table whose line is built from components - the structdescr, the tabledescr and the CREATE DATA in one call | `val` abap_component_tab | `result` REF TO data |
 | `rtti_get_t_type_node_by_name` | A type of the dictionary - a data element, a structure, a table type - or of a class (ZCL_X=&gt;TY_S_ROW) as nodes | `val` clike<br>`[depth]` i = 4 | `result` ty_t_type_node |
 | `rtti_create_data_by_nodes` | Data of a type given as nodes, as rtti_get_t_type_node_by_name reads them or a caller builds them | `val` ty_t_type_node | `result` REF TO data |
@@ -339,11 +339,11 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_check_clike` | True if the data object is character-like | `val` any | `result` abap_bool |
 | `rtti_check_table` | True if the data object is an internal table | `val` any | `result` abap_bool |
 | `rtti_check_structure` | True if the data object is a structure | `val` any | `result` abap_bool |
-| `rtti_check_numeric` | True if the data object has a numeric type | `val` any | `result` abap_bool |
+| `rtti_check_numeric` | True if the data object has a numeric type or is numeric text (n) | `val` any | `result` abap_bool |
 | `rtti_check_typekind_number` | whether a type kind is a number: i, int1, int2, int8, p, f, decfloat16, decfloat34 - the one list the number checks share | `val` clike | `result` abap_bool |
 | `rtti_get_comp_as_string` | A component of a structure, by its name, as text without leading and trailing blanks | `val` any<br>`comp` clike | `result` string |
-| `enum_to_text` | Text of one fixed value of a domain | `domain` clike<br>`value` clike<br>`[langu]` clike = sy-langu | `result` string |
-| `enum_get_all` | All fixed values of a domain with their texts | `domain` clike<br>`[langu]` clike = sy-langu | `result` ty_t_name_value |
+| `enum_to_text` | Text of one fixed value of the domain of a data element | `domain` clike<br>`value` clike<br>`[langu]` clike = sy-langu | `result` string |
+| `enum_get_all` | All fixed values of the domain of a data element with their texts | `domain` clike<br>`[langu]` clike = sy-langu | `result` ty_t_name_value |
 | `rtti_get_data_element_texts` | Short, medium and long field label and heading of a data element | `val` clike | `result` ty_s_data_element_text |
 | `rtti_get_data_element_text` | One text of a data element, picked from rtti_get_data_element_texts | `val` clike<br>`[type]` clike = `S` | `result` string |
 | `rtti_get_classes_impl_intf` | Classes that implement an interface, optionally with their descriptions | `val` clike<br>`[read_description]` abap_bool = abap_false | `result` ty_t_classes |
@@ -361,9 +361,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_check_class_inherits` | abap_true if the class is superclass or inherits from it, over any number of levels | `class` clike<br>`superclass` clike | `result` abap_bool |
 | `rtti_check_class_impl_intf` | True if the class implements the interface | `class` clike<br>`intf` clike | `result` abap_bool |
 | `rtti_get_class_load_error` | The exception that loading a class raises; initial if it loads or does not exist | `class` clike | `result` REF TO cx_root |
-| `rtti_get_ref_type_name` | Name of the type a data reference is typed with | `val` any | `result` string |
+| `rtti_get_ref_type_name` | Name of the type a reference variable is typed with | `val` any | `result` string |
 | `rtti_create_data_by_ref_type` | New data object of the type a data reference variable is declared with | `val` any | `result` REF TO data |
-| `attri_name_by_ref` | Name of the public attribute of an object that a data reference points to | `app` REF TO object<br>`val` any | `result` string |
+| `attri_name_by_ref` | Name of the public attribute of an object that val is, compared by address | `app` REF TO object<br>`val` any | `result` string |
 | `rtti_get_label` | Field label of the data element a data object is typed with | `val` any | `result` string |
 | `rtti_check_boolean` | is the type an ABAP boolean (ABAP_BOOL, XSDBOOLEAN, BOOLE_D, ...) | `val` any | `result` abap_bool |
 | `rtti_get_search_help` | Name and field of the search help of a data element; none on ABAP Cloud | `descr` REF TO cl_abap_typedescr | `result` ty_s_search_help |
@@ -373,7 +373,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_value_descr` | the type a value help is looked up for: val itself, or the LOW component of a range table | `val` any | `result` REF TO cl_abap_typedescr |
 | `rtti_get_fixed_values` | the fixed values of the domain of a DDIC type - empty for any other type | `descr` REF TO cl_abap_typedescr | `result` ty_t_fix_value |
 | `rtti_get_value_table` | the value table of the domain of a DDIC type - on premise only, empty on ABAP Cloud, where the DDIC is not read | `descr` REF TO cl_abap_typedescr | `result` ty_s_value_table |
-| `rtti_check_value_help` | does the type have a standard F4 - fixed values or a value table | `descr` REF TO cl_abap_typedescr | `result` abap_bool |
+| `rtti_check_value_help` | does the type have a standard F4 - fixed values, a value table or a search help of the data element (rtti_get_search_help) | `descr` REF TO cl_abap_typedescr | `result` abap_bool |
 | `rtti_get_dtel_name` | the data element a value (or the LOW of a range) is typed with - empty for a built-in or local type | `val` any | `result` string |
 | `dtel_docu_check` | has the data element documentation (F1) - on premise | `name` clike | `result` abap_bool |
 | `dtel_docu_read` | the documentation of the data element as paragraphs of plain text - the SAPscript formatting dropped; in the logon language, else English | `name` clike | `result` string_table |
@@ -399,7 +399,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `msg_get` | Reads the first message out of any data (see msg_get_t) | `val` any<br>`[val2]` any | `result` ty_s_msg |
 | `msg_get_collect` | Reads all messages out of any data as one text, one line per message | `val` any<br>`[val2]` any | `result` string |
 | `msg_get_by_msg` | Builds the message of a message class, number and up to four variables | `id` any<br>`no` any<br>`[v1]` any<br>`[v2]` any<br>`[v3]` any<br>`[v4]` any | `result` ty_s_msg |
-| `x_get_last_t100` | T100 message text of the last exception in a chain of previous exceptions | `val` REF TO cx_root | `result` string |
+| `x_get_last_t100` | Text (get_text) of the last exception in a chain of previous exceptions | `val` REF TO cx_root | `result` string |
 | `x_check_raise` | Raises zabaputil_cx_util_util_error if the condition is true | `[v]` clike = `CX_SY_SUBRC`<br>`when` abap_bool |  |
 | `x_raise` | Raises zabaputil_cx_util_util_error with the given text | `[v]` clike = `CX_SY_SUBRC` |  |
 | `error_get_source_position` | Program, include and line where an exception was raised | `val` REF TO cx_root | `result` string |
@@ -411,7 +411,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `msg_get_worst_type` | The worst message type of the messages in any data (see msg_get_t and msg_get_type_worst): E, W, S or I - initial when there is no message | `val` any<br>`[val2]` any | `result` string |
 | `ui5_get_msg_t` | The messages in any data (see msg_get_t) with their UI5 message type (Error, Warning, Success, Information) | `val` any<br>`[val2]` any | `result` ty_t_ui5_msg |
 | `msg_get_by_sy` | The message in sy-msgid, sy-msgno, sy-msgty and sy-msgv1 to 4 |  | `result` ty_t_msg |
-| `msg_map` | Sets one message component (id, no, type, text, v1..4, ...) by its name in any message structure | `name` clike<br>`val` data<br>`msg` ty_s_msg | `result` ty_s_msg |
+| `msg_map` | Sets one message component (id, no, type, text, v1..4, ...) by its name in a ty_s_msg message | `name` clike<br>`val` data<br>`msg` ty_s_msg | `result` ty_s_msg |
 
 ### <a id="zabaputil-cl-util-util-context-bapi-calls"></a>BAPI calls
 
@@ -421,7 +421,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `bapi_check_is_error` | abap_true if the message table holds a message of type E, A or X | `it_bapiret` ANY TABLE | `rv_error` abap_bool |
 | `bapi_msg_add_sy` | Adds the message in sy-msgid/sy-msgno/sy-msgv1..4, as left by a function module call with EXCEPTIONS error_message | `[iv_context]` clike<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
 | `bapi_msg_add_text` | Adds a message with a free text | `iv_text` clike<br>`[iv_type]` clike = 'E'<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
-| `bapi_msg_add_exception` | Adds an exception as error message, with the texts of its previous chain | `ix_error` REF TO cx_root<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
+| `bapi_msg_add_exception` | Adds an exception as one error message with its text | `ix_error` REF TO cx_root<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
 | `bapi_msg_add_bapiret2` | Adds a single return structure (a BAPI's RETURN parameter), if it is filled - its components move by name into a new row | `is_return` any<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
 | `bapi_msg_add_table` | Adds the rows of any message table: BAPIRET1/2, BAPI_CORU_RETURN, BAPI_MATRETURN2, PROTT, MESG and the like | `it_table` ANY TABLE<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
 | `bapi_call_function` | Calls a function module by name with a parameter table - for modules whose types are not in every system (EWM) | `iv_name` clike<br>`it_param` abap_func_parmbind_tab<br>`ct_bapiret` ANY TABLE | `ct_bapiret` ANY TABLE |
@@ -454,14 +454,14 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `cal_add_months` | The date months later (earlier for a negative number) | `date` d<br>`months` i | `result` d |
 | `cal_get_periods` | The periods (YYYYMM) of the last months months before the month of date, the oldest first - with with_current the month of date is the last of them | `date` d<br>`months` i<br>`[with_current]` abap_bool = abap_false | `result` string_table |
 | `cal_get_years_between` | The full years from date_from to date_to - an age | `date_from` d<br>`date_to` d | `result` i |
-| `cal_is_workday` | True if the date is a working day of the factory calendar | `date` d<br>`[calendar_id]` clike | `result` abap_bool |
-| `cal_add_workdays` | Adds working days of the factory calendar to a date | `date` d<br>`days` i<br>`[calendar_id]` clike | `result` d |
+| `cal_is_workday` | True if the date is a working day (Monday to Friday) | `date` d<br>`[calendar_id]` clike | `result` abap_bool |
+| `cal_add_workdays` | Adds working days (Monday to Friday) to a date | `date` d<br>`days` i<br>`[calendar_id]` clike | `result` d |
 | `cal_count_workdays` | Number of working days between two dates | `date_from` d<br>`date_to` d<br>`[calendar_id]` clike | `result` i |
 | `time_get_user_timezone` | Time zone of the current user |  | `result` string |
 | `time_get_user_now` | Now in the user's time zone (or in tz): the date and time the user sees, not the system's | `[tz]` clike | `result` ty_s_now |
 | `time_get_utc_now` | Now in UTC, whatever the system's and the user's time zone |  | `result` ty_s_now |
-| `time_stampl_to_tz` | tz: an SAP time zone key (TTZZ, at most six characters: `UTC`, `CET`, `EST`) - not an IANA name like Europe/Berlin | `val` timestampl<br>`[tz]` clike = `UTC` | `date` d<br>`time` t |
-| `time_stampl_from_tz` | tz as in time_stampl_to_tz | `date` d<br>`time` t<br>`[tz]` clike = `UTC` | `result` timestampl |
+| `time_stampl_to_tz` | Converts a UTC time stamp to the date and time of a time zone | `val` timestampl<br>`[tz]` clike = `UTC` | `date` d<br>`time` t |
+| `time_stampl_from_tz` | Builds the UTC time stamp of a date and a time in a time zone | `date` d<br>`time` t<br>`[tz]` clike = `UTC` | `result` timestampl |
 | `time_get_iso_by_stamp` | A UTC time stamp as an ISO 8601 instant, `YYYY-MM-DDTHH:MM:SSZ` - `0000-00-00T00:00:00Z` for an initial one and for one that is no valid point in time | `val` timestamp | `result` string |
 | `time_get_iso_by_stampl` | The same for a long time stamp, with its fraction | `val` timestampl | `result` string |
 | `time_diff_milliseconds` | Milliseconds from time_from to time_to - two time_get_timestampl( ) readings - negative when time_to lies before time_from, 0 when either is initial | `time_from` timestampl<br>`time_to` timestampl | `result` i |
@@ -472,7 +472,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `lang_sap_to_iso` | Converts a SAP language key (E) to the ISO code (EN) | `val` clike | `result` string |
+| `lang_sap_to_iso` | Converts a SAP language key (E) to the ISO code in lower case (en) | `val` clike | `result` string |
 | `lang_iso_to_sap` | Converts an ISO language code (EN) to the SAP language key (E) | `val` clike | `result` string |
 | `cur_get_decimals` | Number of decimals of a currency | `val` clike | `result` i |
 | `cur_amount_to_external` | Converts an amount from the internal two-decimal form to the decimals of its currency | `val` decfloat34<br>`[currency]` clike<br>`[decimals]` i = -1 | `result` decfloat34 |
@@ -535,9 +535,9 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `numrange_get_intervals` | The intervals of number range objects with their current numbers (NRIV) - what SNRO / SNUM show. **Standard ABAP only.** | `[t_object]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_numrange_interval |
 | `changdoc_read` | Change documents of an object class and object id, with positions | `objectclass` clike<br>`objectid` clike<br>`[date_from]` d = '19000101'<br>`[date_to]` d = '99991231' | `result` ty_t_changdoc |
 | `db_reset_table_buffer` | Reset the table buffer of a database table on the application server, so a buffered customizing table shows a change at once and not only after the ... | `val` clike |  |
-| `db_check_table_exists` | True if a database table of that name exists | `val` clike | `result` abap_bool |
-| `db_select_by_name` | check_auth = abap_true: raises zabaputil_cx_util_util_error unless the user may display the table (auth_check_table_display) | `tabname` clike<br>`[where]` clike<br>`[max_rows]` i = 0<br>`[check_auth]` abap_bool = abap_false | `result` REF TO data |
-| `db_count_by_name` | check_auth: as for db_select_by_name | `tabname` clike<br>`[where]` clike<br>`[check_auth]` abap_bool = abap_false | `result` i |
+| `db_check_table_exists` | True if a table, a view or another data type of that name exists | `val` clike | `result` abap_bool |
+| `db_select_by_name` | Reads the rows of a table or view named at runtime (SELECT *) | `tabname` clike<br>`[where]` clike<br>`[max_rows]` i = 0<br>`[check_auth]` abap_bool = abap_false | `result` REF TO data |
+| `db_count_by_name` | Counts the rows of a table or view named at runtime (SELECT COUNT) | `tabname` clike<br>`[where]` clike<br>`[check_auth]` abap_bool = abap_false | `result` i |
 
 ### <a id="zabaputil-cl-util-util-context-locks"></a>Locks
 
@@ -547,11 +547,11 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `lock_check_function` | abap_true when val names the ENQUEUE_ or DEQUEUE_ module of an active lock object (DD25L, aggregate type E) | `val` clike | `result` abap_bool |
 | `lock_get_objects` | The active lock objects with their tables (DD25L, DD26S), one row per table, sorted by name. **Standard ABAP only.** | `[t_name]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_lock_object |
 | `lock_set` | Sets a lock with an ENQUEUE_ module; true if it was set | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
-| `lock_set_wait` | Sets a lock and retries with a delay while another user holds it | `val` clike<br>`[t_param]` ty_t_lock_param<br>`[retries]` i = 5<br>`[delay_ms]` i = 500 | `result` abap_bool |
+| `lock_set_wait` | Sets a lock and retries with a delay as long as it is not set | `val` clike<br>`[t_param]` ty_t_lock_param<br>`[retries]` i = 5<br>`[delay_ms]` i = 500 | `result` abap_bool |
 | `lock_is_locked` | True if another user holds the lock - sets and releases it to find out | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
 | `lock_get_owner` | The user holding the lock of the ENQUEUE_ module val for the values in t_param | `val` clike<br>`[t_param]` ty_t_lock_param | `result` string |
 | `lock_get_dequeue_by_enqueue` | Name of the DEQUEUE_ module that belongs to an ENQUEUE_ module | `val` clike | `result` string |
-| `lock_read` | Lock entries by lock object, user and client (SM12) | `[lock_object]` clike<br>`[user]` clike<br>`[client]` clike | `result` ty_t_lock |
+| `lock_read` | Lock entries by locked table, user and client (SM12) | `[lock_object]` clike<br>`[user]` clike<br>`[client]` clike | `result` ty_t_lock |
 | `lock_delete` | Releases a lock with the DEQUEUE_ module | `val` clike<br>`[t_param]` ty_t_lock_param | `result` abap_bool |
 | `lock_delete_entries` | Deletes lock entries as read by lock_read | `t_lock` ty_t_lock | `result` abap_bool |
 | `lock_delete_all` | Releases every lock of the current program and user (DEQUEUE_ALL, on ABAP Cloud CL_ABAP_LOCK_OBJECT_FACTORY=&gt;DEQUEUE_ALL) | `[synchronous]` abap_bool = abap_false |  |
@@ -563,8 +563,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `bal_get_headers` | The header fields of logs a search does not return (BALHDR by handle). **Standard ABAP only.** | `t_handle` string_table | `result` ty_t_bal_header_count |
 | `bal_refresh` | Takes the logs behind the handles out of the memory of the session again (BAL_GLB_MEMORY_REFRESH) | `t_handle` string_table |  |
 | `bal_search` | Application logs by object, subobject, external id, date and user | `[object]` clike<br>`[subobject]` clike<br>`[id]` clike<br>`[date_from]` d<br>`[date_to]` d<br>`[user]` clike | `result` ty_t_bal_header |
-| `bal_read_latest` | Messages of the newest application log of an object, subobject and external id | `object` clike<br>`subobject` clike<br>`id` clike | `result` ty_s_msg |
-| `bal_delete_before` | with_commit: COMMIT WORK after the delete (the default, as before the parameter existed) - that commits the caller's open work too | `object` clike<br>`[subobject]` clike<br>`[days]` i = 30<br>`[with_commit]` abap_bool = abap_true |  |
+| `bal_read_latest` | The newest message of the application logs of an object, subobject and external id | `object` clike<br>`subobject` clike<br>`id` clike | `result` ty_s_msg |
+| `bal_delete_before` | Deletes the logs of the object that are days old or older, whatever their external id | `object` clike<br>`[subobject]` clike<br>`[days]` i = 30<br>`[with_commit]` abap_bool = abap_true |  |
 | `bal_read_by_type` | Messages of an application log, restricted to one message type | `object` clike<br>`subobject` clike<br>`id` clike<br>`[msg_type]` clike = `E` | `result` ty_t_msg |
 | `bal_count` | Number of messages in the application logs of an object, subobject and external id | `object` clike<br>`subobject` clike<br>`id` clike | `result` i |
 | `bal_read` | Messages of the application logs of an object, subobject and external id | `object` clike<br>`subobject` clike<br>`id` clike | `result` ty_t_msg |
@@ -617,7 +617,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `wf_forward` | Forwards a work item to another user (SAP_WAPI_FORWARD_WORKITEM). **Standard ABAP only.** | `workitem_id` clike<br>`user` clike<br>`[with_commit]` abap_bool = abap_true |  |
 | `amc_send` | Sends a text message to an ABAP Messaging Channel - subscribers (e.g. a WebSocket via ABAP Push Channel) get it at once. **Standard ABAP only.** | `application_id` clike<br>`channel_id` clike<br>`message` clike<br>`[channel_extension_id]` clike |  |
 | `mail_send` | Sends a mail | `to` string<br>`subject` string<br>`body` string<br>`[html]` abap_bool = abap_false<br>`[sender]` string<br>`[with_commit]` abap_bool = abap_true<br>`[cc]` string<br>`[bcc]` string<br>`[attachments]` ty_t_mail_attachment | `result` abap_bool |
-| `job_submit_report` | The name of the job started - job_get_status needs its count as well, which job_submit returns | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike | `result` string |
+| `job_submit_report` | Starts a report as a background job and returns the name of the job | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike | `result` string |
 | `job_submit` | Starts a background job and returns its name and count, the key job_get_status, job_cancel and job_get_log take | `report` clike<br>`[variant]` clike<br>`[start_immediate]` abap_bool = abap_true<br>`[job_name]` clike<br>`[start_date]` d<br>`[start_time]` t<br>`[period_minutes]` i = 0<br>`[period_hours]` i = 0<br>`[period_days]` i = 0<br>`[period_weeks]` i = 0<br>`[period_months]` i = 0<br>`[template]` clike<br>`[job_text]` clike<br>`[t_param]` ty_t_job_param | `result` ty_s_job |
 | `job_get_status` | The status of a background job, empty for a job that does not exist (or, on ABAP Cloud, cannot be read) | `jobname` clike<br>`jobcount` clike | `result` string |
 | `job_status_is_final` | abap_true for a status of job_get_status after which nothing happens any more: F finished, A cancelled / failed | `status` clike | `result` abap_bool |
@@ -665,7 +665,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `bds_list_classes` | The classes registered for BDS (table BDS_LOCL), for a value help. **Standard ABAP only.** | `[classname]` clike | `result` ty_t_bds_class |
 | `bds_list_keys` | The keys of the objects of a BDS class that have documents: read from the link table of the class (BDS_LOCL, BDS_CONN00 by default), sorted. **Standard ABAP only.** | `classname` clike<br>`[classtype]` clike = `OT`<br>`[max_rows]` i = 0 | `result` string_table |
 | `source_get_method` | Source lines of a method of a class | `iv_classname` clike<br>`iv_methodname` clike | `result` string_table |
-| `source_get_method2` | Source of a method as one text, the leading comment column removed | `iv_classname` clike<br>`iv_methodname` clike | `result` string |
+| `source_get_method2` | Source of a method as one text, the first character of every line removed | `iv_classname` clike<br>`iv_methodname` clike | `result` string |
 | `source_get_file_types` | The file types a code editor control knows |  | `result` string_table |
 | `source_method_to_file` | Joins source lines to one text, the leading comment column removed | `it_source` string_table | `result` string |
 | `file_get_mimetype` | MIME type for a file name by its extension | `val` clike | `result` string |
@@ -902,9 +902,9 @@ HTTP in both directions: the request and response of an inbound handler, and an 
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `client_create` | Creates an HTTP client for a destination or a URL - if_http_client or if_web_http_client | `[destination]` clike<br>`[url]` clike | `result` REF TO object |
-| `client_call` | Sends one HTTP request to a destination or a URL and returns status, headers and body | `method` clike<br>`[body]` clike<br>`[destination]` clike<br>`[url]` clike<br>`[query]` clike | `result` ty_s_http_res |
-| `client_request` | Sends the HTTP request described by a structure and returns status, headers and body | `is_req` ty_s_client_req | `result` ty_s_http_res |
+| `client_create` | Creates an HTTP client for a destination or a URL - if_http_client of CL_HTTP_CLIENT | `[destination]` clike<br>`[url]` clike | `result` REF TO object |
+| `client_call` | Sends one HTTP request to a destination or a URL and returns status and body | `method` clike<br>`[body]` clike<br>`[destination]` clike<br>`[url]` clike<br>`[query]` clike | `result` ty_s_http_res |
+| `client_request` | Sends the HTTP request described by a structure and returns status and body | `is_req` ty_s_client_req | `result` ty_s_http_res |
 | `factory` | Wraps the server object of an ICF handler (if_http_server) | `server` REF TO object | `result` REF TO zabaputil_cl_util_util_http |
 | `factory_cloud` | Wraps request and response of a cloud HTTP service (if_web_http_request / _response) | `req` REF TO object<br>`res` REF TO object | `result` REF TO zabaputil_cl_util_util_http |
 | `get_req_info` *(instance)* | Body, method, path and query of the request in one structure |  | `result` ty_s_http_req |

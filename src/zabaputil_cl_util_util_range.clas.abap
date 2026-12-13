@@ -22,7 +22,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
         less_than            TYPE string VALUE `LT`,
       END OF options.
 
-    "! Range row: equal to the value
+    "! Range row: equal to the value.
+    "! Never raises: sign and val are taken as given, without a check.
+    "! @parameter val    | the value to compare with; goes to low as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option EQ and low; high stays empty
     CLASS-METHODS eq
       IMPORTING
         val           TYPE clike
@@ -30,7 +34,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: not equal to the value
+    "! Range row: not equal to the value.
+    "! Never raises: sign and val are taken as given, without a check.
+    "! @parameter val    | the value to compare with; goes to low as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option NE and low; high stays empty
     CLASS-METHODS ne
       IMPORTING
         val           TYPE clike
@@ -38,7 +46,13 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: between low and high
+    "! Range row: between low and high.
+    "! Never raises: sign and bounds are taken as given, without a check
+    "! that low is below high.
+    "! @parameter low    | the lower bound; goes to low as text
+    "! @parameter high   | the upper bound; goes to high as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option BT, low and high
     CLASS-METHODS bt
       IMPORTING
         low           TYPE clike
@@ -47,7 +61,12 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: matches the pattern
+    "! Range row: matches the pattern.
+    "! Never raises: sign and pattern are taken as given, without a
+    "! check.
+    "! @parameter val    | the pattern, goes to low: * for any characters, + for one character, # makes the next character a plain one
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option CP and low; high stays empty
     CLASS-METHODS cp
       IMPORTING
         val           TYPE clike
@@ -55,7 +74,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: greater than the value
+    "! Range row: greater than the value.
+    "! Never raises: sign and val are taken as given, without a check.
+    "! @parameter val    | the value to compare with; goes to low as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option GT and low; high stays empty
     CLASS-METHODS gt
       IMPORTING
         val           TYPE clike
@@ -63,7 +86,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: greater than or equal to the value
+    "! Range row: greater than or equal to the value.
+    "! Never raises: sign and val are taken as given, without a check.
+    "! @parameter val    | the value to compare with; goes to low as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option GE and low; high stays empty
     CLASS-METHODS ge
       IMPORTING
         val           TYPE clike
@@ -71,7 +98,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: less than the value
+    "! Range row: less than the value.
+    "! Never raises: sign and val are taken as given, without a check.
+    "! @parameter val    | the value to compare with; goes to low as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option LT and low; high stays empty
     CLASS-METHODS lt
       IMPORTING
         val           TYPE clike
@@ -79,7 +110,11 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Range row: less than or equal to the value
+    "! Range row: less than or equal to the value.
+    "! Never raises: sign and val are taken as given, without a check.
+    "! @parameter val    | the value to compare with; goes to low as text
+    "! @parameter sign   | the sign of the row: I includes the values that match, E excludes them
+    "! @parameter result | one row for a range table: sign, option LE and low; high stays empty
     CLASS-METHODS le
       IMPORTING
         val           TYPE clike
@@ -87,20 +122,34 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_util_context=>ty_s_range.
 
-    "! Renders several ranges, one per field, as one WHERE clause
+    "! Renders several ranges, one per field, as one WHERE clause.
+    "! Never raises: the rows are joined as they are, without brackets
+    "! and without a check - a row that holds an OR needs brackets of its
+    "! own, as get_sql( ) writes them.
+    "! @parameter t_sql  | one condition per row, as get_sql( ) gives it; an empty row is left out
+    "! @parameter result | the rows joined with AND; empty when every row is empty
     CLASS-METHODS get_sql_multi
       IMPORTING
         t_sql         TYPE string_table
       RETURNING
         VALUE(result) TYPE string.
 
-    "! Takes a field name and a reference to its range table
+    "! Takes a field name and a reference to its range table.
+    "! Never raises: the field name and the reference are looked at in
+    "! get_sql( ) only.
+    "! @parameter iv_fieldname | the name of the field the condition is for; converted to upper case
+    "! @parameter ir_range     | reference to a range table - rows with sign, option, low and high; kept as reference and read at get_sql( )
     METHODS constructor
       IMPORTING
         iv_fieldname TYPE clike
         ir_range     TYPE REF TO data.
 
-    "! Renders the range as the WHERE condition of its field
+    "! Renders the range as the WHERE condition of its field.
+    "! Never raises: empty for a reference that is not bound, an empty
+    "! range and a field name with other characters than letters, digits,
+    "! _ and /. Rows with sign E are negated and joined with AND, a row
+    "! with an unknown option is left out, a quote in a value is doubled.
+    "! @parameter result | the condition in brackets, e.g. ( MATNR = 'A' OR MATNR LIKE 'B%' ESCAPE '#' ); empty for an empty range
     METHODS get_sql
       RETURNING
         VALUE(result) TYPE string.

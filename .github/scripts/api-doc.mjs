@@ -6,16 +6,20 @@
 //   node .github/scripts/api-doc.mjs           write API.md
 //   node .github/scripts/api-doc.mjs --check   fail if API.md is not current
 //   node .github/scripts/api-doc.mjs --html <dir>  write <dir>/index.html, the same content as a page,
-//                                                  <dir>/api.json, the same as data, and <dir>/api-full.md,
-//                                                  every method with its whole ABAP Doc
+//                                                  <dir>/api.json, the same as data, <dir>/api-full.md,
+//                                                  every method with its whole ABAP Doc and a call from
+//                                                  the unit tests, <dir>/api/<class>[-<topic>].md, the
+//                                                  same in one file per topic, and <dir>/llms.txt, the
+//                                                  index of all of it for a language model
 //   node .github/scripts/api-doc.mjs --missing     list public methods without ABAP Doc
 //
 // .github/api-doc.json: title and intro, the folders left out, the groups of
 // the class table (by folder), a text per class that has no ABAP Doc of its
 // own, the parameters every method has (named once, not per row), for a
 // class with many methods the topics its methods are sorted into by prefix,
-// and the marks: what a row says behind its text when the ABAP Doc of the
-// method says it anywhere - { label, match (a regular expression), note }.
+// the marks: what a row says behind its text when the ABAP Doc of the
+// method says it anywhere - { label, match (a regular expression), note } -,
+// the address of the page and the rules llms.txt hands to a model.
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -181,6 +185,132 @@ function parseFile(path) {
   return { name, classDoc: docText(header.doc), methods, types, path: relative(root, path).replace(/\\/g, '/') };
 }
 
+// a test include as statements, the literals untouched: [{ text, mask, method }]
+// mask is the text with every character of a literal blanked - what is found
+// in it is code. method is the test method the statement stands in.
+function testStatements(path) {
+  const out = []; let text = ''; let mask = ''; let method = '';
+  const add = (ch, code) => { text += ch; mask += code ? ch : ' '; };
+  const end = () => {
+    const t = text.trim(); const k = mask.trim(); text = ''; mask = '';
+    if (!t) return;
+    const m = /^METHOD\s+([A-Za-z0-9_~]+)$/i.exec(t);
+    if (m) { method = m[1].toLowerCase(); return; }
+    out.push({ text: t, mask: k.padEnd(t.length), method });
+  };
+  // a literal ends in its line; inside | | a { } holds code again and may span lines
+  const mode = [];
+  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
+    if (line.startsWith('*') && !mode.length) continue;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]; const m = mode[mode.length - 1];
+      if (m === "'" || m === '`') {
+        if (ch !== m) add(ch, false); else if (line[i + 1] === m) { add(ch, false); add(line[++i], false); } else { add(ch, true); mode.pop(); }
+        continue;
+      }
+      if (m === '|') {
+        if (ch === '\\' && i + 1 < line.length) { add(ch, false); add(line[++i], false); } else if (ch === '|') { add(ch, true); mode.pop(); } else if (ch === '{') { add(ch, true); mode.push('{'); } else add(ch, false);
+        continue;
+      }
+      if (ch === '"') break;
+      if (ch === "'" || ch === '`' || ch === '|') { add(ch, true); mode.push(ch); continue; }
+      if (m === '{' && ch === '}') { add(ch, true); mode.pop(); continue; }
+      if (!m && ch === '.' && (i + 1 === line.length || /\s/.test(line[i + 1]))) { end(); continue; }
+      if (/\s/.test(ch)) { if (text && !/\s$/.test(text)) add(' ', true); continue; }
+      add(ch, true);
+    }
+    while (mode.length && mode[mode.length - 1] !== '{') mode.pop();
+    if (text && !/\s$/.test(text)) add(' ', true);
+  }
+  return out;
+}
+
+// the call that starts at `from` and opens its bracket at `open`: up to the bracket that closes it
+function callEnd(mask, open) {
+  let depth = 0;
+  for (let i = open; i < mask.length; i++) {
+    if (mask[i] === '(') depth++;
+    else if (mask[i] === ')' && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+// name = value pairs between the brackets of a call: { name: value }, null for a call without names
+function namedArgs(text, mask) {
+  const open = mask.indexOf('('); const close = callEnd(mask, open);
+  if (open < 0 || close < 0) return null;
+  const out = {}; let depth = 0; let name = null; let from = 0;
+  const re = /[()]| ([a-z0-9_]+) = /gi; re.lastIndex = open + 1;
+  const inner = mask.slice(0, close - 1);
+  let m; const marksAt = [];
+  while ((m = re.exec(inner))) {
+    if (m[0] === '(') depth++; else if (m[0] === ')') depth--;
+    else if (depth === 0) { marksAt.push({ name: m[1].toLowerCase(), at: m.index, value: m.index + m[0].length }); re.lastIndex = m.index + m[0].length - 1; }
+  }
+  // the first name follows the opening bracket directly: `( exp = ...`
+  const first = /^\( ?([a-z0-9_]+) = /i.exec(mask.slice(open));
+  if (first) marksAt.unshift({ name: first[1].toLowerCase(), at: open, value: open + first[0].length });
+  const seen = new Set(); const list = marksAt.filter((k) => !seen.has(k.value) && seen.add(k.value)).sort((a, b) => a.value - b.value);
+  if (!list.length) return null;
+  list.forEach((k, i) => { name = k.name; from = k.value; out[name] = text.slice(from, i + 1 < list.length ? list[i + 1].at : close - 1).trim(); });
+  return out;
+}
+
+// what a model takes from the unit tests: per method one call that works -
+// `class=>method( ... )`, `ref->method( ... )` or `NEW class( ... )` - and, where
+// the test compares it with a literal, what it returns.
+// -> Map: 'class=>method' / 'class->method' -> { call, result }
+function examples(files) {
+  const best = new Map();
+  // what only the test knows: a local variable, a field symbol, a method of the test class
+  const builtin = new Set(['lines', 'strlen', 'xstrlen', 'to_upper', 'to_lower', 'condense', 'repeat', 'xsdbool', 'boolc', 'substring', 'replace', 'concat_lines_of', 'shift_left', 'shift_right', 'reverse', 'escape', 'find', 'count', 'abs', 'sign', 'ceil', 'floor', 'round', 'nmax', 'nmin', 'line_exists', 'line_index', 'utclong_current', 'segment', 'translate', 'cmax', 'cmin', 'ipow', 'frac', 'trunc', 'match', 'matches', 'contains', 'numofchar', 'substring_after', 'substring_before', 'to_mixed', 'from_mixed', 'bit-set', 'char_off']);
+  const local = (mask) => /\b(l[a-z]{1,2}_[a-z0-9_]+|l[vxosrt]|me)\b|<[a-z0-9_]+>/i.test(mask)
+    || [...mask.matchAll(/(?<![>\w])([a-z_][a-z0-9_]*)\(/g)].some((m) => !builtin.has(m[1]));
+  const simple = (v) => v.length <= 80 && !local(v.replace(/`[^`]*`|'[^']*'/g, '``'));
+  const expectsError = /rais|invalid|wrong|error|fail|illegal|unknown|reject|refus|not_found|missing|denied/;
+  for (const path of files) {
+    const own = /([a-z0-9_]+)\.clas\.testclasses\.abap$/i.exec(path)?.[1].toLowerCase();
+    const list = testStatements(path);
+    list.forEach((st, n) => {
+      const next = list[n + 1];
+      // a call that is followed by `fail( )` is one the test expects to raise
+      if (next && next.method === st.method && /^cl_abap_unit_assert=>fail\(/i.test(next.mask)) return;
+      const re = /\b([a-z0-9_]+)=>([a-z0-9_]+)\(|(\b[a-z0-9_]+|\))->([a-z0-9_~]+)\(|\bNEW ([a-z0-9_]+)\(/gi;
+      let m;
+      while ((m = re.exec(st.mask))) {
+        let key; let from = m.index; let lead = '';
+        if (m[1]) { if (/^cl_abap_unit_assert$/i.test(m[1])) continue; key = `${m[1]}=>${m[2]}`.toLowerCase(); }
+        else if (m[5]) key = `${m[5].toLowerCase()}->constructor`;
+        else { if (!own) continue; key = `${own}->${m[4].toLowerCase()}`; if (m[3] === ')') { from = m.index + 1; lead = '...'; } }
+        const end = callEnd(st.mask, m.index + m[0].length - 1);
+        if (end < 0) continue;
+        const call = lead + st.text.slice(from, end); const mask = st.mask.slice(from, end);
+        if (call.length > 240) continue;
+        // what the test expects of it: assert_equals( exp = <literal> act = <call> ), assert_true( <call> ), ...
+        let result = null;
+        const a = /^cl_abap_unit_assert=>assert_(equals|true|false|initial|not_initial)\(/i.exec(st.mask);
+        if (a && !lead) {
+          const args = namedArgs(st.text, st.mask) || { act: st.text.slice(st.mask.indexOf('(') + 1, callEnd(st.mask, st.mask.indexOf('(')) - 1).trim() };
+          if (args.act === call) {
+            const kind = a[1].toLowerCase();
+            if (kind === 'equals') { if (args.exp && simple(args.exp)) result = args.exp; }
+            else result = { true: 'abap_true', false: 'abap_false', initial: 'initial', not_initial: 'not initial' }[kind];
+          }
+        }
+        // the better call: not from a test of an error, without local variables, with a result that says
+        // something, with named parameters, the longer one (up to 120 characters) - the first of equals
+        const named = (mask.match(/ [a-z0-9_]+ = /gi) || []).length;
+        const empty = result === null || /^(``|''|initial|0)$/.test(result);
+        const score = [expectsError.test(st.method) ? 1 : 0, lead ? 1 : 0, local(mask.replace(/^[a-z0-9_]+(=>|->)[a-z0-9_~]+\(/i, '(')) ? 1 : 0, result === null ? 1 : 0, empty ? 1 : 0, -Math.min(named, 4), -Math.min(call.length, 120)];
+        const old = best.get(key);
+        const d = old ? score.findIndex((v, i) => v !== old.score[i]) : 0;
+        if (!old || (d >= 0 && score[d] < old.score[d])) best.set(key, { call, result, score });
+      }
+    });
+  }
+  return best;
+}
+
 const hidden = new Set(cfg.commonParams || []);
 const names = (list, texts) => list.filter((p) => !hidden.has(p.name))
   .map((p) => ({ name: p.optional ? `[${p.name}]` : p.name, type: p.type + (p.def !== null ? ` = ${p.def}` : ''),
@@ -191,6 +321,11 @@ const names = (list, texts) => list.filter((p) => !hidden.has(p.name))
 function model() {
   const files = walk(join(root, 'src')).filter((f) => !cfg.exclude.some((e) => relative(root, f).replace(/\\/g, '/').startsWith(e)));
   const classes = files.map(parseFile).filter((c) => c.name && c.methods.length);
+  const calls = examples(files.map((f) => f.replace(/\.abap$/, '.testclasses.abap')).filter((f) => existsSync(f)));
+  const example = (c, m) => {
+    const e = calls.get(m.isStatic ? `${c.name}=>${m.name}` : `${c.name}->${m.name}`);
+    return e ? { example: { call: e.call, ...(e.result !== null ? { result: e.result } : {}) } } : {};
+  };
   const out = []; const problems = [];
   for (const g of cfg.groups) {
     for (const c of classes.filter((x) => !x.used && x.path.startsWith(g.path))) {
@@ -203,7 +338,7 @@ function model() {
         return { name: m.name, text: brief(m.text), doc: m.text, marks: marks.filter((k) => k.re.test(m.text)).map((k) => k.label),
                  instance: anyInstance && !m.isStatic, line: m.line, implLine: m.implLine,
                  ins: names([...m.IMPORTING, ...m.CHANGING], m.paramText),
-                 outs: names([...m.EXPORTING, ...m.CHANGING, ...m.RETURNING], m.paramText) };
+                 outs: names([...m.EXPORTING, ...m.CHANGING, ...m.RETURNING], m.paramText), ...example(c, m) };
       });
       const spec = cfg.topics?.[c.name];
       let topics = [{ title: '', methods }];
@@ -261,31 +396,78 @@ function markdown(classes) {
   return out.join('\n');
 }
 
-// the same methods, nothing shortened: the whole ABAP Doc of each method and
-// the text of each parameter - what a reader needs who does not open the class
-function full(classes) {
-  const out = [`# ${cfg.title} - every method in full`, '', ...cfg.intro.flatMap((p) => [p, '']), '## How to read this', ''];
-  out.push('- One section per class, one entry per public method, in the order of the source: its name, the whole ABAP Doc of the method, then its parameters.');
-  out.push('- `in` are the importing and changing parameters, `out` the exporting, changing and returning ones, each with its type and, where the class has one, its text. `[name]` is optional, `= value` its default.');
-  out.push('- A type `ty_...` is a public type of the same class, listed under **Types** at the end of its section; `class=>ty_...` is one of another class.');
-  out.push('- Every method is static unless its heading says *instance*.');
-  for (const k of marks) out.push(`- **${k.label}** in a heading: ${k.note}`);
-  for (const l of cfg.notes || []) out.push(`- ${l}`);
-  out.push('- This file is generated from the ABAP Doc of the classes. The same methods with one line each: [API.md](' + `${cfg.repository}/blob/${cfg.branch || 'main'}/API.md).`, '');
+// the same methods, nothing shortened: the whole ABAP Doc of each method, the
+// text of each parameter and a call from the unit tests - what a reader needs
+// who does not open the class
+const branch = cfg.branch || 'main';
+const fullNotes = () => [...marks.map((k) => `- **${k.label}** in a heading: ${k.note}`), ...(cfg.notes || []).map((l) => `- ${l}`)];
+const fullRead = [
+  '- One entry per public method, in the order of the source: its name, the whole ABAP Doc of the method, its parameters and, where the unit tests have one, a call - with what it returns behind `->`.',
+  '- `in` are the importing and changing parameters, `out` the exporting, changing and returning ones, each with its type and, where the class has one, its text. `[name]` is optional, `= value` its default.',
+  '- A type `ty_...` is a public type of the same class, listed under **Types**; `class=>ty_...` is one of another class.',
+  '- Every method is static unless its heading says *instance*.'];
+function fullMethod(m) {
   const param = (dir, p) => `- ${dir} \`${p.name}\` ${esc(p.type)}${p.text ? ` - ${esc(p.text)}` : ''}`;
+  const tags = [...(m.instance ? ['instance'] : []), ...m.marks];
+  const out = [`#### \`${m.name}\`${tags.length ? ` *(${tags.join(', ')})*` : ''}`, '', esc(m.doc), ''];
+  const list = [...m.ins.map((p) => param('in', p)), ...m.outs.map((p) => param('out', p))];
+  if (list.length) out.push(...list, '');
+  if (m.example) out.push('```abap', `${m.example.call}${m.example.result ? ` " -> ${m.example.result}` : ''}`, '```', '');
+  return out;
+}
+const sourceLine = (c) => `${c.what}. Source: [${c.path}](${cfg.repository}/blob/${branch}/${c.path})`;
+
+function full(classes) {
+  const out = [`# ${cfg.title} - every method in full`, '', ...cfg.intro.flatMap((p) => [p, '']), '## How to read this', '',
+    '- One section per class.', ...fullRead, ...fullNotes(),
+    `- This file is generated from the ABAP Doc and the unit tests of the classes. The same methods with one line each: [API.md](${cfg.repository}/blob/${branch}/API.md).`, ''];
   for (const c of classes) {
-    out.push(`## ${c.name}`, '', `${c.what}. Source: [${c.path}](${cfg.repository}/blob/${cfg.branch || 'main'}/${c.path})`, '');
+    out.push(`## ${c.name}`, '', sourceLine(c), '');
     for (const t of c.topics) {
       if (t.title) out.push(`### <a id="${slug(`${c.name} ${t.title}`)}"></a>${t.title}`, '');
-      for (const m of t.methods) {
-        const tags = [...(m.instance ? ['instance'] : []), ...m.marks];
-        out.push(`#### \`${m.name}\`${tags.length ? ` *(${tags.join(', ')})*` : ''}`, '', esc(m.doc), '');
-        const list = [...m.ins.map((p) => param('in', p)), ...m.outs.map((p) => param('out', p))];
-        if (list.length) out.push(...list, '');
-      }
+      for (const m of t.methods) out.push(...fullMethod(m));
     }
     if (c.types.length) out.push(...typesTable(c));
   }
+  return out.join('\n');
+}
+
+// one file per topic of a class (per class, where it has no topics): the same
+// entries as in api-full.md and of the types only those its methods name
+const topicFile = (c, t) => `api/${c.name.replace(cfg.navStrip || '', '')}${t.title ? `-${slug(t.title)}` : ''}.md`;
+function typesUsed(c, methods) {
+  const byName = new Map(c.types.map((t) => [t.name, t]));
+  const used = new Set(); const todo = [];
+  const scan = (text) => { for (const m of String(text).matchAll(/(=>)?\bty_[a-z0-9_]+/g)) if (!m[1] && byName.has(m[0]) && !used.has(m[0])) { used.add(m[0]); todo.push(m[0]); } };
+  for (const m of methods) for (const p of [...m.ins, ...m.outs]) scan(p.type);
+  while (todo.length) { const t = byName.get(todo.pop()); scan(t.comps ? t.comps.map((x) => x.type).join(' ') : t.def); }
+  return c.types.filter((t) => used.has(t.name));
+}
+function topic(c, t) {
+  const out = [`# ${c.name}${t.title ? ` - ${t.title}` : ''}`, '', sourceLine(c), '', ...fullRead, ...fullNotes(),
+    `- One topic of ${cfg.title}; all of them are listed in [llms.txt](../llms.txt).`, ''];
+  for (const m of t.methods) out.push(...fullMethod(m));
+  const types = typesUsed(c, t.methods);
+  if (types.length) out.push('## Types', '', '| Type | Definition |', '|---|---|', ...types.map((x) => `| \`${x.name}\` | ${typeDef(x)} |`), '');
+  return out.join('\n');
+}
+
+// llms.txt: what there is to read, for a language model - the documents, the
+// rules of the configuration and one line per topic with the names of its methods
+function llms(classes) {
+  const page = cfg.page ? cfg.page.replace(/\/?$/, '/') : '';
+  const raw = `${cfg.repository.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/${branch}`;
+  const out = [`# ${cfg.title}`, '', `> ${cfg.intro[0]}`, '', ...cfg.intro.slice(1).flatMap((p) => [p, '']), '## Documents', '',
+    `- [API.md](${raw}/API.md): every public method in one row - what it does, its parameters and their types`,
+    `- [api-full.md](${page}api-full.md): every method in full - its whole ABAP Doc, the text of each parameter, a call from the unit tests`,
+    `- [api.json](${page}api.json): both as data, with the line of every method in its class`, ''];
+  if (marks.length || (cfg.notes || []).length) out.push('## How to read them', '', ...marks.map((k) => `- **${k.label}**: ${k.note}`), ...(cfg.notes || []).map((l) => `- ${l}`), '');
+  if ((cfg.rules || []).length) out.push('## Rules', '', ...cfg.rules.map((l) => `- ${l}`), '');
+  out.push('## Topics', '', 'One file per topic, every method in full - read the one the task needs:', '');
+  for (const c of classes) for (const t of c.topics) {
+    out.push(`- [${c.name.replace(cfg.navStrip || '', '')}${t.title ? `: ${t.title}` : ''}](${page}${topicFile(c, t)}): ${t.title ? '' : `${c.what} - `}${t.methods.map((m) => m.name).join(', ')}`);
+  }
+  out.push('');
   return out.join('\n');
 }
 
@@ -334,7 +516,7 @@ function html(classes) {
     'Every method is static unless its row says <i>instance</i>.',
     ...marks.map((k) => `<span class="mark">${h(k.label)}</span> behind a text: ${inline(k.note)}`),
     ...(cfg.notes || []).map(inline),
-    'A row is the first sentence of the ABAP Doc of its method. Every method in full, with the text of each parameter: <a href="api-full.md">api-full.md</a>, and as data: <a href="api.json">api.json</a>.'];
+    'A row is the first sentence of the ABAP Doc of its method. Every method in full, with the text of each parameter and a call from the unit tests: <a href="api-full.md">api-full.md</a>, as data: <a href="api.json">api.json</a>, for a language model: <a href="llms.txt">llms.txt</a>.'];
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -436,7 +618,11 @@ if (process.argv.includes('--check')) {
   writeFileSync(join(dir, 'api.json'), `${JSON.stringify({ title: cfg.title, repository: cfg.repository, notes: cfg.notes || [],
     marks: marks.map((k) => ({ label: k.label, note: k.note })), classes }, null, 1)}\n`);
   writeFileSync(join(dir, 'api-full.md'), full(classes));
-  console.log(`${arg('--html')}/index.html, api.json and api-full.md written (${classes.length} classes, ${total} methods).`);
+  mkdirSync(join(dir, 'api'), { recursive: true });
+  let files = 0;
+  for (const c of classes) for (const t of c.topics) { writeFileSync(join(dir, topicFile(c, t)), topic(c, t)); files++; }
+  writeFileSync(join(dir, 'llms.txt'), llms(classes));
+  console.log(`${arg('--html')}/index.html, api.json, api-full.md, llms.txt and ${files} topic files written (${classes.length} classes, ${total} methods).`);
 } else {
   writeFileSync(target, text);
   console.log(`API.md written (${classes.length} classes, ${total} methods).`);

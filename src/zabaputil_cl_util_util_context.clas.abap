@@ -4441,10 +4441,11 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         result TYPE data.
 
     "! DDIC field list (DFIES) of a table given by name.
-    "! On standard ABAP it never raises: an unknown or initial name gives
-    "! an empty result. On ABAP Cloud an initial name raises, and
-    "! rollname and the three labels of a row hold the field name, the
-    "! other fields but keyflag stay empty.
+    "! On standard ABAP it never raises: an unknown or initial name and
+    "! the name of a type that is no DDIC type (a structure type of a
+    "! class) give an empty result. On ABAP Cloud an initial name raises,
+    "! and rollname and the three labels of a row hold the field name,
+    "! the other fields but keyflag stay empty.
     "! @parameter table_name | the name of a DDIC table or structure - upper or lower case on standard ABAP, passed on as given on ABAP Cloud
     "! @parameter result     | one row per field; empty for an unknown name. On ABAP Cloud a row has only fieldname, rollname, the labels and keyflag
     CLASS-METHODS rtti_get_t_dfies_by_table_name
@@ -7922,10 +7923,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! the rows of value table table with the text of its text table in
     "! the logon language as last column - unbound when it cannot be read;
     "! sorted by its key field and restricted by pattern on it.
-    "! Never raises: the result is unbound when the table name is empty
-    "! or the read fails. The text column is only there when a text table
-    "! is found in DD08L, and it stays empty for a row without a text in
-    "! the logon language.
+    "! Never raises: the result is unbound when the table name is empty,
+    "! the table does not exist or the read fails. The text column is
+    "! only there when a text table is found in DD08L, and it stays empty
+    "! for a row without a text in the logon language.
     "! @parameter table   | the value table as rtti_get_value_table gives it: table name, key field and the fields to read
     "! @parameter max     | the most rows to read, the first ones by the key field
     "! @parameter pattern | wildcards * and + on the key field; a pattern without one of them does not restrict at all
@@ -8271,8 +8272,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! Raises for a text that is no token.
     "! A wrong secret, a missing signature and an algorithm that cannot
     "! be verified do not raise - verified is abap_false. expired is
-    "! abap_true when the payload has an exp that is reached, whether or
-    "! not the signature was verified.
+    "! abap_true when the payload has an exp that is reached or that is
+    "! no number, whether or not the signature was verified; a payload
+    "! without exp has not expired.
     "! @parameter token  | the token as header.payload.signature; an unsigned one of two parts is read too
     "! @parameter secret | the shared secret; initial: nothing is verified, verified stays abap_false
     "! @parameter result | header and payload as JSON text, algorithm, signature, verified and expired
@@ -18211,6 +18213,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ENDIF.
 
         structdescr ?= rtti_describe_by_name( tabname ).
+        " a structure type of a class has no DDIC field list: NO_DDIC_TYPE
+        " is a classic exception, the functional call ended the program
+        IF structdescr->is_ddic_type( ) = abap_false.
+          RETURN.
+        ENDIF.
         <dfies> = structdescr->get_ddic_field_list( ).
 
         LOOP AT <dfies> ASSIGNING <line>.
@@ -18288,8 +18295,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             CREATE DATA lr_ddfields TYPE (workaround).
             ASSIGN lr_ddfields->* TO <ddfields>.
             ASSERT sy-subrc = 0.
-            <ddfields> = CAST cl_abap_structdescr( rtti_describe_by_name(
-              tabname ) )->get_ddic_field_list( ).
+            " no key fields for a type that is no DDIC type - NO_DDIC_TYPE
+            " is a classic exception, the functional call ended the program
+            DATA(lo_ddic) = CAST cl_abap_structdescr( rtti_describe_by_name( tabname ) ).
+            IF lo_ddic->is_ddic_type( ) = abap_true.
+              <ddfields> = lo_ddic->get_ddic_field_list( ).
+            ENDIF.
             LOOP AT <ddfields> ASSIGNING <any>.
               ASSIGN COMPONENT `KEYFLAG` OF STRUCTURE <any> TO <field>.
               IF sy-subrc <> 0 OR <field> <> abap_true.
@@ -22898,10 +22909,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           " are compared here
           DATA(lv_objectclass) = CONV string( objectclass ).
           DATA(lv_date_from) = date_from.
-          DATA(lo_class) = CAST cl_abap_classdescr( rtti_describe_by_name( `CL_CHDO_READ_TOOLS` ) ).
-          DATA(lo_type) = lo_class->get_method_parameter_type( p_method_name    = `CHANGEDOCUMENT_READ`
-                                                               p_parameter_name = `ET_CDREDADD_TAB` ).
-          CREATE DATA lr_rows TYPE HANDLE lo_type.
+          " by sys_method_param: it raises where the release has no such
+          " parameter - get_method_parameter_type ends the program there
+          lr_rows = sys_method_param( type_name = `CL_CHDO_READ_TOOLS`
+                                      method    = `CHANGEDOCUMENT_READ`
+                                      parameter = `ET_CDREDADD_TAB` ).
           dyn_call( class_name = `CL_CHDO_READ_TOOLS`
                     name       = `CHANGEDOCUMENT_READ`
                     t_param    = VALUE #( ( name  = `I_OBJECTCLASS`
@@ -27027,6 +27039,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD param_get_tvarvc.
 
+    x_raise_on_cloud( `param_get_tvarvc` ).
+
     DATA(lt_range) = param_read_tvarvc( name = name
                                         type = `P` ).
     IF lt_range IS NOT INITIAL.
@@ -27036,6 +27050,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD param_get_tvarvc_range.
+
+    " under its own name - the shared read named param_get_tvarvc for both
+    x_raise_on_cloud( `param_get_tvarvc_range` ).
 
     result = param_read_tvarvc( name = name
                                 type = `S` ).
@@ -27050,8 +27067,6 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     FIELD-SYMBOLS <rows>  TYPE STANDARD TABLE.
     FIELD-SYMBOLS <row>   TYPE any.
     FIELD-SYMBOLS <field> TYPE any.
-
-    x_raise_on_cloud( `param_get_tvarvc` ).
 
     lv_name = c_trim_upper( name ).
     lv_type = type.
@@ -27824,7 +27839,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
         " DDFIELDS is not released on ABAP Cloud - there the lookup raises
         " and the field has no reference field
-        lo_type ?= cl_abap_typedescr=>describe_by_name( `DDFIELDS` ).
+        lo_type ?= rtti_describe_by_name( `DDFIELDS` ).
         CREATE DATA lr_fields TYPE HANDLE lo_type.
         ASSIGN lr_fields->* TO <fields>.
 
@@ -29762,7 +29777,6 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     TRY.
         " the parameter types are read from the class: they differ by release
         DATA(lv_class) = `CL_AMC_CHANNEL_MANAGER`.
-        DATA(lo_class) = CAST cl_abap_classdescr( rtti_describe_by_name( lv_class ) ).
         DATA(lt_param) = VALUE abap_parmbind_tab( ).
         DATA(lt_value) = VALUE ty_t_name_value( ( n = `I_APPLICATION_ID` v = application_id )
                                                 ( n = `I_CHANNEL_ID`     v = channel_id ) ).
@@ -29770,9 +29784,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           INSERT VALUE #( n = `I_CHANNEL_EXTENSION_ID` v = channel_extension_id ) INTO TABLE lt_value.
         ENDIF.
         LOOP AT lt_value INTO DATA(ls_value).
-          DATA(lo_type) = lo_class->get_method_parameter_type( p_method_name    = `CREATE_MESSAGE_PRODUCER`
-                                                               p_parameter_name = ls_value-n ).
-          CREATE DATA lr_value TYPE HANDLE lo_type.
+          " raises for a parameter the release does not have, where
+          " get_method_parameter_type ends the program
+          lr_value = sys_method_param( type_name = lv_class
+                                       method    = `CREATE_MESSAGE_PRODUCER`
+                                       parameter = ls_value-n ).
           ASSIGN lr_value->* TO <value>.
           <value> = ls_value-v.
           INSERT VALUE #( name  = ls_value-n
@@ -30009,10 +30025,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         " the parameter types are read from the class
         DATA(lv_class) = `CL_BINARY_RELATION`.
         DATA(lv_method) = `READ_LINKS_OF_BINRELS`.
-        DATA(lo_class) = CAST cl_abap_classdescr( rtti_describe_by_name( lv_class ) ).
-        DATA(lo_type) = lo_class->get_method_parameter_type( p_method_name    = lv_method
-                                                             p_parameter_name = `IS_OBJECT` ).
-        CREATE DATA lr_object TYPE HANDLE lo_type.
+        " by sys_method_param: a parameter the release does not have
+        " raises there, get_method_parameter_type ends the program
+        lr_object = sys_method_param( type_name = lv_class
+                                      method    = lv_method
+                                      parameter = `IS_OBJECT` ).
         ASSIGN lr_object->* TO <object>.
         ASSIGN COMPONENT `INSTID` OF STRUCTURE <object> TO <field>.
         <field> = object_key.
@@ -30021,9 +30038,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ASSIGN COMPONENT `CATID` OF STRUCTURE <object> TO <field>.
         <field> = `BO`.
 
-        lo_type = lo_class->get_method_parameter_type( p_method_name    = lv_method
-                                                       p_parameter_name = `IT_RELATION_OPTIONS` ).
-        CREATE DATA lr_options TYPE HANDLE lo_type.
+        lr_options = sys_method_param( type_name = lv_class
+                                       method    = lv_method
+                                       parameter = `IT_RELATION_OPTIONS` ).
         ASSIGN lr_options->* TO <options>.
         INSERT INITIAL LINE INTO TABLE <options> ASSIGNING <line>.
         ASSIGN COMPONENT `SIGN` OF STRUCTURE <line> TO <field>.
@@ -30033,9 +30050,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ASSIGN COMPONENT `LOW` OF STRUCTURE <line> TO <field>.
         <field> = `ATTA`.
 
-        lo_type = lo_class->get_method_parameter_type( p_method_name    = lv_method
-                                                       p_parameter_name = `ET_LINKS` ).
-        CREATE DATA lr_links TYPE HANDLE lo_type.
+        lr_links = sys_method_param( type_name = lv_class
+                                     method    = lv_method
+                                     parameter = `ET_LINKS` ).
         ASSIGN lr_links->* TO <links>.
 
         DATA(lt_param) = VALUE abap_parmbind_tab(
@@ -31014,9 +31031,21 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD sys_method_param.
 
+    DATA lo_type TYPE REF TO cl_abap_datadescr.
+
     DATA(lo_descr) = CAST cl_abap_objectdescr( rtti_describe_by_name( type_name ) ).
-    DATA(lo_type) = lo_descr->get_method_parameter_type( p_method_name    = to_upper( method )
-                                                         p_parameter_name = to_upper( parameter ) ).
+    " METHOD_NOT_FOUND and PARAMETER_NOT_FOUND are classic exceptions:
+    " called functionally, a method or a parameter this release does not
+    " have ended the program - no CATCH of a caller saw it
+    lo_descr->get_method_parameter_type( EXPORTING  p_method_name    = to_upper( method )
+                                                    p_parameter_name = to_upper( parameter )
+                                         RECEIVING  p_descr_ref      = lo_type
+                                         EXCEPTIONS OTHERS           = 1 ).
+    IF sy-subrc <> 0 OR lo_type IS NOT BOUND.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = |{ to_upper( type_name ) }=>{ to_upper( method ) } has no parameter { to_upper( parameter ) }|.
+    ENDIF.
     CREATE DATA result TYPE HANDLE lo_type.
     IF value IS SUPPLIED.
       ASSIGN result->* TO FIELD-SYMBOL(<value>).
@@ -34349,7 +34378,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
         " DFIES and DDFIELDS are not released on ABAP Cloud - there the
         " lookup raises and the field has no value table
-        lo_type ?= cl_abap_typedescr=>describe_by_name( `DFIES` ).
+        lo_type ?= rtti_describe_by_name( `DFIES` ).
         CREATE DATA lr_dfies TYPE HANDLE lo_type.
         ASSIGN lr_dfies->* TO <dfies>.
 
@@ -34376,8 +34405,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ENDIF.
         lv_domain = <comp>.
 
-        lo_table ?= cl_abap_typedescr=>describe_by_name( lv_table ).
-        lo_type ?= cl_abap_typedescr=>describe_by_name( `DDFIELDS` ).
+        " a value table the domain names and the system does not have is
+        " no value table - describe_by_name ended the program for it
+        lo_table ?= rtti_describe_by_name( lv_table ).
+        lo_type ?= rtti_describe_by_name( `DDFIELDS` ).
         CREATE DATA lr_fields TYPE HANDLE lo_type.
         ASSIGN lr_fields->* TO <fields>.
 
@@ -34457,7 +34488,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " F4IF_GET_SHLP_DESCR, F4IF_EXPAND_SEARCHHELP and F4IF_SELECT_VALUES and
     " their types are named as strings: on ABAP Cloud they do not exist,
-    " the select ends in the CATCH and the field keeps its other F4
+    " the select ends in the CATCH and the field keeps its other F4. The
+    " types by rtti_describe_by_name - the TYPE_NOT_FOUND of a functional
+    " describe_by_name is a classic exception, which no CATCH sees
     DATA lv_function TYPE c LENGTH 30.
     DATA lr_shlp   TYPE REF TO data.
     DATA lr_shlps  TYPE REF TO data.
@@ -34483,24 +34516,32 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     TRY.
-        DATA(lo_shlp) = CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_name( `SHLP_DESCR` ) ).
+        DATA(lo_shlp) = CAST cl_abap_datadescr( rtti_describe_by_name( `SHLP_DESCR` ) ).
         CREATE DATA lr_shlp TYPE HANDLE lo_shlp.
         ASSIGN lr_shlp->* TO <shlp>.
-        DATA(lo_shlps) = CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_name( `SHLP_DESCT` ) ).
+        DATA(lo_shlps) = CAST cl_abap_datadescr( rtti_describe_by_name( `SHLP_DESCT` ) ).
         CREATE DATA lr_shlps TYPE HANDLE lo_shlps.
         ASSIGN lr_shlps->* TO <shlps>.
         DATA(lo_return) = cl_abap_tabledescr=>create(
-            CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_name( `DDSHRETVAL` ) ) ).
+            CAST cl_abap_datadescr( rtti_describe_by_name( `DDSHRETVAL` ) ) ).
         CREATE DATA lr_return TYPE HANDLE lo_return.
         ASSIGN lr_return->* TO <return>.
 
         DATA(lv_name) = CONV char30( help-name ).
         lv_function = `F4IF_GET_SHLP_DESCR`.
+        " a MESSAGE of the module or of a search help exit is an error like
+        " any other: without error_message it ended the request
         CALL FUNCTION lv_function
           EXPORTING
-            shlpname = lv_name
+            shlpname      = lv_name
           IMPORTING
-            shlp     = <shlp>.
+            shlp          = <shlp>
+          EXCEPTIONS
+            error_message = 1
+            OTHERS        = 2.
+        IF sy-subrc <> 0.
+          RETURN.
+        ENDIF.
 
         " a collective search help: its first elementary one
         ASSIGN COMPONENT `SHLPTYPE` OF STRUCTURE <shlp> TO <comp>.
@@ -34508,10 +34549,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           lv_function = `F4IF_EXPAND_SEARCHHELP`.
           CALL FUNCTION lv_function
             EXPORTING
-              shlp_top = <shlp>
+              shlp_top      = <shlp>
             IMPORTING
-              shlp_tab = <shlps>.
-          IF <shlps> IS INITIAL.
+              shlp_tab      = <shlps>
+            EXCEPTIONS
+              error_message = 1
+              OTHERS        = 2.
+          IF sy-subrc <> 0 OR <shlps> IS INITIAL.
             RETURN.
           ENDIF.
           ASSIGN <shlps>[ 1 ] TO FIELD-SYMBOL(<first>).
@@ -34550,7 +34594,13 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             sort           = abap_true
             call_shlp_exit = abap_true
           TABLES
-            return_tab     = <return>.
+            return_tab     = <return>
+          EXCEPTIONS
+            error_message  = 1
+            OTHERS         = 2.
+        IF sy-subrc <> 0.
+          RETURN.
+        ENDIF.
 
         " the columns typed by the data elements of the search help
         LOOP AT lt_field INTO lv_field.
@@ -34562,7 +34612,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ENDIF.
             ASSIGN COMPONENT `ROLLNAME` OF STRUCTURE <fd> TO <comp>.
             TRY.
-                lo_type ?= cl_abap_typedescr=>describe_by_name( <comp> ).
+                lo_type ?= rtti_describe_by_name( <comp> ).
                 IF lo_type->kind <> cl_abap_typedescr=>kind_elem.
                   CLEAR lo_type.
                 ENDIF.
@@ -34684,7 +34734,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     TRY.
-        DATA(lo_struct) = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_name( table-table ) ).
+        " a table that is not there is a read that fails - a functional
+        " describe_by_name ended the program for it (TYPE_NOT_FOUND)
+        DATA(lo_struct) = CAST cl_abap_structdescr( rtti_describe_by_name( table-table ) ).
         LOOP AT lo_struct->get_components( ) REFERENCE INTO DATA(lr_comp).
           IF line_exists( table-fields[ table_line = lr_comp->name ] ).
             INSERT lr_comp->* INTO TABLE lt_comp.
@@ -34700,7 +34752,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               WHERE checktable = @lv_check AND frkart = 'TEXT' AND as4local = 'A'
               INTO @lv_text_table.
             IF sy-subrc = 0.
-              lo_text = CAST cl_abap_structdescr( cl_abap_typedescr=>describe_by_name( lv_text_table ) ).
+              lo_text = CAST cl_abap_structdescr( rtti_describe_by_name( lv_text_table ) ).
               LOOP AT lo_text->get_components( ) REFERENCE INTO lr_tcomp.
                 DATA(lo_tcomp) = lr_tcomp->type.
                 IF lo_tcomp->type_kind = cl_abap_typedescr=>typekind_char
@@ -34939,12 +34991,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               langu  = lv_langu
               object = lv_object
             TABLES
-              line   = lt_line
+              line          = lt_line
             EXCEPTIONS
-              OTHERS = 1.
+              error_message = 2
+              OTHERS        = 1.
           IF sy-subrc = 0 AND lt_line IS NOT INITIAL.
             EXIT.
           ENDIF.
+          " the lines of a call that failed are no documentation
+          CLEAR lt_line.
         CATCH cx_root.
           RETURN.
       ENDTRY.
@@ -36814,7 +36869,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD jwt_decode.
 
-    DATA lv_exp TYPE ty_unix_seconds.
+    " decfloat34: an exp may carry a fraction or an exponent (NumericDate)
+    DATA lv_exp      TYPE decfloat34.
+    DATA lv_exp_text TYPE string.
+    DATA lv_has_exp  TYPE abap_bool.
 
     DATA(lv_token) = c_trim( token ).
     SPLIT lv_token AT `.` INTO TABLE DATA(lt_part).
@@ -36841,11 +36899,26 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " the payload of a JWT is JSON, the one of another signed message may
     " be anything - without an `exp` to read nothing has expired
     TRY.
-        lv_exp = zabaputil_cl_util_ajs=>parse( result-payload )->get_string( `/exp` ).
+        DATA(lo_payload) = zabaputil_cl_util_ajs=>parse( result-payload ).
+        lv_has_exp = lo_payload->exists( `/exp` ).
+        lv_exp_text = lo_payload->get_string( `/exp` ).
       CATCH cx_root.
-        CLEAR lv_exp.
+        lv_has_exp = abap_false.
     ENDTRY.
-    result-expired = xsdbool( lv_exp > 0 AND time_get_unix_by_stamp( ) >= lv_exp ).
+    IF lv_has_exp = abap_true.
+      " an exp that is no number (a date as text, null, an object) cannot
+      " say "still valid": it was read as no exp and the token never
+      " expired. A number of 0 or less lies before 1970 and is reached
+      result-expired = abap_true.
+      IF lv_exp_text CA `0123456789` AND lv_exp_text CO `0123456789.+-eE`.
+        TRY.
+            lv_exp = lv_exp_text.
+            result-expired = xsdbool( time_get_unix_by_stamp( ) >= lv_exp ).
+          CATCH cx_root.
+            result-expired = abap_true.
+        ENDTRY.
+      ENDIF.
+    ENDIF.
 
     IF secret IS INITIAL OR result-signature IS INITIAL.
       RETURN.

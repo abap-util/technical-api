@@ -16210,3 +16210,286 @@ CLASS ltcl_hunt_f IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_hunt_b DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_hunt_b.
+
+CLASS ltcl_hunt_b DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    DATA mv_cloud  TYPE abap_bool.
+    DATA mv_cached TYPE abap_bool.
+
+    METHODS setup.
+    METHODS teardown.
+
+    METHODS jwt_exp_no_number        FOR TESTING.
+    METHODS jwt_exp_before_1970      FOR TESTING.
+    METHODS jwt_exp_number_forms     FOR TESTING.
+    METHODS jwt_without_exp          FOR TESTING.
+    METHODS tvarvc_range_on_cloud    FOR TESTING.
+    METHODS search_help_unknown      FOR TESTING.
+    METHODS dtel_docu_no_name        FOR TESTING.
+    METHODS value_table_unknown      FOR TESTING.
+    METHODS value_table_of_type      FOR TESTING.
+    METHODS ref_field_of_ddic_row    FOR TESTING.
+    METHODS method_param_unknown     FOR TESTING.
+    METHODS dfies_of_class_type      FOR TESTING.
+    METHODS dfies_of_class_type_cl   FOR TESTING.
+
+    "! an unsigned token (algorithm none) with this payload
+    METHODS token
+      IMPORTING
+        payload       TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_hunt_b IMPLEMENTATION.
+
+  METHOD setup.
+
+    mv_cloud  = zabaputil_cl_util_util_context=>gv_check_cloud.
+    mv_cached = zabaputil_cl_util_util_context=>gv_check_cloud_cached.
+
+  ENDMETHOD.
+
+  METHOD teardown.
+
+    zabaputil_cl_util_util_context=>gv_check_cloud        = mv_cloud.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = mv_cached.
+
+  ENDMETHOD.
+
+  METHOD token.
+
+    " eyJhbGciOiJub25lIn0 is the header {"alg":"none"}
+    result = |eyJhbGciOiJub25lIn0.{ zabaputil_cl_util_util_context=>conv_encode_x_base64url(
+                 zabaputil_cl_util_util_context=>conv_get_xstring_by_string( payload ) ) }.|.
+
+  ENDMETHOD.
+
+  METHOD jwt_exp_no_number.
+
+    " an exp that could not be read as a number was taken for no exp:
+    " the token never expired
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":"2020-01-01T00:00:00Z"}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":"never"}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":null}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":true}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":""}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":{"at":99999999999}}` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD jwt_exp_before_1970.
+
+    " 0 and a negative number are points in time long reached - they
+    " read as no exp
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":0}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":-5}` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD jwt_exp_number_forms.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":1}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":99999999999}` ) )-expired ).
+    " digits as a text are read as the number, as before
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":"99999999999"}` ) )-expired ).
+    " a NumericDate may carry a fraction
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":99999999999.5}` ) )-expired ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_true
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"exp":1.5}` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD jwt_without_exp.
+
+    " nothing to read: not expired, as documented
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `{"sub":"a"}` ) )-expired ).
+    " the payload of another signed message need not be JSON
+    cl_abap_unit_assert=>assert_equals(
+        exp = abap_false
+        act = zabaputil_cl_util_util_context=>jwt_decode( token( `hello` ) )-expired ).
+
+  ENDMETHOD.
+
+  METHOD tvarvc_range_on_cloud.
+
+    " the range read raised under the name of param_get_tvarvc
+    zabaputil_cl_util_util_context=>gv_check_cloud        = abap_true.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+    TRY.
+        zabaputil_cl_util_util_context=>param_get_tvarvc_range( `ZABAPUTIL_NO_SUCH_VARIABLE` ).
+        cl_abap_unit_assert=>fail( `param_get_tvarvc_range did not raise on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_range).
+        cl_abap_unit_assert=>assert_equals( exp = `param_get_tvarvc_range: not available on ABAP Cloud`
+                                            act = lx_range->get_text( ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>param_get_tvarvc( `ZABAPUTIL_NO_SUCH_VARIABLE` ).
+        cl_abap_unit_assert=>fail( `param_get_tvarvc did not raise on ABAP Cloud` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_value).
+        cl_abap_unit_assert=>assert_equals( exp = `param_get_tvarvc: not available on ABAP Cloud`
+                                            act = lx_value->get_text( ) ).
+    ENDTRY.
+    " also for an initial name: not available is said before anything else
+    TRY.
+        zabaputil_cl_util_util_context=>param_get_tvarvc_range( `` ).
+        cl_abap_unit_assert=>fail( `param_get_tvarvc_range did not raise for an initial name` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_initial).
+        cl_abap_unit_assert=>assert_equals( exp = `param_get_tvarvc_range: not available on ABAP Cloud`
+                                            act = lx_initial->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD search_help_unknown.
+
+    " never raises: no name and a search help that cannot be read are
+    " an unbound result
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>search_help_select( VALUE #( ) ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>search_help_select( VALUE #( name  = `ZABAPUTIL_NO_HELP_42`
+                                                                     field = `NONE` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD dtel_docu_no_name.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>dtel_docu_read( `` ) ).
+
+  ENDMETHOD.
+
+  METHOD value_table_unknown.
+
+    " never raises: a table that is not there is a read that fails -
+    " describe_by_name ended the program for it (TYPE_NOT_FOUND)
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( table  = `ZABAPUTIL_NO_TABLE_42`
+                                                                     field  = `ID`
+                                                                     fields = VALUE #( ( `ID` ) ) ) ) ).
+    cl_abap_unit_assert=>assert_not_bound(
+        zabaputil_cl_util_util_context=>value_table_select( VALUE #( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD value_table_of_type.
+
+    DATA lv_land TYPE land1.
+
+    " never raises - with a value table its key field is named as well
+    DATA(ls_table) = zabaputil_cl_util_util_context=>rtti_get_value_table(
+                         cl_abap_typedescr=>describe_by_data( lv_land ) ).
+    IF ls_table-table IS NOT INITIAL.
+      cl_abap_unit_assert=>assert_not_initial( ls_table-field ).
+    ELSE.
+      cl_abap_unit_assert=>assert_initial( ls_table ).
+    ENDIF.
+
+  ENDMETHOD.
+
+  METHOD ref_field_of_ddic_row.
+
+    DATA ls_row TYPE zabaputil_t_91.
+
+    " a DDIC structure: the field list is read - no amount, no quantity
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>rtti_get_ref_field( struc = ls_row
+                                                                                             comp  = `uname` ) ).
+
+  ENDMETHOD.
+
+  METHOD method_param_unknown.
+
+    " a parameter the method does not have ended the program
+    " (PARAMETER_NOT_FOUND) - no caller could wrap it
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `c_trim`
+                                                          parameter = `no_such` ).
+        cl_abap_unit_assert=>fail( `a parameter that is not there was described` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT=>C_TRIM has no parameter NO_SUCH`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                          method    = `NO_SUCH_METHOD`
+                                                          parameter = `VAL` ).
+        cl_abap_unit_assert=>fail( `a method that is not there was described` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    " the parameter that is there, typed and filled
+    DATA(lr_value) = zabaputil_cl_util_util_context=>sys_method_param( type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                                                       method    = `c_trim`
+                                                                       parameter = `result`
+                                                                       value     = `abc` ).
+    FIELD-SYMBOLS <value> TYPE any.
+    ASSIGN lr_value->* TO <value>.
+    cl_abap_unit_assert=>assert_equals( exp = `abc`
+                                        act = <value> ).
+
+  ENDMETHOD.
+
+  METHOD dfies_of_class_type.
+
+    " never raises on Standard ABAP: a structure type of a class has no
+    " DDIC field list - asking for it ended the program (NO_DDIC_TYPE)
+    IF zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_true.
+      RETURN.
+    ENDIF.
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name(
+            `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT=>TY_S_NAME_VALUE` ) ).
+
+  ENDMETHOD.
+
+  METHOD dfies_of_class_type_cl.
+
+    " ABAP Cloud: the components by their names, none of them a key
+    zabaputil_cl_util_util_context=>gv_check_cloud        = abap_true.
+    zabaputil_cl_util_util_context=>gv_check_cloud_cached = abap_true.
+    DATA(lt_dfies) = zabaputil_cl_util_util_context=>rtti_get_t_dfies_by_table_name(
+                         `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT=>TY_S_NAME_VALUE` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_dfies ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `N`
+                                        act = CONV string( lt_dfies[ 1 ]-fieldname ) ).
+    cl_abap_unit_assert=>assert_equals( exp = abap_false
+                                        act = lt_dfies[ 1 ]-keyflag ).
+
+  ENDMETHOD.
+
+ENDCLASS.

@@ -100,6 +100,25 @@ DATA(lv_sha1) = zabaputil_cl_util_util_context=>hash_calculate( val = `Hello`  a
 DATA(lv_hmac) = zabaputil_cl_util_util_context=>hash_hmac( val = `payload`  key = `secret` ).      " HMAC-SHA256
 ```
 
+#### Tokens, Encryption, Random Values
+```abap
+" JSON Web Token, signed with HMAC (HS256, HS384, HS512)
+DATA(lv_jwt) = zabaputil_cl_util_util_context=>jwt_create( payload = `{"sub":"4711","exp":1900000000}`
+                                                           secret  = `my-secret` ).
+DATA(ls_jwt) = zabaputil_cl_util_util_context=>jwt_decode( token  = lv_jwt
+                                                           secret = `my-secret` ).
+" => ls_jwt-payload, ls_jwt-verified = abap_true, ls_jwt-expired = abap_false
+
+" AES: the key has 16, 24 or 32 bytes, the result carries its initialization vector
+DATA(lv_key)    = zabaputil_cl_util_util_context=>random_bytes( 32 ).
+DATA(lv_cipher) = zabaputil_cl_util_util_context=>crypt_aes_encrypt( val = lv_plain  key = lv_key ).
+DATA(lv_back)   = zabaputil_cl_util_util_context=>crypt_aes_decrypt( val = lv_cipher  key = lv_key ).
+
+DATA(lv_dice)   = zabaputil_cl_util_util_context=>random_int( min = 1  max = 6 ).
+DATA(lv_code)   = zabaputil_cl_util_util_context=>random_string( length = 8  chars = `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` ).
+zabaputil_cl_util_util_context=>random_shuffle( CHANGING tab = lt_items ).
+```
+
 #### Outbound HTTP Client
 Unified API - `cl_web_http_client` on ABAP Cloud, `cl_http_client` on-premise.
 ```abap
@@ -111,6 +130,29 @@ DATA(ls_result) = zabaputil_cl_util_util_context=>http_post(
     body         = lv_json
     content_type = `application/json`
     t_header     = VALUE #( ( n = `Authorization`  v = `Bearer ...` ) ) ).
+```
+
+#### OAuth 2.0 & AWS Signature
+```abap
+" Fetch an access token (client credentials; password and refresh_token work the same way)
+DATA(ls_token) = zabaputil_cl_util_util_context=>http_oauth_token(
+    url           = `https://login.example.com/oauth/token`
+    client_id     = `my-client`
+    client_secret = `my-secret`
+    scope         = `orders.read` ).
+DATA(ls_orders) = zabaputil_cl_util_util_context=>http_get(
+    url      = `https://api.example.com/orders`
+    t_header = VALUE #( ( n = `Authorization`  v = |{ ls_token-token_type } { ls_token-access_token }| ) ) ).
+
+" Sign a request with AWS Signature Version 4 and send it with the returned headers
+DATA(lv_url) = `https://my-bucket.s3.eu-central-1.amazonaws.com/reports/2024.csv`.
+DATA(lt_signed) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+    url        = lv_url
+    region     = `eu-central-1`
+    service    = `s3`
+    access_key = lv_access_key
+    secret_key = lv_secret_key ).
+DATA(ls_file) = zabaputil_cl_util_util_context=>http_get( url = lv_url  t_header = lt_signed ).
 ```
 
 #### Currency & Units
@@ -546,6 +588,8 @@ DATA(lv_csv_log)  = lo_log->to_csv( ).   " Export as CSV
 DATA(lv_xlsx_log) = lo_log->to_xlsx( ).  " Export as XLSX
 DATA(lt_messages) = lo_log->to_msg( ).   " Get as message table
 DATA(lv_text)     = lo_log->to_string( ).
+DATA(lv_otlp)     = lo_log->to_otlp( service_name = `orders` ).  " OpenTelemetry logs (OTLP/HTTP JSON), POST to /v1/logs
+DATA(lv_metrics)  = lo_log->to_prometheus( ).                    " message counts by type, Prometheus text format
 ```
 
 #### Application Log (BAL)
@@ -915,4 +959,64 @@ zabaputil_cl_util_util_db=>load_by_handle(
     IMPORTING result = ls_filter ).
 
 zabaputil_cl_util_util_db=>delete_by_handle( uname = sy-uname  handle = `FILTER` ).
+```
+
+#### File Content, Names, Text Diff
+```abap
+DATA(ls_type) = zabaputil_cl_util_util_context=>file_detect_type( lv_bytes ).
+" => ls_type-extension = 'pdf', ls_type-mimetype = 'application/pdf' - by the first bytes, not by the name
+DATA(lv_is_utf8) = zabaputil_cl_util_util_context=>conv_check_utf8( lv_bytes ).
+
+DATA(lv_camel) = zabaputil_cl_util_util_context=>c_to_camel_case( `sales_order_item` ).  " salesOrderItem
+DATA(lv_snake) = zabaputil_cl_util_util_context=>c_to_snake_case( `salesOrderItem` ).    " sales_order_item
+DATA(lv_valid) = zabaputil_cl_util_util_context=>check_is_iban( `DE89 3704 0044 0532 0130 00` ).
+
+" Line by line: = unchanged, + added, - removed
+DATA(lt_diff) = zabaputil_cl_util_util_context=>text_diff( t_old = lt_before  t_new = lt_after ).
+```
+
+#### Repository (Standard ABAP)
+```abap
+DATA(lt_source) = zabaputil_cl_util_util_context=>source_get_program( `ZMY_REPORT` ).
+DATA(lt_hits)   = zabaputil_cl_util_util_context=>source_search(
+    pattern   = `CALL TRANSACTION`
+    t_program = VALUE #( ( sign = `I`  option = `CP`  low = `ZMY*` ) ) ).
+DATA(lt_used)   = zabaputil_cl_util_util_context=>source_where_used( name = `ZCL_MY_CLASS`  member = `GET_DATA` ).
+
+DATA(lt_tests)  = zabaputil_cl_util_util_context=>aunit_run( `ZCL_MY_CLASS` ).   " one row per test method
+DATA(lt_annos)  = zabaputil_cl_util_util_context=>cds_get_annotations( `ZI_MY_VIEW` ).
+DATA(lt_enh)    = zabaputil_cl_util_util_context=>enh_get_implementations(
+    t_name = VALUE #( ( sign = `I`  option = `CP`  low = `Z*` ) ) ).
+```
+
+#### Batch Input & IDocs (Standard ABAP)
+```abap
+DATA lt_bdc TYPE zabaputil_cl_util_util_context=>ty_t_bdc.
+zabaputil_cl_util_util_context=>bdc_add_screen( EXPORTING program = `SAPMZDEMO`  dynpro = `0100`  CHANGING t_bdc = lt_bdc ).
+zabaputil_cl_util_util_context=>bdc_add_field(  EXPORTING name = `ZDEMO-ID`      value = `4711`   CHANGING t_bdc = lt_bdc ).
+zabaputil_cl_util_util_context=>bdc_add_field(  EXPORTING name = `BDC_OKCODE`    value = `=SAVE`  CHANGING t_bdc = lt_bdc ).
+DATA(lt_msg) = zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = `ZDEMO`  t_bdc = lt_bdc ).
+
+" An outbound IDoc through the ALE layer; direction = `2` writes an inbound one
+DATA(lv_docnum) = zabaputil_cl_util_util_context=>idoc_create(
+    control   = VALUE #( message_type = `ZORDER`  basic_type = `ZORDER01` )
+    t_segment = VALUE #( ( segnam = `Z1ORDER`  sdata = lv_segment_data ) ) ).
+zabaputil_cl_util_util_context=>idoc_set_status( docnum = lv_docnum  status = `68` ).
+DATA(lv_status) = zabaputil_cl_util_util_context=>idoc_reprocess( lv_inbound_docnum ).
+```
+
+#### Certificates, FTP, Holidays, OTR (Standard ABAP)
+```abap
+" Trust a server certificate for outbound HTTPS (anonymous SSL client PSE)
+zabaputil_cl_util_util_context=>cert_add( lv_pem_or_der_bytes ).
+DATA(lt_trusted) = zabaputil_cl_util_util_context=>cert_list( ).
+
+DATA(lv_ftp) = zabaputil_cl_util_util_context=>ftp_connect( host = `ftp.example.com`  user = `me`  password = lv_password ).
+zabaputil_cl_util_util_context=>ftp_command( handle = lv_ftp  command = `cd /inbox` ).
+zabaputil_cl_util_util_context=>ftp_upload( handle = lv_ftp  name = `report.csv`  content = lv_bytes ).
+DATA(lv_file) = zabaputil_cl_util_util_context=>ftp_download( handle = lv_ftp  name = `answer.csv` ).
+zabaputil_cl_util_util_context=>ftp_disconnect( lv_ftp ).
+
+DATA(lv_holiday) = zabaputil_cl_util_util_context=>cal_is_holiday( date = '20241225'  calendar_id = `DE` ).
+DATA(lv_otr)     = zabaputil_cl_util_util_context=>otr_get_text( `SOTR_VOCABULARY_BASIC/CANCEL` ).
 ```

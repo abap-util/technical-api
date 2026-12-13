@@ -1,3 +1,6 @@
+CLASS ltcl_unit_test DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_log DEFINITION LOCAL FRIENDS ltcl_unit_test.
+
 CLASS ltcl_unit_test DEFINITION FINAL
   FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
 
@@ -19,6 +22,10 @@ CLASS ltcl_unit_test DEFINITION FINAL
     METHODS test_has_message       FOR TESTING RAISING cx_static_check.
     METHODS test_merge             FOR TESTING RAISING cx_static_check.
     METHODS test_to_bapiret        FOR TESTING RAISING cx_static_check.
+    METHODS test_to_otlp           FOR TESTING RAISING cx_static_check.
+    METHODS test_to_otlp_empty     FOR TESTING RAISING cx_static_check.
+    METHODS test_to_prometheus     FOR TESTING RAISING cx_static_check.
+    METHODS test_prometheus_names  FOR TESTING RAISING cx_static_check.
 
 ENDCLASS.
 
@@ -235,6 +242,97 @@ CLASS ltcl_unit_test IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals( exp = 1 act = lo_log->count( ) ).
     cl_abap_unit_assert=>assert_true( lo_log->has_error( ) ).
+
+  ENDMETHOD.
+
+  METHOD test_to_otlp.
+
+    DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
+    " a message as an application log hands it over, with its time stamp
+    " and meta data
+    INSERT VALUE #( text       = `Order "4711" failed`
+                    id         = `ZMSG`
+                    no         = `012`
+                    type       = `E`
+                    v1         = `4711`
+                    timestampl = '20240101120000.1234567'
+                    t_meta     = VALUE #( ( n = `plant` v = `1000` ) ) ) INTO TABLE lo_log->mt_log.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{"resourceLogs":[{"resource":{"attributes":[` &&
+              `{"key":"service.name","value":{"stringValue":"orders"}}]},` &&
+              `"scopeLogs":[{"scope":{"name":"log"},"logRecords":[` &&
+              `{"timeUnixNano":"1704110400123456700","severityNumber":17,"severityText":"ERROR",` &&
+              `"body":{"stringValue":"Order \"4711\" failed"},"attributes":[` &&
+              `{"key":"message.type","value":{"stringValue":"E"}},` &&
+              `{"key":"message.id","value":{"stringValue":"ZMSG"}},` &&
+              `{"key":"message.number","value":{"stringValue":"012"}},` &&
+              `{"key":"message.v1","value":{"stringValue":"4711"}},` &&
+              `{"key":"plant","value":{"stringValue":"1000"}}]}]}]}]}`
+        act = lo_log->to_otlp( service_name = `orders` ) ).
+
+  ENDMETHOD.
+
+  METHOD test_to_otlp_empty.
+
+    " an empty log is a valid payload without records
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{"resourceLogs":[{"resource":{"attributes":[` &&
+              `{"key":"service.name","value":{"stringValue":"abap"}}]},` &&
+              `"scopeLogs":[{"scope":{"name":"log"},"logRecords":[]}]}]}`
+        act = NEW zabaputil_cl_util_util_log( )->to_otlp( ) ).
+
+    " every severity, and a time for a message that has none
+    DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
+    lo_log->info( `i` )->success( `s` )->warning( `w` )->error( `e` ).
+    DATA(lv_json) = lo_log->to_otlp( ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_json CS `"severityNumber":9,"severityText":"INFO"` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_json CS `"severityNumber":13,"severityText":"WARN"` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_json CS `"severityNumber":17,"severityText":"ERROR"` ) ).
+    cl_abap_unit_assert=>assert_false( xsdbool( lv_json CS `"timeUnixNano":"0"` ) ).
+
+  ENDMETHOD.
+
+  METHOD test_to_prometheus.
+
+    DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
+    lo_log->info( `a` )->error( `b` )->error( `c` )->warning( `d` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = |# HELP abap_log_messages Messages of the log by message type\n| &&
+              |# TYPE abap_log_messages gauge\n| &&
+              |abap_log_messages\{type="S"\} 0\n| &&
+              |abap_log_messages\{type="I"\} 1\n| &&
+              |abap_log_messages\{type="W"\} 1\n| &&
+              |abap_log_messages\{type="E"\} 2\n| &&
+              |abap_log_messages\{type="A"\} 0\n| &&
+              |abap_log_messages\{type="X"\} 0\n|
+        act = lo_log->to_prometheus( ) ).
+
+    " labels on every sample, the value escaped
+    DATA(lv_text) = lo_log->to_prometheus( metric  = `job:messages`
+                                           t_label = VALUE #( ( n = `job` v = `nightly "run"` ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_text CS `job:messages{type="E",job="nightly \"run\""} 2` ) ).
+
+  ENDMETHOD.
+
+  METHOD test_prometheus_names.
+
+    DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
+
+    TRY.
+        lo_log->to_prometheus( metric = `1st-metric` ).
+        cl_abap_unit_assert=>fail( `a name starting with a digit passed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_metric).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_metric->get_text( ) CS `no metric name` ) ).
+    ENDTRY.
+
+    TRY.
+        lo_log->to_prometheus( t_label = VALUE #( ( n = `type` v = `x` ) ) ).
+        cl_abap_unit_assert=>fail( `the label type was taken twice` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_label).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_label->get_text( ) CS `no label name` ) ).
+    ENDTRY.
 
   ENDMETHOD.
 

@@ -12385,3 +12385,1906 @@ CLASS ltcl_cloud_erp_helpers IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+CLASS ltcl_token_crypt DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_token_crypt.
+
+CLASS ltcl_token_crypt DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS base64url_round_trip   FOR TESTING.
+    METHODS base64url_rejects      FOR TESTING.
+    METHODS hmac_raw_vectors       FOR TESTING.
+    METHODS hmac_by_digest_vectors FOR TESTING.
+    METHODS unix_time              FOR TESTING.
+    METHODS jwt_known_token        FOR TESTING.
+    METHODS jwt_header_and_expiry  FOR TESTING.
+    METHODS jwt_wrong_secret       FOR TESTING.
+    METHODS jwt_rejects            FOR TESTING.
+    METHODS aes_ctr_vector         FOR TESTING.
+    METHODS aes_key_lengths        FOR TESTING.
+    METHODS aes_cbc_round_trip     FOR TESTING.
+
+    METHODS has_digest
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+ENDCLASS.
+
+CLASS ltcl_token_crypt IMPLEMENTATION.
+
+  METHOD has_digest.
+    result = zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_ABAP_MESSAGE_DIGEST` ).
+  ENDMETHOD.
+
+  METHOD base64url_round_trip.
+    " FB FF 3E is `+/8+` in base64: both characters base64url replaces
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-_8-`
+        act = zabaputil_cl_util_util_context=>conv_encode_x_base64url( CONV xstring( `FBFF3E` ) ) ).
+    " one and two bytes: the padding is left out
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AA`
+        act = zabaputil_cl_util_util_context=>conv_encode_x_base64url( CONV xstring( `00` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AAE`
+        act = zabaputil_cl_util_util_context=>conv_encode_x_base64url( CONV xstring( `0001` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `FBFF3E` )
+        act = zabaputil_cl_util_util_context=>conv_decode_x_base64url( `-_8-` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `00` )
+        act = zabaputil_cl_util_util_context=>conv_decode_x_base64url( `AA` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `0001` )
+        act = zabaputil_cl_util_util_context=>conv_decode_x_base64url( `AAE` ) ).
+    " with its padding, and as plain base64
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `0001` )
+        act = zabaputil_cl_util_util_context=>conv_decode_x_base64url( `AAE=` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `FBFF3E` )
+        act = zabaputil_cl_util_util_context=>conv_decode_x_base64url( `+/8+` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>conv_decode_x_base64url( `` ) ).
+  ENDMETHOD.
+
+  METHOD base64url_rejects.
+    " five characters: no number of bytes encodes to that
+    TRY.
+        zabaputil_cl_util_util_context=>conv_decode_x_base64url( `AAAAA` ).
+        cl_abap_unit_assert=>fail( `a text of five characters is no base64url` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD hmac_raw_vectors.
+    " RFC 4231, test case 2
+    IF has_digest( ) = abap_false.
+      RETURN.
+    ENDIF.
+    DATA(lv_key)  = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `Jefe` ).
+    DATA(lv_data) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `what do ya want for nothing?` ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `5BDCC146BF60754E6A042426089575C75A003F089D2739839DEC58B964EC3843` )
+        act = zabaputil_cl_util_util_context=>hash_hmac_raw( val = lv_data
+                                                             key = lv_key ) ).
+  ENDMETHOD.
+
+  METHOD hmac_by_digest_vectors.
+    " the definition, without the HMAC class: a short key, and keys longer
+    " than a block (64 bytes for SHA-1, 128 for SHA-512), which are hashed
+    DATA lv_long TYPE xstring.
+
+    IF has_digest( ) = abap_false.
+      RETURN.
+    ENDIF.
+    DATA(lv_key)  = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `Jefe` ).
+    DATA(lv_data) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `what do ya want for nothing?` ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `5BDCC146BF60754E6A042426089575C75A003F089D2739839DEC58B964EC3843` )
+        act = zabaputil_cl_util_util_context=>hash_hmac_by_digest( val       = lv_data
+                                                                   key       = lv_key
+                                                                   algorithm = `SHA256` ) ).
+
+    lv_data = zabaputil_cl_util_util_context=>conv_get_xstring_by_string(
+                  `Test Using Larger Than Block-Size Key - Hash Key First` ).
+    lv_long = repeat( val = `AA`
+                      occ = 80 ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `AA4AE5E15272D00E95705637CE8A3B55ED402112` )
+        act = zabaputil_cl_util_util_context=>hash_hmac_by_digest( val       = lv_data
+                                                                   key       = lv_long
+                                                                   algorithm = `SHA1` ) ).
+    lv_long = repeat( val = `AA`
+                      occ = 131 ).
+    TRY.
+        DATA(lv_sha512) = zabaputil_cl_util_util_context=>hash_hmac_by_digest( val       = lv_data
+                                                                               key       = lv_long
+                                                                               algorithm = `SHA512` ).
+      CATCH zabaputil_cx_util_util_error.
+        " a digest class without SHA-512
+        RETURN.
+    ENDTRY.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `80B24263C7C1A3EBB71493C1DD7BE8B49B46D1F41B4AEEC1121B013783F8F352` &&
+                            `6B56D037E05F2598BD0FD2215D6A1E5295E64F73F63F0AEC8B915A985D786598` )
+        act = lv_sha512 ).
+  ENDMETHOD.
+
+  METHOD unix_time.
+    DATA lv_stamp TYPE timestamp.
+
+    lv_stamp = '19700101000001'.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV zabaputil_cl_util_util_context=>ty_unix_seconds( 1 )
+        act = zabaputil_cl_util_util_context=>time_get_unix_by_stamp( lv_stamp ) ).
+    lv_stamp = '20240101120000'.
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV zabaputil_cl_util_util_context=>ty_unix_seconds( 1704110400 )
+        act = zabaputil_cl_util_util_context=>time_get_unix_by_stamp( lv_stamp ) ).
+    " without a stamp: now
+    cl_abap_unit_assert=>assert_true(
+        xsdbool( zabaputil_cl_util_util_context=>time_get_unix_by_stamp( ) > 1704110400 ) ).
+  ENDMETHOD.
+
+  METHOD jwt_known_token.
+    " the token every JWT documentation shows
+    CONSTANTS lc_payload TYPE string VALUE `{"sub":"1234567890","name":"John Doe","iat":1516239022}`.
+    CONSTANTS lc_token   TYPE string
+      VALUE `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c`.
+
+    IF has_digest( ) = abap_false.
+      RETURN.
+    ENDIF.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lc_token
+        act = zabaputil_cl_util_util_context=>jwt_create( payload = lc_payload
+                                                          secret  = `your-256-bit-secret` ) ).
+
+    DATA(ls_jwt) = zabaputil_cl_util_util_context=>jwt_decode( token  = lc_token
+                                                               secret = `your-256-bit-secret` ).
+    cl_abap_unit_assert=>assert_equals( exp = `{"alg":"HS256","typ":"JWT"}`
+                                        act = ls_jwt-header ).
+    cl_abap_unit_assert=>assert_equals( exp = lc_payload
+                                        act = ls_jwt-payload ).
+    cl_abap_unit_assert=>assert_equals( exp = `HS256`
+                                        act = ls_jwt-algorithm ).
+    cl_abap_unit_assert=>assert_equals( exp = `SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c`
+                                        act = ls_jwt-signature ).
+    cl_abap_unit_assert=>assert_true( ls_jwt-verified ).
+    " no `exp`: nothing that could be over
+    cl_abap_unit_assert=>assert_false( ls_jwt-expired ).
+  ENDMETHOD.
+
+  METHOD jwt_header_and_expiry.
+    " HS512, a header field of the caller, and an `exp` of 1970
+    CONSTANTS lc_token TYPE string
+      VALUE `eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCIsImtpZCI6ImsxIn0.eyJleHAiOjF9.AQ06tTqXEUE9FnnlyC26F2DXEyGMQG4jtV6YRJDCL-WPDJTRpYe_Ant9lMljUzhX-ktX07pG6dBmqCdi03zfsQ`.
+
+    IF has_digest( ) = abap_false.
+      RETURN.
+    ENDIF.
+    TRY.
+        DATA(lv_token) = zabaputil_cl_util_util_context=>jwt_create(
+                             payload   = `{"exp":1}`
+                             secret    = `s3cret`
+                             algorithm = `hs512`
+                             t_header  = VALUE #( ( n = `kid` v = `k1` )
+                                                  ( n = `alg` v = `none` ) ) ).
+      CATCH zabaputil_cx_util_util_error.
+        " a digest class without SHA-512
+        RETURN.
+    ENDTRY.
+    " `alg` of the caller is not taken: the algorithm is the one that signs
+    cl_abap_unit_assert=>assert_equals( exp = lc_token
+                                        act = lv_token ).
+
+    DATA(ls_jwt) = zabaputil_cl_util_util_context=>jwt_decode( token  = lv_token
+                                                               secret = `s3cret` ).
+    cl_abap_unit_assert=>assert_true( ls_jwt-verified ).
+    cl_abap_unit_assert=>assert_true( ls_jwt-expired ).
+
+    " far in the future
+    ls_jwt = zabaputil_cl_util_util_context=>jwt_decode(
+                 zabaputil_cl_util_util_context=>jwt_create( payload = `{"exp":99999999999}`
+                                                             secret  = `s3cret` ) ).
+    cl_abap_unit_assert=>assert_false( ls_jwt-expired ).
+    " without a secret nothing is verified
+    cl_abap_unit_assert=>assert_false( ls_jwt-verified ).
+  ENDMETHOD.
+
+  METHOD jwt_wrong_secret.
+    IF has_digest( ) = abap_false.
+      RETURN.
+    ENDIF.
+    DATA(lv_token) = zabaputil_cl_util_util_context=>jwt_create( payload = `{"sub":"a"}`
+                                                                 secret  = `one` ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>jwt_decode( token  = lv_token
+                                                    secret = `two` )-verified ).
+
+    " the payload exchanged, the signature kept
+    SPLIT lv_token AT `.` INTO DATA(lv_header) DATA(lv_payload) DATA(lv_signature).
+    lv_payload = zabaputil_cl_util_util_context=>conv_encode_x_base64url(
+                     zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `{"sub":"b"}` ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>jwt_decode( token  = |{ lv_header }.{ lv_payload }.{ lv_signature }|
+                                                    secret = `one` )-verified ).
+
+    " an unsigned token of algorithm `none` is read and never verified
+    DATA(ls_none) = zabaputil_cl_util_util_context=>jwt_decode( token  = `eyJhbGciOiJub25lIn0.eyJzdWIiOiJhIn0.`
+                                                                secret = `one` ).
+    cl_abap_unit_assert=>assert_equals( exp = `none`
+                                        act = ls_none-algorithm ).
+    cl_abap_unit_assert=>assert_equals( exp = `{"sub":"a"}`
+                                        act = ls_none-payload ).
+    cl_abap_unit_assert=>assert_false( ls_none-verified ).
+  ENDMETHOD.
+
+  METHOD jwt_rejects.
+    TRY.
+        zabaputil_cl_util_util_context=>jwt_decode( `no token` ).
+        cl_abap_unit_assert=>fail( `a text without a dot is no token` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>jwt_decode( `a.b.c.d` ).
+        cl_abap_unit_assert=>fail( `four parts are no token` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>jwt_create( payload = `{}`
+                                                    secret  = `` ).
+        cl_abap_unit_assert=>fail( `a token is not signed without a secret` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>jwt_create( payload   = `{}`
+                                                    secret    = `s`
+                                                    algorithm = `RS256` ).
+        cl_abap_unit_assert=>fail( `RS256 is not signed with a shared secret` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD aes_ctr_vector.
+    " NIST SP 800-38A, F.5.1 (CTR-AES128): the first block and three bytes
+    " of the second - a stream cipher has no block to fill
+    DATA(lv_key)   = CONV xstring( `2B7E151628AED2A6ABF7158809CF4F3C` ).
+    DATA(lv_iv)    = CONV xstring( `F0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF` ).
+    DATA(lv_plain) = CONV xstring( `6BC1BEE22E409F96E93D7E117393172AAE2D8A` ).
+
+    TRY.
+        DATA(lv_cipher) = zabaputil_cl_util_util_context=>crypt_aes_ctr( val = lv_plain
+                                                                         key = lv_key
+                                                                         iv  = lv_iv ).
+      CATCH zabaputil_cx_util_util_error.
+        " a system without CL_SEC_SXML_WRITER=>CRYPT_AES_CTR
+        RETURN.
+    ENDTRY.
+    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `874D6191B620E3261BEF6864990DB6CE9806F6` )
+                                        act = lv_cipher ).
+    " the same call decrypts
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_plain
+        act = zabaputil_cl_util_util_context=>crypt_aes_ctr( val = lv_cipher
+                                                             key = lv_key
+                                                             iv  = lv_iv ) ).
+  ENDMETHOD.
+
+  METHOD aes_key_lengths.
+    DATA(lv_iv) = CONV xstring( `F0F1F2F3F4F5F6F7F8F9FAFBFCFDFEFF` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `http://www.w3.org/2001/04/xmlenc#aes128-cbc`
+        act = zabaputil_cl_util_util_context=>crypt_aes_algorithm( CONV xstring( `000102030405060708090A0B0C0D0E0F` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `http://www.w3.org/2001/04/xmlenc#aes256-cbc`
+        act = zabaputil_cl_util_util_context=>crypt_aes_algorithm(
+                  CONV xstring( `000102030405060708090A0B0C0D0E0F000102030405060708090A0B0C0D0E0F` ) ) ).
+
+    " a key of five bytes, a counter block of two, a cipher text without a block
+    TRY.
+        zabaputil_cl_util_util_context=>crypt_aes_ctr( val = lv_iv
+                                                       key = CONV xstring( `0001020304` )
+                                                       iv  = lv_iv ).
+        cl_abap_unit_assert=>fail( `a key of five bytes is no AES key` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>crypt_aes_ctr( val = lv_iv
+                                                       key = lv_iv
+                                                       iv  = CONV xstring( `0001` ) ).
+        cl_abap_unit_assert=>fail( `a counter block has 16 bytes` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>crypt_aes_encrypt( val = lv_iv
+                                                           key = CONV xstring( `0001020304` ) ).
+        cl_abap_unit_assert=>fail( `a key of five bytes is no AES key` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>crypt_aes_decrypt( val = lv_iv
+                                                           key = lv_iv ).
+        cl_abap_unit_assert=>fail( `an IV alone is no cipher text` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+  ENDMETHOD.
+
+  METHOD aes_cbc_round_trip.
+    " where the system encrypts: the IV in front, another one for each
+    " call, and the bytes back
+    DATA(lv_key)   = CONV xstring( `000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F` ).
+    DATA(lv_plain) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `the quick brown fox` ).
+
+    TRY.
+        DATA(lv_cipher) = zabaputil_cl_util_util_context=>crypt_aes_encrypt( val = lv_plain
+                                                                             key = lv_key ).
+      CATCH zabaputil_cx_util_util_error.
+        " a runtime without CL_SEC_SXML_WRITER=>ENCRYPT
+        RETURN.
+    ENDTRY.
+    " 16 bytes of IV and two blocks of 16
+    cl_abap_unit_assert=>assert_equals( exp = 48
+                                        act = xstrlen( lv_cipher ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_plain
+        act = zabaputil_cl_util_util_context=>crypt_aes_decrypt( val = lv_cipher
+                                                                 key = lv_key ) ).
+    cl_abap_unit_assert=>assert_differs(
+        exp = lv_cipher
+        act = zabaputil_cl_util_util_context=>crypt_aes_encrypt( val = lv_plain
+                                                                 key = lv_key ) ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_random DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_random.
+
+CLASS ltcl_random DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS int_stays_in_range FOR TESTING.
+    METHODS int_takes_each     FOR TESTING.
+    METHODS fallback_in_range  FOR TESTING.
+    METHODS string_of_chars    FOR TESTING.
+    METHODS bytes_of_length    FOR TESTING.
+    METHODS pick_is_a_row      FOR TESTING.
+    METHODS shuffle_keeps_rows FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_random IMPLEMENTATION.
+
+  METHOD int_stays_in_range.
+    DO 200 TIMES.
+      DATA(lv_value) = zabaputil_cl_util_util_context=>random_int( min = -3
+                                                                   max = 3 ).
+      cl_abap_unit_assert=>assert_true( xsdbool( lv_value >= -3 AND lv_value <= 3 ) ).
+    ENDDO.
+    " one value, and the bounds the wrong way round
+    cl_abap_unit_assert=>assert_equals( exp = 7
+                                        act = zabaputil_cl_util_util_context=>random_int( min = 7
+                                                                                          max = 7 ) ).
+    DO 50 TIMES.
+      lv_value = zabaputil_cl_util_util_context=>random_int( min = 9
+                                                             max = 8 ).
+      cl_abap_unit_assert=>assert_true( xsdbool( lv_value = 8 OR lv_value = 9 ) ).
+    ENDDO.
+  ENDMETHOD.
+
+  METHOD int_takes_each.
+    " 400 draws of 0 to 3: a value that never comes is no accident
+    DATA lt_seen TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+
+    DO 400 TIMES.
+      DATA(lv_value) = zabaputil_cl_util_util_context=>random_int( 3 ).
+      IF NOT line_exists( lt_seen[ table_line = lv_value ] ).
+        INSERT lv_value INTO TABLE lt_seen.
+      ENDIF.
+    ENDDO.
+    cl_abap_unit_assert=>assert_equals( exp = 4
+                                        act = lines( lt_seen ) ).
+  ENDMETHOD.
+
+  METHOD fallback_in_range.
+    " the generator of a runtime without CL_ABAP_RANDOM
+    DATA lt_seen TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    DATA lv_value TYPE i.
+
+    DO 400 TIMES.
+      lv_value = zabaputil_cl_util_util_context=>random_fallback( 5 ).
+      cl_abap_unit_assert=>assert_true( xsdbool( lv_value >= 0 AND lv_value <= 4 ) ).
+      IF NOT line_exists( lt_seen[ table_line = lv_value ] ).
+        INSERT lv_value INTO TABLE lt_seen.
+      ENDIF.
+    ENDDO.
+    cl_abap_unit_assert=>assert_equals( exp = 5
+                                        act = lines( lt_seen ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>random_fallback( 1 ) ).
+  ENDMETHOD.
+
+  METHOD string_of_chars.
+    DATA(lv_text) = zabaputil_cl_util_util_context=>random_string( ).
+    cl_abap_unit_assert=>assert_equals( exp = 16
+                                        act = strlen( lv_text ) ).
+    cl_abap_unit_assert=>assert_true(
+        xsdbool( lv_text CO `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789` ) ).
+
+    lv_text = zabaputil_cl_util_util_context=>random_string( length = 40
+                                                             chars  = `01` ).
+    cl_abap_unit_assert=>assert_equals( exp = 40
+                                        act = strlen( lv_text ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_text CO `01` ) ).
+    " forty draws of two characters are not all the same
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_text CA `0` AND lv_text CA `1` ) ).
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>random_string( length = 0 ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `xxx`
+                                        act = zabaputil_cl_util_util_context=>random_string( length = 3
+                                                                                             chars  = `x` ) ).
+  ENDMETHOD.
+
+  METHOD bytes_of_length.
+    cl_abap_unit_assert=>assert_equals(
+        exp = 32
+        act = xstrlen( zabaputil_cl_util_util_context=>random_bytes( 32 ) ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>random_bytes( 0 ) ).
+    cl_abap_unit_assert=>assert_differs( exp = zabaputil_cl_util_util_context=>random_bytes( 16 )
+                                         act = zabaputil_cl_util_util_context=>random_bytes( 16 ) ).
+  ENDMETHOD.
+
+  METHOD pick_is_a_row.
+    DATA lt_empty TYPE string_table.
+    FIELD-SYMBOLS <row> TYPE any.
+
+    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) ).
+    DO 20 TIMES.
+      DATA(lr_row) = zabaputil_cl_util_util_context=>random_pick( lt_tab ).
+      ASSIGN lr_row->* TO <row>.
+      cl_abap_unit_assert=>assert_true( xsdbool( line_exists( lt_tab[ table_line = <row> ] ) ) ).
+    ENDDO.
+    cl_abap_unit_assert=>assert_not_bound( zabaputil_cl_util_util_context=>random_pick( lt_empty ) ).
+  ENDMETHOD.
+
+  METHOD shuffle_keeps_rows.
+    DATA lt_tab    TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    DATA lt_sorted TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    DATA lt_one    TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+
+    DO 50 TIMES.
+      INSERT sy-index INTO TABLE lt_tab.
+    ENDDO.
+    DATA(lt_before) = lt_tab.
+
+    zabaputil_cl_util_util_context=>random_shuffle( CHANGING tab = lt_tab ).
+    " fifty rows that come out in their order: once in 50 factorial
+    cl_abap_unit_assert=>assert_true( xsdbool( lt_before <> lt_tab ) ).
+    lt_sorted = lt_tab.
+    SORT lt_sorted BY table_line.
+    cl_abap_unit_assert=>assert_equals( exp = lt_before
+                                        act = lt_sorted ).
+
+    INSERT 1 INTO TABLE lt_one.
+    zabaputil_cl_util_util_context=>random_shuffle( CHANGING tab = lt_one ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_one ) ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_names_iban_diff DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS camel_case          FOR TESTING.
+    METHODS snake_case          FOR TESTING.
+    METHODS iban_valid          FOR TESTING.
+    METHODS iban_invalid        FOR TESTING.
+    METHODS diff_equal_texts    FOR TESTING.
+    METHODS diff_changed_line   FOR TESTING.
+    METHODS diff_added_removed  FOR TESTING.
+    METHODS diff_moved_block    FOR TESTING.
+    METHODS diff_empty_sides    FOR TESTING.
+
+    METHODS diff_as_text
+      IMPORTING
+        t_diff        TYPE zabaputil_cl_util_util_context=>ty_t_text_diff
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_names_iban_diff IMPLEMENTATION.
+
+  METHOD camel_case.
+    cl_abap_unit_assert=>assert_equals( exp = `userName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `user_name` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `userName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `USER_NAME` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `userName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `user-name` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `userName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( ` user  name ` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `userName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `UserName` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `UserName`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( val         = `user_name`
+                                                                                               upper_first = abap_true ) ).
+    " a word in mixed case keeps its capitals, a word in capitals is a word
+    cl_abap_unit_assert=>assert_equals( exp = `userID`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `userID` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `salesOrderId`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `SALES_ORDER_ID` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `a`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `A` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `line2Text`
+                                        act = zabaputil_cl_util_util_context=>c_to_camel_case( `line_2_text` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_to_camel_case( `` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_to_camel_case( `_-_` ) ).
+  ENDMETHOD.
+
+  METHOD snake_case.
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `userName` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `UserName` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `user-name` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `User  Name` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `user_name` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `USER_NAME` ) ).
+    " a run of capitals is one word, its last capital starts the next
+    cl_abap_unit_assert=>assert_equals( exp = `http_request`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `HTTPRequest` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_id`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `userID` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `line2_text`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `line2Text` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `abc`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `ABC` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `sales-order-id`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( val = `salesOrderId`
+                                                                                               sep = `-` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `user_name`
+                                        act = zabaputil_cl_util_util_context=>c_to_snake_case( `_user__name_` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_to_snake_case( `` ) ).
+    " there and back
+    cl_abap_unit_assert=>assert_equals(
+        exp = `salesOrderId`
+        act = zabaputil_cl_util_util_context=>c_to_camel_case(
+                  zabaputil_cl_util_util_context=>c_to_snake_case( `salesOrderId` ) ) ).
+  ENDMETHOD.
+
+  METHOD iban_valid.
+    " the example IBANs of the standard's registry
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `DE89370400440532013000` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `DE89 3704 0044 0532 0130 00` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `de89370400440532013000` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `GB82WEST12345698765432` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `FR1420041010050500013M02606` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `NL91ABNA0417164300` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `NO9386011117947` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `MT84MALT011000012345MTLCAST001S` ) ).
+    " a country whose length is not listed here: the check digits decide
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>check_is_iban( `BR1800360305000010009795493C1` ) ).
+  ENDMETHOD.
+
+  METHOD iban_invalid.
+    " one digit changed, two digits swapped
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `DE89370400440532013001` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `DE89370400440532010300` ) ).
+    " a German IBAN has 22 characters
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `DE8937040044053201300` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `1289370400440532013000` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `DEXX370400440532013000` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>check_is_iban( `DE89-3704-0044-0532-0130-00` ) ).
+  ENDMETHOD.
+
+  METHOD diff_as_text.
+    LOOP AT t_diff INTO DATA(ls_diff).
+      result = |{ result }{ ls_diff-operation }{ ls_diff-line }{ ls_diff-old_index }{ ls_diff-new_index } |.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD diff_equal_texts.
+    DATA(lt_text) = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `=a11 =b22 =c33 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff( t_old = lt_text
+                                                                       t_new = lt_text ) ) ).
+  ENDMETHOD.
+
+  METHOD diff_changed_line.
+    " the removed line in front of the added one
+    cl_abap_unit_assert=>assert_equals(
+        exp = `=a11 -b20 +x02 =c33 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff(
+                                t_old = VALUE #( ( `a` ) ( `b` ) ( `c` ) )
+                                t_new = VALUE #( ( `a` ) ( `x` ) ( `c` ) ) ) ) ).
+  ENDMETHOD.
+
+  METHOD diff_added_removed.
+    cl_abap_unit_assert=>assert_equals(
+        exp = `=a11 +b02 =c23 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff(
+                                t_old = VALUE #( ( `a` ) ( `c` ) )
+                                t_new = VALUE #( ( `a` ) ( `b` ) ( `c` ) ) ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-a10 =b21 =c32 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff(
+                                t_old = VALUE #( ( `a` ) ( `b` ) ( `c` ) )
+                                t_new = VALUE #( ( `b` ) ( `c` ) ) ) ) ).
+    " a line that repeats: the shorter text is part of the longer one
+    cl_abap_unit_assert=>assert_equals(
+        exp = `=a11 =a22 +a03 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff(
+                                t_old = VALUE #( ( `a` ) ( `a` ) )
+                                t_new = VALUE #( ( `a` ) ( `a` ) ( `a` ) ) ) ) ).
+  ENDMETHOD.
+
+  METHOD diff_moved_block.
+    " nothing in common at either end: the middle is all there is, and the
+    " longest common subsequence b, c, d is kept
+    DATA(lt_diff) = zabaputil_cl_util_util_context=>text_diff(
+                        t_old = VALUE #( ( `a` ) ( `b` ) ( `c` ) ( `d` ) )
+                        t_new = VALUE #( ( `b` ) ( `c` ) ( `d` ) ( `a` ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `-a10 =b21 =c32 =d43 +a04 `
+                                        act = diff_as_text( lt_diff ) ).
+
+    lt_diff = zabaputil_cl_util_util_context=>text_diff(
+                  t_old = VALUE #( ( `1` ) ( `a` ) ( `b` ) ( `c` ) ( `9` ) )
+                  t_new = VALUE #( ( `1` ) ( `c` ) ( `a` ) ( `b` ) ( `9` ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `=111 +c02 =a23 =b34 -c40 =955 `
+                                        act = diff_as_text( lt_diff ) ).
+  ENDMETHOD.
+
+  METHOD diff_empty_sides.
+    DATA lt_none TYPE string_table.
+
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>text_diff( t_old = lt_none
+                                                                                    t_new = lt_none ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `+a01 +b02 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff( t_old = lt_none
+                                                                       t_new = VALUE #( ( `a` ) ( `b` ) ) ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-a10 -b20 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff( t_old = VALUE #( ( `a` ) ( `b` ) )
+                                                                       t_new = lt_none ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `-a10 +b01 `
+        act = diff_as_text( zabaputil_cl_util_util_context=>text_diff( t_old = VALUE #( ( `a` ) )
+                                                                       t_new = VALUE #( ( `b` ) ) ) ) ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_file_content DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_file_content.
+
+CLASS ltcl_file_content DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS utf8_well_formed      FOR TESTING.
+    METHODS utf8_malformed        FOR TESTING.
+    METHODS encoding_of_bytes     FOR TESTING.
+    METHODS ascii_head            FOR TESTING.
+    METHODS type_by_signature     FOR TESTING.
+    METHODS type_of_containers    FOR TESTING.
+    METHODS type_of_office_file   FOR TESTING.
+    METHODS type_of_text          FOR TESTING.
+    METHODS type_unknown          FOR TESTING.
+
+    METHODS type_of
+      IMPORTING
+        hex           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    METHODS type_of_string
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_file_content IMPLEMENTATION.
+
+  METHOD type_of.
+    DATA(ls_type) = zabaputil_cl_util_util_context=>file_detect_type( CONV xstring( hex ) ).
+    result = |{ ls_type-extension } { ls_type-mimetype }|.
+  ENDMETHOD.
+
+  METHOD type_of_string.
+    DATA(ls_type) = zabaputil_cl_util_util_context=>file_detect_type(
+                        zabaputil_cl_util_util_context=>conv_get_xstring_by_string( val ) ).
+    result = |{ ls_type-extension } { ls_type-mimetype }|.
+  ENDMETHOD.
+
+  METHOD utf8_well_formed.
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `` ) ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `48656C6C6F` ) ) ).
+    " two, three and four bytes: a-umlaut, the euro sign, an emoji
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `C3A4` ) ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `E282AC` ) ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `F09F9880` ) ) ).
+    " the first and last character of each length, and those next to the surrogates
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `C280DFBF` ) ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `E0A080EFBFBF` ) ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `ED9FBFEE8080` ) ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `F0908080F48FBFBF` ) ) ).
+    " the byte order mark is a character
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `EFBBBF41` ) ) ).
+  ENDMETHOD.
+
+  METHOD utf8_malformed.
+    " a-umlaut of a single-byte code page, a following byte alone
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `48E4` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `80` ) ) ).
+    " cut off behind the lead byte, behind the second of three
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `C3` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `E282` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `E28241` ) ) ).
+    " overlong forms of `/` and of U+0000
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `C0AF` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `C180` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `E09FBF` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `F08FBFBF` ) ) ).
+    " a surrogate, and beyond U+10FFFF
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `EDA080` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `F4908080` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `F5808080` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>conv_check_utf8( CONV xstring( `FF` ) ) ).
+  ENDMETHOD.
+
+  METHOD encoding_of_bytes.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `US-ASCII`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `48656C6C6F` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-8`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `48C3A4` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-8`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `EFBBBF48` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-16LE`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `FFFE4800` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `UTF-16BE`
+        act = zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `FEFF0048` ) ) ).
+    " a-umlaut as one byte: some single-byte code page
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>file_detect_encoding( CONV xstring( `48E4` ) ) ).
+  ENDMETHOD.
+
+  METHOD ascii_head.
+    " `A z~`, a tab, a line feed, NUL and a byte above 127
+    cl_abap_unit_assert=>assert_equals(
+        exp = `A z~  ??`
+        act = zabaputil_cl_util_util_context=>file_ascii_head( val = CONV xstring( `41207A7E090A00E4` )
+                                                               max = 100 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `A `
+        act = zabaputil_cl_util_util_context=>file_ascii_head( val = CONV xstring( `41207A7E` )
+                                                               max = 2 ) ).
+    " the first and the last of the printable characters, and the backtick
+    cl_abap_unit_assert=>assert_equals(
+        exp = `!~``\`
+        act = zabaputil_cl_util_util_context=>file_ascii_head( val = CONV xstring( `217E605C` )
+                                                               max = 4 ) ).
+  ENDMETHOD.
+
+  METHOD type_by_signature.
+    cl_abap_unit_assert=>assert_equals( exp = `pdf application/pdf`
+                                        act = type_of( `255044462D312E370A` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `png image/png`
+                                        act = type_of( `89504E470D0A1A0A0000000D49484452` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `jpg image/jpeg`
+                                        act = type_of( `FFD8FFE000104A464946` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `gif image/gif`
+                                        act = type_of( `474946383961` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `tif image/tiff`
+                                        act = type_of( `49492A0008000000` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `gz application/gzip`
+                                        act = type_of( `1F8B0800` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `7z application/x-7z-compressed`
+                                        act = type_of( `377ABCAF271C0004` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `cfb application/x-cfb`
+                                        act = type_of( `D0CF11E0A1B11AE10000` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `mp3 audio/mpeg`
+                                        act = type_of( `494433030000` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `woff2 font/woff2`
+                                        act = type_of( `774F463200010000` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `exe application/vnd.microsoft.portable-executable`
+                                        act = type_of( `4D5A90000300` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `sqlite application/vnd.sqlite3`
+                                        act = type_of( `53514C69746520666F726D617420330010000101` ) ).
+    " a bitmap: BM, the size, the reserved bytes
+    cl_abap_unit_assert=>assert_equals( exp = `bmp image/bmp`
+                                        act = type_of( `424D460000000000000036000000` ) ).
+  ENDMETHOD.
+
+  METHOD type_of_containers.
+    " RIFF: the format behind the size
+    cl_abap_unit_assert=>assert_equals( exp = `webp image/webp`
+                                        act = type_of( `524946462400000057454250565038` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `wav audio/wav`
+                                        act = type_of( `524946462400000057415645666D7420` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `avi video/x-msvideo`
+                                        act = type_of( `5249464624000000415649204C495354` ) ).
+    " ISO base media: ftyp and the brand - isom, qt, heic
+    cl_abap_unit_assert=>assert_equals( exp = `mp4 video/mp4`
+                                        act = type_of( `000000206674797069736F6D00000200` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `mov video/quicktime`
+                                        act = type_of( `00000014667479707174202000000000` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `heic image/heic`
+                                        act = type_of( `00000018667479706865696300000000` ) ).
+    " ustar at offset 257 of a block of zeros
+    cl_abap_unit_assert=>assert_equals(
+        exp = `tar application/x-tar`
+        act = type_of( |{ repeat( val = `00`
+                                  occ = 257 ) }7573746172003030| ) ).
+  ENDMETHOD.
+
+  METHOD type_of_office_file.
+    " a ZIP archive is what its files say
+    DATA(lv_zip) = zabaputil_cl_util_util_context=>zip_pack(
+                       VALUE #( ( name = `readme.txt` content = CONV xstring( `41` ) ) ) ).
+    DATA(ls_type) = zabaputil_cl_util_util_context=>file_detect_type( lv_zip ).
+    cl_abap_unit_assert=>assert_equals( exp = `zip`
+                                        act = ls_type-extension ).
+    cl_abap_unit_assert=>assert_equals( exp = `application/zip`
+                                        act = ls_type-mimetype ).
+
+    lv_zip = zabaputil_cl_util_util_context=>zip_pack(
+                 VALUE #( ( name = `[Content_Types].xml` content = CONV xstring( `41` ) )
+                          ( name = `xl/workbook.xml`     content = CONV xstring( `41` ) ) ) ).
+    ls_type = zabaputil_cl_util_util_context=>file_detect_type( lv_zip ).
+    cl_abap_unit_assert=>assert_equals( exp = `xlsx`
+                                        act = ls_type-extension ).
+    cl_abap_unit_assert=>assert_equals( exp = `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+                                        act = ls_type-mimetype ).
+
+    lv_zip = zabaputil_cl_util_util_context=>zip_pack(
+                 VALUE #( ( name = `word/document.xml` content = CONV xstring( `41` ) ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `docx`
+        act = zabaputil_cl_util_util_context=>file_detect_type( lv_zip )-extension ).
+
+    lv_zip = zabaputil_cl_util_util_context=>zip_pack(
+                 VALUE #( ( name = `META-INF/MANIFEST.MF` content = CONV xstring( `41` ) ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `jar`
+        act = zabaputil_cl_util_util_context=>file_detect_type( lv_zip )-extension ).
+
+    " the signature of an archive in front of bytes that are none
+    cl_abap_unit_assert=>assert_equals( exp = `zip application/zip`
+                                        act = type_of( `504B030400000000` ) ).
+  ENDMETHOD.
+
+  METHOD type_of_text.
+    cl_abap_unit_assert=>assert_equals( exp = `xml application/xml`
+                                        act = type_of_string( `<?xml version="1.0"?><root/>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `svg image/svg+xml`
+                                        act = type_of_string( `<?xml version="1.0"?><svg xmlns="x"/>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `svg image/svg+xml`
+                                        act = type_of_string( `<svg xmlns="x"/>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `html text/html`
+                                        act = type_of_string( |\n<!DOCTYPE html><html></html>| ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `html text/html`
+                                        act = type_of_string( `<HTML><body/></HTML>` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `rtf application/rtf`
+                                        act = type_of_string( `{\rtf1\ansi text}` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `json application/json`
+                                        act = type_of_string( |\{ "a": [1, 2] \}\n| ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `json application/json`
+                                        act = type_of_string( `[1,2,3]` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `txt text/plain`
+                                        act = type_of_string( `{ not closed` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `txt text/plain`
+                                        act = type_of_string( |a;b;c\r\n1;2;3\r\n| ) ).
+    " UTF-8 with its byte order mark, and with an umlaut
+    cl_abap_unit_assert=>assert_equals( exp = `xml application/xml`
+                                        act = type_of( `EFBBBF3C3F786D6C3F3E` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `txt text/plain`
+                                        act = type_of( `48C3A46C6C6F` ) ).
+  ENDMETHOD.
+
+  METHOD type_unknown.
+    DATA(ls_type) = zabaputil_cl_util_util_context=>file_detect_type( CONV xstring( `` ) ).
+    cl_abap_unit_assert=>assert_initial( ls_type ).
+    " a control character, a single-byte umlaut: no text, and nothing known
+    ls_type = zabaputil_cl_util_util_context=>file_detect_type( CONV xstring( `0102030405` ) ).
+    cl_abap_unit_assert=>assert_initial( ls_type ).
+    ls_type = zabaputil_cl_util_util_context=>file_detect_type( CONV xstring( `48E46C6C6F` ) ).
+    cl_abap_unit_assert=>assert_initial( ls_type ).
+    " BM as the beginning of a text is no bitmap
+    cl_abap_unit_assert=>assert_equals( exp = `txt text/plain`
+                                        act = type_of_string( `BMW and others, a text` ) ).
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_http_sign_oauth DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_http_sign_oauth.
+
+CLASS ltcl_http_sign_oauth DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    CONSTANTS cv_key    TYPE string VALUE `AKIDEXAMPLE`.
+    CONSTANTS cv_secret TYPE string VALUE `wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY`.
+    CONSTANTS cv_stamp  TYPE timestamp VALUE '20150830123600'.
+
+    METHODS aws_documented_request FOR TESTING.
+    METHODS aws_vanilla_request    FOR TESTING.
+    METHODS aws_post_with_token    FOR TESTING.
+    METHODS aws_s3_path_once       FOR TESTING.
+    METHODS aws_unsigned_payload   FOR TESTING.
+    METHODS aws_rejects            FOR TESTING.
+    METHODS oauth_client_basic     FOR TESTING.
+    METHODS oauth_client_in_body   FOR TESTING.
+    METHODS oauth_password_refresh FOR TESTING.
+    METHODS oauth_request_rejects  FOR TESTING.
+    METHODS oauth_response_token   FOR TESTING.
+    METHODS oauth_response_error   FOR TESTING.
+
+    METHODS header
+      IMPORTING
+        t_header      TYPE zabaputil_cl_util_util_context=>ty_t_name_value
+        name          TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_http_sign_oauth IMPLEMENTATION.
+
+  METHOD header.
+
+    LOOP AT t_header INTO DATA(ls_header) WHERE n = name.
+      result = ls_header-v.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD aws_documented_request.
+
+    " the worked example of the signing documentation
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url            = `https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08`
+        region         = `us-east-1`
+        service        = `iam`
+        access_key     = cv_key
+        secret_key     = cv_secret
+        timestamp      = cv_stamp
+        content_sha256 = abap_false
+        t_header       = VALUE #( ( n = `Content-Type`
+                                    v = `application/x-www-form-urlencoded; charset=utf-8` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/iam/aws4_request, ` &&
+              `SignedHeaders=content-type;host;x-amz-date, ` &&
+              `Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `20150830T123600Z`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-date` ) ).
+    " the caller's header comes back as it was given, no hash header
+    cl_abap_unit_assert=>assert_equals( exp = `application/x-www-form-urlencoded; charset=utf-8`
+                                        act = header( t_header = lt_header
+                                                      name     = `Content-Type` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_header ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_vanilla_request.
+
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url            = `https://example.amazonaws.com/`
+        region         = `us-east-1`
+        service        = `service`
+        access_key     = cv_key
+        secret_key     = cv_secret
+        timestamp      = cv_stamp
+        content_sha256 = abap_false ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, ` &&
+              `SignedHeaders=host;x-amz-date, ` &&
+              `Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+
+    " no path at all is the path /
+    DATA(lt_no_path) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url            = `https://EXAMPLE.amazonaws.com:443`
+        region         = `us-east-1`
+        service        = `service`
+        access_key     = cv_key
+        secret_key     = cv_secret
+        timestamp      = cv_stamp
+        content_sha256 = abap_false ).
+    cl_abap_unit_assert=>assert_equals( exp = header( t_header = lt_header
+                                                      name     = `Authorization` )
+                                        act = header( t_header = lt_no_path
+                                                      name     = `Authorization` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_post_with_token.
+
+    " a body, a session token, a query out of order, a path to encode
+    " twice, a header value with blanks to collapse
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        method        = `post`
+        url           = `https://example.execute-api.eu-central-1.amazonaws.com/prod/orders/a b?b=2&a=x%2Fy&a=1`
+        body          = `{"id":1}`
+        region        = `eu-central-1`
+        service       = `execute-api`
+        access_key    = cv_key
+        secret_key    = cv_secret
+        session_token = `TOKEN123`
+        timestamp     = cv_stamp
+        t_header      = VALUE #( ( n = `Content-Type` v = `application/json` )
+                                 ( n = `X-Custom`     v = `  two   spaces ` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/eu-central-1/execute-api/aws4_request, ` &&
+              `SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token;x-custom, ` &&
+              `Signature=b8faa80a7f2bb8c5413572cc6ed7137eba5edcc2453c107638b38d1a66400c59`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `037c9214eef74cc3887f3a4f085b4e17d76280dafd273b0ee160c09c4ba1cfd4`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-content-sha256` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `TOKEN123`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-security-token` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_s3_path_once.
+
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        method     = `PUT`
+        url        = `https://bucket.s3.amazonaws.com/folder/my%20file%2B1.txt`
+        body       = `hello`
+        region     = `us-east-1`
+        service    = `s3`
+        access_key = cv_key
+        secret_key = cv_secret
+        timestamp  = cv_stamp ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/s3/aws4_request, ` &&
+              `SignedHeaders=host;x-amz-content-sha256;x-amz-date, ` &&
+              `Signature=be1ac4832e4788e721789ded629da7e62f4d902c68fcca80e60123614e6744f8`
+        act = header( t_header = lt_header
+                      name     = `Authorization` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_unsigned_payload.
+
+    DATA(lt_header) = zabaputil_cl_util_util_context=>http_sign_aws_v4(
+        url          = `https://bucket.s3.amazonaws.com/a.txt`
+        region       = `us-east-1`
+        service      = `s3`
+        access_key   = cv_key
+        secret_key   = cv_secret
+        timestamp    = cv_stamp
+        payload_hash = `UNSIGNED-PAYLOAD` ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `UNSIGNED-PAYLOAD`
+                                        act = header( t_header = lt_header
+                                                      name     = `x-amz-content-sha256` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool(
+        header( t_header = lt_header
+                name     = `Authorization` )
+          CS `Signature=2c1f0e515d47d88c51b0278375160c2fed6cc36213ea23cb1c60ffa560dab714` ) ).
+
+  ENDMETHOD.
+
+  METHOD aws_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_sign_aws_v4( url        = `iam.amazonaws.com/`
+                                                          region     = `us-east-1`
+                                                          service    = `iam`
+                                                          access_key = cv_key
+                                                          secret_key = cv_secret ).
+        cl_abap_unit_assert=>fail( `a URL without a scheme was signed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_url).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_url->get_text( ) CS `absolute URL` ) ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_sign_aws_v4( url        = `https://iam.amazonaws.com/`
+                                                          region     = ``
+                                                          service    = `iam`
+                                                          access_key = cv_key
+                                                          secret_key = cv_secret ).
+        cl_abap_unit_assert=>fail( `a request without a region was signed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_region).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_region->get_text( ) CS `required` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD oauth_client_basic.
+
+    DATA(ls_request) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = `my-client`
+        client_secret       = `s3cr:t %`
+        grant_type          = `client_credentials`
+        scope               = `read write`
+        username            = ``
+        password            = ``
+        refresh_token       = ``
+        credentials_in_body = abap_false
+        t_param             = VALUE #( ( n = `audience` v = `https://api.example.com/` ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `grant_type=client_credentials&scope=read%20write&audience=https%3A%2F%2Fapi.example.com%2F`
+        act = ls_request-body ).
+    " base64 of my-client:s3cr%3At%20%25
+    cl_abap_unit_assert=>assert_equals( exp = `Basic bXktY2xpZW50OnMzY3IlM0F0JTIwJTI1`
+                                        act = header( t_header = ls_request-t_header
+                                                      name     = `Authorization` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `application/json`
+                                        act = header( t_header = ls_request-t_header
+                                                      name     = `Accept` ) ).
+
+  ENDMETHOD.
+
+  METHOD oauth_client_in_body.
+
+    DATA(ls_request) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = `my-client`
+        client_secret       = `a&b=c`
+        grant_type          = `client_credentials`
+        scope               = ``
+        username            = ``
+        password            = ``
+        refresh_token       = ``
+        credentials_in_body = abap_true
+        t_param             = VALUE #( ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `grant_type=client_credentials&client_id=my-client&client_secret=a%26b%3Dc`
+        act = ls_request-body ).
+    cl_abap_unit_assert=>assert_initial( header( t_header = ls_request-t_header
+                                                 name     = `Authorization` ) ).
+
+  ENDMETHOD.
+
+  METHOD oauth_password_refresh.
+
+    DATA(ls_password) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = ``
+        client_secret       = ``
+        grant_type          = `password`
+        scope               = ``
+        username            = `jane`
+        password            = `p w`
+        refresh_token       = ``
+        credentials_in_body = abap_false
+        t_param             = VALUE #( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `grant_type=password&username=jane&password=p%20w`
+                                        act = ls_password-body ).
+    " no client, no Basic header
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( ls_password-t_header ) ).
+
+    " a field of t_param replaces the one of the same name
+    DATA(ls_refresh) = zabaputil_cl_util_util_context=>http_oauth_request(
+        client_id           = ``
+        client_secret       = ``
+        grant_type          = `refresh_token`
+        scope               = `a`
+        username            = ``
+        password            = ``
+        refresh_token       = `R1`
+        credentials_in_body = abap_false
+        t_param             = VALUE #( ( n = `scope` v = `b` ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `grant_type=refresh_token&refresh_token=R1&scope=b`
+                                        act = ls_refresh-body ).
+
+  ENDMETHOD.
+
+  METHOD oauth_request_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_request( client_id           = `c`
+                                                            client_secret       = `s`
+                                                            grant_type          = `password`
+                                                            scope               = ``
+                                                            username            = ``
+                                                            password            = ``
+                                                            refresh_token       = ``
+                                                            credentials_in_body = abap_false
+                                                            t_param             = VALUE #( ) ).
+        cl_abap_unit_assert=>fail( `a password grant without a user was built` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_user).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_user->get_text( ) CS `username` ) ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_token( url       = ``
+                                                          client_id = `c` ).
+        cl_abap_unit_assert=>fail( `a token was fetched without an endpoint` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_url).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_url->get_text( ) CS `token endpoint` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD oauth_response_token.
+
+    DATA(lv_before) = zabaputil_cl_util_util_context=>time_get_timestamp( ).
+    DATA(ls_token) = zabaputil_cl_util_util_context=>http_oauth_response( VALUE #(
+        code = 200
+        body = `{"access_token":"abc.def","token_type":"Bearer","expires_in":3600,` &&
+               `"refresh_token":"r-1","scope":"read write"}` ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `abc.def`
+                                        act = ls_token-access_token ).
+    cl_abap_unit_assert=>assert_equals( exp = `Bearer`
+                                        act = ls_token-token_type ).
+    cl_abap_unit_assert=>assert_equals( exp = 3600
+                                        act = ls_token-expires_in ).
+    cl_abap_unit_assert=>assert_equals( exp = `r-1`
+                                        act = ls_token-refresh_token ).
+    cl_abap_unit_assert=>assert_equals( exp = `read write`
+                                        act = ls_token-scope ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ls_token-expires_at > lv_before ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( ls_token-raw CS `access_token` ) ).
+
+    " no expires_in: no expiry
+    DATA(ls_open) = zabaputil_cl_util_util_context=>http_oauth_response( VALUE #(
+        code = 200
+        body = `{"access_token":"t"}` ) ).
+    cl_abap_unit_assert=>assert_initial( ls_open-expires_in ).
+    cl_abap_unit_assert=>assert_initial( ls_open-expires_at ).
+
+  ENDMETHOD.
+
+  METHOD oauth_response_error.
+
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_response( VALUE #(
+            code = 401
+            body = `{"error":"invalid_client","error_description":"Unknown client"}` ) ).
+        cl_abap_unit_assert=>fail( `an error answer became a token` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_client).
+        cl_abap_unit_assert=>assert_equals( exp = `OAUTH_TOKEN_FAILED - HTTP 401: invalid_client - Unknown client`
+                                            act = lx_client->get_text( ) ).
+    ENDTRY.
+
+    " the error page of a proxy is no JSON
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_response( VALUE #( code = 502
+                                                                      body = `<html>Bad Gateway</html>` ) ).
+        cl_abap_unit_assert=>fail( `an HTML page became a token` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_html).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_html->get_text( ) CS `HTTP 502` ) ).
+    ENDTRY.
+
+    " a success status without a token is no success
+    TRY.
+        zabaputil_cl_util_util_context=>http_oauth_response( VALUE #( code = 200
+                                                                      body = `{"token_type":"Bearer"}` ) ).
+        cl_abap_unit_assert=>fail( `an answer without a token passed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_empty).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_empty->get_text( ) CS `no access_token` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+CLASS ltcl_sap_wrappers DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_sap_wrappers.
+
+CLASS ltcl_sap_wrappers DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS bdc_recording          FOR TESTING.
+    METHODS bdc_rejects            FOR TESTING.
+    METHODS source_rejects         FOR TESTING.
+    METHODS where_used_escape      FOR TESTING.
+    METHODS aunit_rejects          FOR TESTING.
+    METHODS aunit_alert_as_text    FOR TESTING.
+    METHODS cds_annotation_values  FOR TESTING.
+    METHODS idoc_rejects           FOR TESTING.
+    METHODS idoc_control_to_row    FOR TESTING.
+    METHODS cert_pem_to_der        FOR TESTING.
+    METHODS cert_rejects           FOR TESTING.
+    METHODS ftp_rejects            FOR TESTING.
+    METHODS holiday_rejects        FOR TESTING.
+    METHODS otr_rejects            FOR TESTING.
+    METHODS update_task_outside    FOR TESTING.
+    METHODS method_param_names     FOR TESTING.
+    METHODS row_set_by_name        FOR TESTING.
+    METHODS without_the_system     FOR TESTING.
+
+    METHODS raised
+      IMPORTING
+        error TYPE REF TO zabaputil_cx_util_util_error
+        text  TYPE string.
+
+ENDCLASS.
+
+CLASS ltcl_sap_wrappers IMPLEMENTATION.
+
+  METHOD raised.
+
+    cl_abap_unit_assert=>assert_true( act = xsdbool( error->get_text( ) CS text )
+                                      msg = error->get_text( ) ).
+
+  ENDMETHOD.
+
+  METHOD bdc_recording.
+
+    DATA lt_bdc TYPE zabaputil_cl_util_util_context=>ty_t_bdc.
+
+    zabaputil_cl_util_util_context=>bdc_add_screen( EXPORTING program = `sapmm03m`
+                                                              dynpro  = `0100`
+                                                    CHANGING  t_bdc   = lt_bdc ).
+    zabaputil_cl_util_util_context=>bdc_add_field( EXPORTING name  = `RM03M-MATNR`
+                                                             value = `4711`
+                                                   CHANGING  t_bdc = lt_bdc ).
+    zabaputil_cl_util_util_context=>bdc_add_field( EXPORTING name  = `BDC_OKCODE`
+                                                             value = `/00`
+                                                   CHANGING  t_bdc = lt_bdc ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_bdc ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_bdc( program  = `SAPMM03M`
+                                                              dynpro   = `0100`
+                                                              dynbegin = abap_true )
+        act = lt_bdc[ 1 ] ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_bdc( fnam = `BDC_OKCODE`
+                                                              fval = `/00` )
+        act = lt_bdc[ 3 ] ).
+
+  ENDMETHOD.
+
+  METHOD bdc_rejects.
+
+    DATA lt_bdc TYPE zabaputil_cl_util_util_context=>ty_t_bdc.
+
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = `MM03`
+                                                              t_bdc = lt_bdc ).
+        cl_abap_unit_assert=>fail( `a transaction ran without a recording` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_empty).
+        raised( error = lx_empty
+                text  = `recording` ).
+    ENDTRY.
+
+    zabaputil_cl_util_util_context=>bdc_add_screen( EXPORTING program = `SAPMM03M`
+                                                              dynpro  = `0100`
+                                                    CHANGING  t_bdc   = lt_bdc ).
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = ``
+                                                              t_bdc = lt_bdc ).
+        cl_abap_unit_assert=>fail( `a recording ran without a transaction` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_tcode).
+        raised( error = lx_tcode
+                text  = `transaction code` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode = `MM03`
+                                                              t_bdc = lt_bdc
+                                                              mode  = `Q` ).
+        cl_abap_unit_assert=>fail( `the mode Q was taken` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_mode).
+        raised( error = lx_mode
+                text  = `no mode` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>bdc_call_transaction( tcode  = `MM03`
+                                                              t_bdc  = lt_bdc
+                                                              update = `AS` ).
+        cl_abap_unit_assert=>fail( `the update mode AS was taken` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_update).
+        raised( error = lx_update
+                text  = `no update mode` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD source_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>source_get_program( `` ).
+        cl_abap_unit_assert=>fail( `a program without a name was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_name).
+        raised( error = lx_name
+                text  = `name of the program` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>source_search(
+            pattern   = ``
+            t_program = VALUE #( ( sign = `I` option = `CP` low = `Z*` ) ) ).
+        cl_abap_unit_assert=>fail( `an empty text was searched` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_pattern).
+        raised( error = lx_pattern
+                text  = `text to search` ).
+    ENDTRY.
+    " every program of the system is no search
+    TRY.
+        zabaputil_cl_util_util_context=>source_search( pattern   = `SELECT`
+                                                       t_program = VALUE #( ) ).
+        cl_abap_unit_assert=>fail( `a search without programs started` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_programs).
+        raised( error = lx_programs
+                text  = `t_program` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>source_where_used( `` ).
+        cl_abap_unit_assert=>fail( `a where-used list without an object` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_object).
+        raised( error = lx_object
+                text  = `name of the object` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD where_used_escape.
+
+    " the underscore of a name is no wildcard of LIKE
+    cl_abap_unit_assert=>assert_equals( exp = `ZCL#_MY#_CLASS`
+                                        act = zabaputil_cl_util_util_context=>filter_sql_like_escape( `ZCL_MY_CLASS` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `A#%B##C`
+                                        act = zabaputil_cl_util_util_context=>filter_sql_like_escape( `A%B#C` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `PLAIN`
+                                        act = zabaputil_cl_util_util_context=>filter_sql_like_escape( `PLAIN` ) ).
+
+  ENDMETHOD.
+
+  METHOD aunit_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>aunit_run( `` ).
+        cl_abap_unit_assert=>fail( `tests ran without an object` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_name).
+        raised( error = lx_name
+                text  = `name of the object` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>aunit_run( object_name = `ZCL_ANY`
+                                                   object_type = `TABL` ).
+        cl_abap_unit_assert=>fail( `tests of a table ran` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_type).
+        raised( error = lx_type
+                text  = `CLAS, PROG or FUGR` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD aunit_alert_as_text.
+
+    TYPES:
+      BEGIN OF ty_s_text_info,
+        id     TYPE c LENGTH 4,
+        params TYPE string_table,
+      END OF ty_s_text_info.
+    TYPES:
+      BEGIN OF ty_s_alert,
+        kind       TYPE c LENGTH 1,
+        header     TYPE ty_s_text_info,
+        text_infos TYPE STANDARD TABLE OF ty_s_text_info WITH EMPTY KEY,
+      END OF ty_s_alert.
+
+    DATA(ls_alert) = VALUE ty_s_alert(
+        kind       = `F`
+        header     = VALUE #( params = VALUE #( ( `Critical Assertion Error:` ) ( `'Equals'` ) ) )
+        text_infos = VALUE #( ( params = VALUE #( ( `Expected [1]` ) ( `Actual [2]` ) ) )
+                              ( params = VALUE #( ) )
+                              ( params = VALUE #( ( `  Test 'LTCL=>M'  ` ) ) ) ) ).
+
+    DATA(lt_text) = zabaputil_cl_util_util_context=>aunit_alert_texts( ls_alert ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 3
+                                        act = lines( lt_text ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `[F] Critical Assertion Error: 'Equals'`
+                                        act = lt_text[ 1 ] ).
+    cl_abap_unit_assert=>assert_equals( exp = `Expected [1] Actual [2]`
+                                        act = lt_text[ 2 ] ).
+    cl_abap_unit_assert=>assert_equals( exp = `Test 'LTCL=>M'`
+                                        act = lt_text[ 3 ] ).
+
+  ENDMETHOD.
+
+  METHOD cds_annotation_values.
+
+    cl_abap_unit_assert=>assert_equals( exp = `Sales Order`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `'Sales Order'` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `it's`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `'it''s'` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `#CHECK`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `#CHECK` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `true`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `true` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = ``
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `''` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `'`
+                                        act = zabaputil_cl_util_util_context=>cds_annotation_value( `'` ) ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>cds_get_annotations( `` ).
+        cl_abap_unit_assert=>fail( `annotations of no entity were read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_entity).
+        raised( error = lx_entity
+                text  = `name of the entity` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_rejects.
+
+    DATA(lt_segment) = VALUE zabaputil_cl_util_util_context=>ty_t_idoc_segment( ( segnam = `E1MARAM`
+                                                                                 sdata  = `X` ) ).
+
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_create( control   = VALUE #( message_type = `MATMAS` )
+                                                     t_segment = lt_segment ).
+        cl_abap_unit_assert=>fail( `an IDoc without a basic type was created` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_type).
+        raised( error = lx_type
+                text  = `basic_type` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_create( control   = VALUE #( message_type = `MATMAS`
+                                                                          basic_type   = `MATMAS05` )
+                                                     t_segment = VALUE #( ) ).
+        cl_abap_unit_assert=>fail( `an IDoc without segments was created` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_segment).
+        raised( error = lx_segment
+                text  = `segment` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_create( control   = VALUE #( message_type = `MATMAS`
+                                                                          basic_type   = `MATMAS05`
+                                                                          direction    = `3` )
+                                                     t_segment = lt_segment ).
+        cl_abap_unit_assert=>fail( `an IDoc of direction 3 was created` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_direction).
+        raised( error = lx_direction
+                text  = `no direction` ).
+    ENDTRY.
+
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_set_status( docnum = ``
+                                                         status = `68` ).
+        cl_abap_unit_assert=>fail( `a status was written to no IDoc` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_docnum).
+        raised( error = lx_docnum
+                text  = `IDoc number` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_set_status( docnum = `4711`
+                                                         status = `6A` ).
+        cl_abap_unit_assert=>fail( `the status 6A was written` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_status).
+        raised( error = lx_status
+                text  = `no IDoc status` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>idoc_reprocess( `` ).
+        cl_abap_unit_assert=>fail( `no IDoc was reprocessed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_reprocess).
+        raised( error = lx_reprocess
+                text  = `IDoc number` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD idoc_control_to_row.
+
+    TYPES:
+      BEGIN OF ty_s_edidc,
+        docnum TYPE n LENGTH 16,
+        direct TYPE c LENGTH 1,
+        mestyp TYPE c LENGTH 30,
+        idoctp TYPE c LENGTH 30,
+        sndprt TYPE c LENGTH 2,
+        sndprn TYPE c LENGTH 10,
+        rcvprt TYPE c LENGTH 2,
+        rcvprn TYPE c LENGTH 10,
+      END OF ty_s_edidc.
+    DATA ls_row TYPE ty_s_edidc.
+
+    " a row without the port fields: what is not there is left out
+    zabaputil_cl_util_util_context=>idoc_fill_control(
+      EXPORTING control   = VALUE #( message_type     = `MATMAS`
+                                     basic_type       = `MATMAS05`
+                                     sender_port      = `SAPDEV`
+                                     sender_type      = `LS`
+                                     sender_partner   = `DEVCLNT100`
+                                     receiver_type    = `LS`
+                                     receiver_partner = `QASCLNT200` )
+                direction = `2`
+      CHANGING  row       = ls_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = VALUE ty_s_edidc( direct = `2`
+                                                                mestyp = `MATMAS`
+                                                                idoctp = `MATMAS05`
+                                                                sndprt = `LS`
+                                                                sndprn = `DEVCLNT100`
+                                                                rcvprt = `LS`
+                                                                rcvprn = `QASCLNT200` )
+                                        act = ls_row ).
+
+  ENDMETHOD.
+
+  METHOD cert_pem_to_der.
+
+    DATA(lv_der) = CONV xstring( `3082010A0282010100C1D2E3F405` ).
+    DATA(lv_base64) = zabaputil_cl_util_util_context=>conv_encode_x_base64( lv_der ).
+
+    " DER passes as it is
+    cl_abap_unit_assert=>assert_equals( exp = lv_der
+                                        act = zabaputil_cl_util_util_context=>cert_get_der( lv_der ) ).
+
+    " PEM: the armor and the line breaks go, with LF and with CR LF
+    DATA(lv_pem) = |-----BEGIN CERTIFICATE-----\n{ lv_base64(8) }\n{ lv_base64+8 }\n-----END CERTIFICATE-----\n|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_der
+        act = zabaputil_cl_util_util_context=>cert_get_der(
+                  zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_pem ) ) ).
+    lv_pem = |-----BEGIN CERTIFICATE-----\r\n{ lv_base64 }\r\n-----END CERTIFICATE-----\r\n|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_der
+        act = zabaputil_cl_util_util_context=>cert_get_der(
+                  zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_pem ) ) ).
+
+    " a chain: the first certificate
+    lv_pem = |-----BEGIN CERTIFICATE-----\n{ lv_base64 }\n-----END CERTIFICATE-----\n| &&
+             |-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n|.
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_der
+        act = zabaputil_cl_util_util_context=>cert_get_der(
+                  zabaputil_cl_util_util_context=>conv_get_xstring_by_string( lv_pem ) ) ).
+
+    " too short for either
+    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `3082` )
+                                        act = zabaputil_cl_util_util_context=>cert_get_der( CONV xstring( `3082` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD cert_rejects.
+
+    DATA lv_empty TYPE xstring.
+
+    TRY.
+        zabaputil_cl_util_util_context=>cert_parse( lv_empty ).
+        cl_abap_unit_assert=>fail( `an empty certificate was parsed` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_parse).
+        raised( error = lx_parse
+                text  = `certificate is empty` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>cert_add( lv_empty ).
+        cl_abap_unit_assert=>fail( `an empty certificate was added` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_add).
+        raised( error = lx_add
+                text  = `certificate is empty` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>cert_list( context = `` ).
+        cl_abap_unit_assert=>fail( `a PSE without a context was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_list).
+        raised( error = lx_list
+                text  = `context and application` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD ftp_rejects.
+
+    DATA lv_empty TYPE xstring.
+
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_connect( host     = ``
+                                                     user     = `u`
+                                                     password = `p` ).
+        cl_abap_unit_assert=>fail( `a connection to no host was opened` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_host).
+        raised( error = lx_host
+                text  = `host and user` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_command( handle  = 1
+                                                     command = `` ).
+        cl_abap_unit_assert=>fail( `an empty command was sent` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_command).
+        raised( error = lx_command
+                text  = `command is missing` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_upload( handle  = 1
+                                                    name    = ``
+                                                    content = lv_empty ).
+        cl_abap_unit_assert=>fail( `a file without a name was written` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_upload).
+        raised( error = lx_upload
+                text  = `name of the file` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>ftp_download( handle = 1
+                                                      name   = `` ).
+        cl_abap_unit_assert=>fail( `a file without a name was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_download).
+        raised( error = lx_download
+                text  = `name of the file` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD holiday_rejects.
+
+    DATA lv_no_date TYPE d.
+
+    TRY.
+        zabaputil_cl_util_util_context=>cal_is_holiday( date        = '20241225'
+                                                        calendar_id = `` ).
+        cl_abap_unit_assert=>fail( `a holiday without a calendar` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_calendar).
+        raised( error = lx_calendar
+                text  = `holiday calendar is missing` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>cal_is_holiday( date        = lv_no_date
+                                                        calendar_id = `DE` ).
+        cl_abap_unit_assert=>fail( `a holiday without a date` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_date).
+        raised( error = lx_date
+                text  = `date is missing` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD otr_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>otr_get_text( `` ).
+        cl_abap_unit_assert=>fail( `a text without an alias was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_alias).
+        raised( error = lx_alias
+                text  = `alias is missing` ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>otr_get_text_by_id( `NOT-A-GUID` ).
+        cl_abap_unit_assert=>fail( `a concept that is no id was read` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_concept).
+        raised( error = lx_concept
+                text  = `no OTR concept` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD update_task_outside.
+
+    " a unit test never runs in the update task
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>update_task_is_active( ) ).
+
+  ENDMETHOD.
+
+  METHOD method_param_names.
+
+    DATA(lt_importing) = zabaputil_cl_util_util_context=>sys_method_param_names(
+                             type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                             method    = `bdc_add_field`
+                             kind      = cl_abap_objectdescr=>importing ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `NAME` ) ( `VALUE` ) )
+                                        act = lt_importing ).
+
+    DATA(lt_changing) = zabaputil_cl_util_util_context=>sys_method_param_names(
+                            type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                            method    = `BDC_ADD_FIELD`
+                            kind      = cl_abap_objectdescr=>changing ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `T_BDC` ) )
+                                        act = lt_changing ).
+
+    " no such method, no such class: empty, no dump
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>sys_method_param_names(
+                                             type_name = `ZABAPUTIL_CL_UTIL_UTIL_CONTEXT`
+                                             method    = `NO_SUCH_METHOD`
+                                             kind      = cl_abap_objectdescr=>importing ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>sys_method_param_names(
+                                             type_name = `ZCL_ABAPUTIL_NO_SUCH_CLASS`
+                                             method    = `ANY`
+                                             kind      = cl_abap_objectdescr=>importing ) ).
+
+  ENDMETHOD.
+
+  METHOD row_set_by_name.
+
+    TYPES:
+      BEGIN OF ty_s_row,
+        fnam   TYPE c LENGTH 10,
+        number TYPE n LENGTH 6,
+      END OF ty_s_row.
+    DATA ls_row TYPE ty_s_row.
+
+    zabaputil_cl_util_util_context=>row_set( EXPORTING name  = `fnam`
+                                                       value = `MATNR`
+                                             CHANGING  row   = ls_row ).
+    zabaputil_cl_util_util_context=>row_set( EXPORTING name  = `NUMBER`
+                                                       value = 7
+                                             CHANGING  row   = ls_row ).
+    zabaputil_cl_util_util_context=>row_set( EXPORTING name  = `NOT_THERE`
+                                                       value = `x`
+                                             CHANGING  row   = ls_row ).
+
+    cl_abap_unit_assert=>assert_equals( exp = VALUE ty_s_row( fnam   = `MATNR`
+                                                              number = `000007` )
+                                        act = ls_row ).
+
+  ENDMETHOD.
+
+  METHOD without_the_system.
+
+    " a runtime without the repository tables and function modules, and a
+    " system without the object: an exception of this catalog or an empty
+    " answer, never a dump
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>source_where_used( `ZABAPUTIL_NO_SUCH_OBJECT` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial(
+            zabaputil_cl_util_util_context=>cds_get_annotations( `ZABAPUTIL_NO_SUCH_VIEW` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>enh_get_implementations(
+            t_name = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NONE` ) ) ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>otr_get_text_by_id(
+                                                 concept = `00000000000000000000000000000000`
+                                                 langu   = `E` ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>source_search(
+            pattern   = `ZABAPUTIL_NO_SUCH_TEXT`
+            t_program = VALUE #( ( sign = `I` option = `EQ` low = `ZABAPUTIL_NO_SUCH_PROGRAM` ) ) ) ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.

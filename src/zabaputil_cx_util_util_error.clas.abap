@@ -230,8 +230,7 @@ CLASS zabaputil_cx_util_util_error IMPLEMENTATION.
     DATA(lv_message) = val->get_text( ).
     lv_message = COND #( WHEN lv_message IS INITIAL THEN `UNKNOWN_ERROR` ELSE lv_message ).
 
-    result = `--- error ---` && lv_nl && lv_message &&
-             lv_nl && lv_nl && `--- exception chain ---`.
+    result = |--- error ---{ lv_nl }{ lv_message }{ lv_nl }{ lv_nl }--- exception chain ---|.
 
     DATA(lo_x) = val.
     WHILE lo_x IS BOUND AND lv_count < cv_chain_max.
@@ -306,8 +305,7 @@ CLASS zabaputil_cx_util_util_error IMPLEMENTATION.
     " the server-side logs carry it anyway
     " the system fields through the one reader of the context class
     DATA(ls_sy) = zabaputil_cl_util_util_context=>sy_get( ).
-    result = `--- context ---` && lv_nl &&
-             |    system   : { ls_sy-sysid } / release { ls_sy-saprl }| && lv_nl &&
+    result = |--- context ---{ lv_nl }    system   : { ls_sy-sysid } / release { ls_sy-saprl }{ lv_nl }| &&
              |    time     : { ls_sy-datum } { ls_sy-uzeit }|.
 
   ENDMETHOD.

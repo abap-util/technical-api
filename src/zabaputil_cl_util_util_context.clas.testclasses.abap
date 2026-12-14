@@ -17710,3 +17710,869 @@ CLASS ltcl_hunt_e IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+"! texts: extract, pairs, words, templates, range rows from text
+CLASS ltcl_text_ext DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS range_by_text            FOR TESTING.
+    METHODS extract_between          FOR TESTING.
+    METHODS extract_between_open     FOR TESTING.
+    METHODS extract_all_between      FOR TESTING.
+    METHODS split_pairs              FOR TESTING.
+    METHODS split_pairs_value_sep    FOR TESTING.
+    METHODS words                    FOR TESTING.
+    METHODS title_case               FOR TESTING.
+    METHODS template_render          FOR TESTING.
+    METHODS template_missing         FOR TESTING.
+    METHODS template_partial         FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_text_ext IMPLEMENTATION.
+
+  METHOD range_by_text.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_range( ( sign = `I` option = `EQ` low = `A` )
+                                                              ( sign = `I` option = `BT` low = `1` high = `5` )
+                                                              ( sign = `E` option = `CP` low = `X*` ) )
+        act = zabaputil_cl_util_util_context=>range_get_by_text( `A; I,BT,1,5 ;e,cp,X*;;` ) ).
+
+  ENDMETHOD.
+
+  METHOD extract_between.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `bold`
+        act = zabaputil_cl_util_util_context=>c_extract_between( val   = `a <b>bold</b> text`
+                                                                 left  = `<b>`
+                                                                 right = `</b>` ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>c_extract_between( val   = `a <b>bold</b> text`
+                                                           left  = `<i>`
+                                                           right = `</i>` ) ).
+
+  ENDMETHOD.
+
+  METHOD extract_between_open.
+
+    " an empty left reads from the start, an empty right to the end
+    cl_abap_unit_assert=>assert_equals(
+        exp = `key`
+        act = zabaputil_cl_util_util_context=>c_extract_between( val   = `key=value`
+                                                                 left  = ``
+                                                                 right = `=` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `value`
+        act = zabaputil_cl_util_util_context=>c_extract_between( val   = `key=value`
+                                                                 left  = `=`
+                                                                 right = `` ) ).
+
+  ENDMETHOD.
+
+  METHOD extract_all_between.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `a` ) ( `` ) ( `c` ) )
+        act = zabaputil_cl_util_util_context=>c_extract_all_between( val   = `[a] x [] [c] [d`
+                                                                     left  = `[`
+                                                                     right = `]` ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>c_extract_all_between( val   = `[a]`
+                                                               left  = ``
+                                                               right = `]` ) ).
+
+  ENDMETHOD.
+
+  METHOD split_pairs.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `COLOR` v = `RED` )
+                                                                   ( n = `SIZE` v = `L` )
+                                                                   ( n = `FLAG` ) )
+        act = zabaputil_cl_util_util_context=>c_split_pairs( `COLOR=RED; SIZE = L;;FLAG` ) ).
+
+  ENDMETHOD.
+
+  METHOD split_pairs_value_sep.
+
+    " the first separator divides, the next one is part of the value
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_name_value( ( n = `url` v = `a=b` ) ( n = `x` v = `1` ) )
+        act = zabaputil_cl_util_util_context=>c_split_pairs( val       = `url:a=b&x:1`
+                                                             sep       = `&`
+                                                             sep_value = `:` ) ).
+
+  ENDMETHOD.
+
+  METHOD words.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `http` ) ( `request` ) ( `id` ) )
+        act = zabaputil_cl_util_util_context=>c_get_words( `HTTPRequestId` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>c_get_words( ` - _ ` ) ).
+
+  ENDMETHOD.
+
+  METHOD title_case.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `Sales Order Item`
+        act = zabaputil_cl_util_util_context=>c_to_title_case( `salesOrderItem` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `Order Item`
+        act = zabaputil_cl_util_util_context=>c_to_title_case( `ORDER_ITEM` ) ).
+
+  ENDMETHOD.
+
+  METHOD template_render.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `Dear Smith & Sons, {order} 4711 ships`
+        act = zabaputil_cl_util_util_context=>text_template_render(
+                  template = `Dear {customer}, {{order}} { Order_ID } ships`
+                  t_value  = VALUE #( ( n = `customer` v = `Smith & Sons` )
+                                      ( n = `ORDER_ID` v = `4711` ) ) ) ).
+
+  ENDMETHOD.
+
+  METHOD template_missing.
+
+    TRY.
+        zabaputil_cl_util_util_context=>text_template_render( template = `{a} {b} {a} {c}`
+                                                              t_value  = VALUE #( ( n = `c` v = `1` ) ) ).
+        cl_abap_unit_assert=>fail( `placeholders without a value` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_equals( exp = `TEXT_TEMPLATE_RENDER: no value for a, b`
+                                            act = lx->get_text( ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD template_partial.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `1 {b} {`
+        act = zabaputil_cl_util_util_context=>text_template_render( template = `{a} {b} {`
+                                                                    t_value  = VALUE #( ( n = `a` v = `1` ) )
+                                                                    partial  = abap_true ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! bytes: hex, constant-time comparison, CRC-32, GZIP files, UUID bytes
+CLASS ltcl_bytes_ext DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS hex_to_bytes              FOR TESTING.
+    METHODS hex_rejects               FOR TESTING.
+    METHODS bytes_to_hex              FOR TESTING.
+    METHODS equals                    FOR TESTING.
+    METHODS crc32                     FOR TESTING.
+    METHODS gzip_roundtrip            FOR TESTING.
+    METHODS gzip_with_file_name       FOR TESTING.
+    METHODS gzip_rejects              FOR TESTING.
+    METHODS uuid_x16                  FOR TESTING.
+    METHODS uuid_x16_rejects          FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_bytes_ext IMPLEMENTATION.
+
+  METHOD hex_to_bytes.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `48656C6C6F` )
+        act = zabaputil_cl_util_util_context=>conv_get_xstring_by_hex( `48656c6c6f` ) ).
+
+  ENDMETHOD.
+
+  METHOD hex_rejects.
+
+    DATA lt_bad TYPE string_table.
+
+    lt_bad = VALUE #( ( `ABC` ) ( `XY` ) ( `12 34` ) ).
+    LOOP AT lt_bad INTO DATA(lv_bad).
+      TRY.
+          zabaputil_cl_util_util_context=>conv_get_xstring_by_hex( lv_bad ).
+          cl_abap_unit_assert=>fail( |{ lv_bad } was read as bytes| ).
+        CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+      ENDTRY.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD bytes_to_hex.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `00FF7A`
+        act = zabaputil_cl_util_util_context=>conv_get_hex_by_xstring( CONV xstring( `00FF7A` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD equals.
+
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>hash_equals( a = `abc`
+                                                                                   b = `abc` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>hash_equals( a = `abc`
+                                                                                    b = `abd` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>hash_equals( a = `abc`
+                                                                                    b = `abcd` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>hash_equals( a = `ABC`
+                                                                                    b = `abc` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>hash_equals( a = ``
+                                                                                   b = `` ) ).
+
+  ENDMETHOD.
+
+  METHOD crc32.
+
+    " the check value of CRC-32: the bytes of 123456789
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `CBF43926` )
+        act = zabaputil_cl_util_util_context=>hash_crc32( CONV xstring( `313233343536373839` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `00000000` )
+        act = zabaputil_cl_util_util_context=>hash_crc32( CONV xstring( `` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD gzip_roundtrip.
+
+    DATA lv_head TYPE xstring.
+
+    DATA(lv_data) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string( `Hello Hello Hello Hello` ).
+    DATA(lv_gzip) = zabaputil_cl_util_util_context=>gzip_stream_compress( lv_data ).
+
+    lv_head = lv_gzip(3).
+    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `1F8B08` )
+                                        act = lv_head ).
+    cl_abap_unit_assert=>assert_equals( exp = lv_data
+                                        act = zabaputil_cl_util_util_context=>gzip_stream_decompress( lv_gzip ) ).
+
+  ENDMETHOD.
+
+  METHOD gzip_with_file_name.
+
+    " written by another program: the file name hello.txt in the header
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `68656C6C6F20776F726C64` )
+        act = zabaputil_cl_util_util_context=>gzip_stream_decompress(
+                  CONV xstring( `1F8B08080000000002FF68656C6C6F2E74787400CB48CDC9C95728CF2FCA49010085114A0D0B000000` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD gzip_rejects.
+
+    " the last byte of the CRC-32 changed
+    TRY.
+        zabaputil_cl_util_util_context=>gzip_stream_decompress(
+            CONV xstring( `1F8B08080000000002FF68656C6C6F2E74787400CB48CDC9C95728CF2FCA49010085114A0E0B000000` ) ).
+        cl_abap_unit_assert=>fail( `a wrong CRC-32 was accepted` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_crc).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_crc->get_text( ) CS `CRC-32` ) ).
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>gzip_stream_decompress( CONV xstring( `789C4B4C4A0600024D0127` ) ).
+        cl_abap_unit_assert=>fail( `zlib data was read as a GZIP file` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD uuid_x16.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV xstring( `0123456789ABCDEF0123456789ABCDEF` )
+        act = zabaputil_cl_util_util_context=>uuid_conv_c32_to_x16( `01234567-89ab-cdef-0123-456789abcdef` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0123456789ABCDEF0123456789ABCDEF`
+        act = zabaputil_cl_util_util_context=>uuid_conv_x16_to_c32( CONV xstring( `0123456789ABCDEF0123456789ABCDEF` ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = 16
+                                        act = xstrlen( zabaputil_cl_util_util_context=>uuid_get_x16( ) ) ).
+
+  ENDMETHOD.
+
+  METHOD uuid_x16_rejects.
+
+    TRY.
+        zabaputil_cl_util_util_context=>uuid_conv_c32_to_x16( `0123` ).
+        cl_abap_unit_assert=>fail( `four digits are no UUID` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+    TRY.
+        zabaputil_cl_util_util_context=>uuid_conv_x16_to_c32( CONV xstring( `0123` ) ).
+        cl_abap_unit_assert=>fail( `two bytes are no UUID` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! calendar and time: quarters, years, ultimo, factory calendar, RFC 3339, UNIX time
+CLASS ltcl_calendar_more DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS leap_year                FOR TESTING.
+    METHODS quarter_borders          FOR TESTING.
+    METHODS year_borders             FOR TESTING.
+    METHODS add_years                FOR TESTING.
+    METHODS add_months_ultimo        FOR TESTING.
+    METHODS workday_calendar_rejects FOR TESTING.
+    METHODS iso_utc                  FOR TESTING.
+    METHODS iso_offset_fraction      FOR TESTING.
+    METHODS iso_day_change           FOR TESTING.
+    METHODS iso_rejects              FOR TESTING.
+    METHODS unix_to_stamp            FOR TESTING.
+    METHODS unix_roundtrip           FOR TESTING.
+    METHODS utc_offset               FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_calendar_more IMPLEMENTATION.
+
+  METHOD leap_year.
+
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>cal_is_leap_year( 2024 ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>cal_is_leap_year( 2000 ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>cal_is_leap_year( 1900 ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>cal_is_leap_year( 2023 ) ).
+
+  ENDMETHOD.
+
+  METHOD quarter_borders.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240701` )
+        act = zabaputil_cl_util_util_context=>cal_get_first_day_of_quarter( CONV d( `20240815` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240930` )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_quarter( CONV d( `20240815` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240331` )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_quarter( CONV d( `20240101` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20241231` )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_quarter( CONV d( `20241105` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD year_borders.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240101` )
+        act = zabaputil_cl_util_util_context=>cal_get_first_day_of_year( CONV d( `20240815` ) ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20241231` )
+        act = zabaputil_cl_util_util_context=>cal_get_last_day_of_year( CONV d( `20240815` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD add_years.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20250228` )
+        act = zabaputil_cl_util_util_context=>cal_add_years( date  = CONV d( `20240229` )
+                                                             years = 1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240228` )
+        act = zabaputil_cl_util_util_context=>cal_add_years( date  = CONV d( `20230228` )
+                                                             years = 1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240229` )
+        act = zabaputil_cl_util_util_context=>cal_add_years( date   = CONV d( `20230228` )
+                                                             years  = 1
+                                                             ultimo = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD add_months_ultimo.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240530` )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = CONV d( `20240430` )
+                                                              months = 1 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240531` )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = CONV d( `20240430` )
+                                                              months = 1
+                                                              ultimo = abap_true ) ).
+    " a day that is not the last of its month stays as it is
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV d( `20240529` )
+        act = zabaputil_cl_util_util_context=>cal_add_months( date   = CONV d( `20240429` )
+                                                              months = 1
+                                                              ultimo = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD workday_calendar_rejects.
+
+    DATA lv_no_date TYPE d.
+
+    " a real calendar is not read here: the transpiled runtime only has a stub
+    TRY.
+        zabaputil_cl_util_util_context=>cal_is_workday( date        = lv_no_date
+                                                        calendar_id = `DE` ).
+        cl_abap_unit_assert=>fail( `a working day without a date` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx_date).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx_date->get_text( ) CS `date is missing` ) ).
+    ENDTRY.
+    " a calendar of blanks is none
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>cal_is_workday( date        = CONV d( `20240106` )
+                                                        calendar_id = `  ` ) ).
+
+  ENDMETHOD.
+
+  METHOD iso_utc.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestampl( `20260329140509` )
+        act = zabaputil_cl_util_util_context=>time_get_stampl_by_iso( `2026-03-29T14:05:09Z` ) ).
+
+  ENDMETHOD.
+
+  METHOD iso_offset_fraction.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestampl( `20260329140509.25` )
+        act = zabaputil_cl_util_util_context=>time_get_stampl_by_iso( `2026-03-29T16:05:09.25+02:00` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestampl( `20260329140509` )
+        act = zabaputil_cl_util_util_context=>time_get_stampl_by_iso( `2026-03-29 09:05:09-05` ) ).
+
+  ENDMETHOD.
+
+  METHOD iso_day_change.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestampl( `20251231230000` )
+        act = zabaputil_cl_util_util_context=>time_get_stampl_by_iso( `2026-01-01T01:00:00+0200` ) ).
+
+  ENDMETHOD.
+
+  METHOD iso_rejects.
+
+    DATA lt_bad TYPE string_table.
+
+    lt_bad = VALUE #( ( `2026-03-29T14:05:09` )
+                      ( `2026-02-30T14:05:09Z` )
+                      ( `2026-03-29T24:05:09Z` )
+                      ( `2026-03-29T14:05:09.Z` )
+                      ( `2026-03-29T14:05:09+2:00` )
+                      ( `20260329T140509Z` ) ).
+    LOOP AT lt_bad INTO DATA(lv_bad).
+      TRY.
+          zabaputil_cl_util_util_context=>time_get_stampl_by_iso( lv_bad ).
+          cl_abap_unit_assert=>fail( |{ lv_bad } was read as a point in time| ).
+        CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+      ENDTRY.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD unix_to_stamp.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestamp( `19700101000000` )
+        act = zabaputil_cl_util_util_context=>time_get_stamp_by_unix( 0 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestamp( `20240101120000` )
+        act = zabaputil_cl_util_util_context=>time_get_stamp_by_unix( 1704110400 ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV timestamp( `19691231235959` )
+        act = zabaputil_cl_util_util_context=>time_get_stamp_by_unix( -1 ) ).
+
+  ENDMETHOD.
+
+  METHOD unix_roundtrip.
+
+    DATA(lv_stamp) = CONV timestamp( `20381231235959` ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = lv_stamp
+        act = zabaputil_cl_util_util_context=>time_get_stamp_by_unix(
+                  zabaputil_cl_util_util_context=>time_get_unix_by_stamp( lv_stamp ) ) ).
+    TRY.
+        zabaputil_cl_util_util_context=>time_get_stamp_by_unix( CONV #( `300000000000` ) ).
+        cl_abap_unit_assert=>fail( `a year behind 9999` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD utc_offset.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = 0
+        act = zabaputil_cl_util_util_context=>time_get_utc_offset( val = CONV timestampl( `20260701120000` )
+                                                                   tz  = `UTC` ) ).
+    TRY.
+        zabaputil_cl_util_util_context=>time_get_utc_offset( val = CONV timestampl( `20260701120000` )
+                                                             tz  = `Europe/Berlin` ).
+        cl_abap_unit_assert=>fail( `an IANA name is no SAP time zone key` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! data: typed CSV, XML paths, regex helpers, data_diff options, control flags, JSON names
+CLASS ltcl_data_ext DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    TYPES:
+      BEGIN OF ty_s_csv,
+        id     TYPE i,
+        name   TYPE c LENGTH 10,
+        amount TYPE p LENGTH 8 DECIMALS 2,
+        date   TYPE d,
+        note   TYPE string,
+      END OF ty_s_csv.
+    TYPES ty_t_csv TYPE STANDARD TABLE OF ty_s_csv WITH EMPTY KEY.
+
+    TYPES:
+      BEGIN OF ty_s_address,
+        city TYPE string,
+        zip  TYPE string,
+      END OF ty_s_address.
+    TYPES:
+      BEGIN OF ty_s_order,
+        id         TYPE i,
+        changed_at TYPE string,
+        address    TYPE ty_s_address,
+      END OF ty_s_order.
+    TYPES:
+      BEGIN OF ty_s_address_x,
+        city TYPE c LENGTH 1,
+        zip  TYPE c LENGTH 1,
+      END OF ty_s_address_x.
+    TYPES:
+      BEGIN OF ty_s_control,
+        id         TYPE x LENGTH 1,
+        changed_at TYPE c LENGTH 1,
+        address    TYPE ty_s_address_x,
+      END OF ty_s_control.
+    TYPES:
+      BEGIN OF ty_s_json,
+        order_id TYPE i,
+      END OF ty_s_json.
+
+    METHODS csv_header              FOR TESTING.
+    METHODS csv_without_header      FOR TESTING.
+    METHODS csv_too_long            FOR TESTING.
+    METHODS csv_rounded             FOR TESTING.
+    METHODS xml_path_text           FOR TESTING.
+    METHODS xml_path_attribute      FOR TESTING.
+    METHODS regex_split             FOR TESTING.
+    METHODS regex_replace_first     FOR TESTING.
+    METHODS regex_escape            FOR TESTING.
+    METHODS regex_groups            FOR TESTING.
+    METHODS diff_ignore_deep        FOR TESTING.
+    METHODS diff_flat               FOR TESTING.
+    METHODS diff_to_control         FOR TESTING.
+    METHODS currency_round          FOR TESTING.
+    METHODS json_camel_pascal       FOR TESTING.
+    METHODS json_parse_camel        FOR TESTING.
+    METHODS sql_where_with_null     FOR TESTING.
+    METHODS http_headers            FOR TESTING.
+
+ENDCLASS.
+
+CLASS ltcl_data_ext IMPLEMENTATION.
+
+  METHOD csv_header.
+
+    DATA lt_tab TYPE ty_t_csv.
+
+    zabaputil_cl_util_util_context=>csv_read_into(
+      EXPORTING val = |Id;Name;Amount;Date;Extra\n1;Alpha;12.50;2024-03-31;x\n2; Beta;-3;31.12.2024;y|
+      CHANGING  tab = lt_tab ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE ty_t_csv( ( id = 1 name = `Alpha` amount = `12.50` date = `20240331` )
+                              ( id = 2 name = ` Beta` amount = `-3` date = `20241231` ) )
+        act = lt_tab ).
+
+  ENDMETHOD.
+
+  METHOD csv_without_header.
+
+    DATA lt_tab TYPE ty_t_csv.
+
+    zabaputil_cl_util_util_context=>csv_read_into(
+      EXPORTING val         = |7,Gamma,1.5,20240101,a note|
+                separator   = `,`
+                with_header = abap_false
+      CHANGING  tab         = lt_tab ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE ty_t_csv( ( id = 7 name = `Gamma` amount = `1.5` date = `20240101` note = `a note` ) )
+        act = lt_tab ).
+
+  ENDMETHOD.
+
+  METHOD csv_too_long.
+
+    DATA lt_tab TYPE ty_t_csv.
+
+    TRY.
+        zabaputil_cl_util_util_context=>csv_read_into( EXPORTING val = |Id;Name\n1;Alpha\n2;Abcdefghijk|
+                                                       CHANGING  tab = lt_tab ).
+        cl_abap_unit_assert=>fail( `a name of 11 characters in a field of 10` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(lx).
+        cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `row 3, column 2 (NAME)` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD csv_rounded.
+
+    DATA lt_tab TYPE ty_t_csv.
+
+    DATA(lt_bad) = VALUE string_table( ( |Amount\n1.005| ) ( |Amount\n1,5| ) ( |Date\n2024-02-30| ) ( |Id\nabc| ) ).
+    LOOP AT lt_bad INTO DATA(lv_bad).
+      TRY.
+          zabaputil_cl_util_util_context=>csv_read_into( EXPORTING val = lv_bad
+                                                         CHANGING  tab = lt_tab ).
+          cl_abap_unit_assert=>fail( |{ lv_bad } was read| ).
+        CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+      ENDTRY.
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD xml_path_text.
+
+    DATA(lv_xml) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string(
+        `<order id="7"><items><item sku="A">Keyboard</item><item sku="B">Mouse<x>y</x></item></items></order>` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `Keyboard` ) ( `Mouse` ) )
+        act = zabaputil_cl_util_util_context=>xml_get_values_by_path( val  = lv_xml
+                                                                      path = `order/items/item` ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>xml_get_values_by_path( val  = lv_xml
+                                                                path = `order/item` ) ).
+
+  ENDMETHOD.
+
+  METHOD xml_path_attribute.
+
+    DATA(lv_xml) = zabaputil_cl_util_util_context=>conv_get_xstring_by_string(
+        `<order id="7"><items><item sku="A">Keyboard</item><item sku="B">Mouse</item></items></order>` ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `A` ) ( `B` ) )
+        act = zabaputil_cl_util_util_context=>xml_get_values_by_path( val  = lv_xml
+                                                                      path = `/order/items/item/@sku` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `7` ) )
+        act = zabaputil_cl_util_util_context=>xml_get_values_by_path( val  = lv_xml
+                                                                      path = `order/@id` ) ).
+
+  ENDMETHOD.
+
+  METHOD regex_split.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `a` ) ( `b` ) ( `c` ) )
+        act = zabaputil_cl_util_util_context=>regex_split( val   = `a, b ;c`
+                                                           regex = `\s*[;,]\s*` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `abc` ) )
+        act = zabaputil_cl_util_util_context=>regex_split( val   = `abc`
+                                                           regex = `[0-9]` ) ).
+
+  ENDMETHOD.
+
+  METHOD regex_replace_first.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `a#b2`
+        act = zabaputil_cl_util_util_context=>regex_replace_first( val     = `a1b2`
+                                                                   regex   = `[0-9]`
+                                                                   new_val = `#` ) ).
+
+  ENDMETHOD.
+
+  METHOD regex_escape.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `a\.b\*\(c\)\[1\]`
+        act = zabaputil_cl_util_util_context=>regex_escape( `a.b*(c)[1]` ) ).
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>regex_match(
+            val   = `1+1=2?`
+            regex = zabaputil_cl_util_util_context=>regex_escape( `1+1=2?` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD regex_groups.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE string_table( ( `DE` ) ( `4711` ) )
+        act = zabaputil_cl_util_util_context=>regex_get_groups( val   = `Order DE-4711 and FR-0815`
+                                                                regex = `([A-Z]{2})-([0-9]{4})` ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>regex_get_groups( val   = `no match`
+                                                          regex = `([0-9]+)` ) ).
+
+  ENDMETHOD.
+
+  METHOD diff_ignore_deep.
+
+    DATA(ls_old) = VALUE ty_s_order( id = 1 changed_at = `1` address = VALUE #( city = `Berlin` zip = `10115` ) ).
+    DATA(ls_new) = VALUE ty_s_order( id = 1 changed_at = `2` address = VALUE #( city = `Hamburg` zip = `10115` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_field_diff( ( fieldname = `ADDRESS-CITY`
+                                                                       old_value = `Berlin`
+                                                                       new_value = `Hamburg` ) )
+        act = zabaputil_cl_util_util_context=>data_diff( old      = ls_old
+                                                         new      = ls_new
+                                                         t_ignore = VALUE #( ( `changed_at` ) )
+                                                         deep     = abap_true ) ).
+    cl_abap_unit_assert=>assert_initial(
+        zabaputil_cl_util_util_context=>data_diff( old      = ls_old
+                                                   new      = ls_new
+                                                   t_ignore = VALUE #( ( `CHANGED_AT` ) ( `ADDRESS-CITY` ) )
+                                                   deep     = abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD diff_flat.
+
+    DATA(ls_old) = VALUE ty_s_order( id = 1 changed_at = `1` address = VALUE #( city = `Berlin` ) ).
+    DATA(ls_new) = VALUE ty_s_order( id = 1 changed_at = `1` address = VALUE #( city = `Hamburg` ) ).
+
+    " without deep the nested structure is one component, without a text
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_t_field_diff( ( fieldname = `ADDRESS` ) )
+        act = zabaputil_cl_util_util_context=>data_diff( old = ls_old
+                                                         new = ls_new ) ).
+
+  ENDMETHOD.
+
+  METHOD diff_to_control.
+
+    DATA ls_control TYPE ty_s_control.
+
+    zabaputil_cl_util_util_context=>data_diff_to_control(
+      EXPORTING t_diff  = VALUE #( ( fieldname = `ADDRESS-CITY` ) ( fieldname = `id` ) ( fieldname = `UNKNOWN` ) )
+      CHANGING  control = ls_control ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE ty_s_control( id = `01` address = VALUE #( city = `X` ) )
+        act = ls_control ).
+
+    " a nested structure as a whole marks every flag below it
+    CLEAR ls_control.
+    zabaputil_cl_util_util_context=>data_diff_to_control(
+      EXPORTING t_diff  = VALUE #( ( fieldname = `ADDRESS` ) )
+      CHANGING  control = ls_control ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE ty_s_control( address = VALUE #( city = `X` zip = `X` ) )
+        act = ls_control ).
+
+  ENDMETHOD.
+
+  METHOD currency_round.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV decfloat34( `12.35` )
+        act = zabaputil_cl_util_util_context=>currency_round( val      = CONV #( `12.345` )
+                                                              currency = `EUR` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = CONV decfloat34( `1235` )
+        act = zabaputil_cl_util_util_context=>currency_round( val      = CONV #( `1234.5` )
+                                                              currency = `JPY` ) ).
+
+  ENDMETHOD.
+
+  METHOD json_camel_pascal.
+
+    DATA(ls_data) = VALUE ty_s_json( order_id = 1 ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{"orderId":1}`
+        act = zabaputil_cl_util_util_context=>json_stringify( any       = ls_data
+                                                              name_case = `CAMEL` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{"OrderId":1}`
+        act = zabaputil_cl_util_util_context=>json_stringify( any       = ls_data
+                                                              name_case = `pascal` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `{"order_id":1}`
+        act = zabaputil_cl_util_util_context=>json_stringify( ls_data ) ).
+    TRY.
+        zabaputil_cl_util_util_context=>json_stringify( any       = ls_data
+                                                        name_case = `KEBAB` ).
+        cl_abap_unit_assert=>fail( `KEBAB is no name case` ).
+      CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD json_parse_camel.
+
+    DATA ls_data TYPE ty_s_json.
+
+    zabaputil_cl_util_util_context=>json_parse( EXPORTING val       = `{"orderId":7}`
+                                                          name_case = `CAMEL`
+                                                CHANGING  data      = ls_data ).
+    cl_abap_unit_assert=>assert_equals( exp = 7
+                                        act = ls_data-order_id ).
+
+    zabaputil_cl_util_util_context=>json_parse( EXPORTING val       = `{"OrderId":8}`
+                                                          name_case = `PASCAL`
+                                                CHANGING  data      = ls_data ).
+    cl_abap_unit_assert=>assert_equals( exp = 8
+                                        act = ls_data-order_id ).
+
+  ENDMETHOD.
+
+  METHOD sql_where_with_null.
+
+    DATA(lt_filter) = VALUE zabaputil_cl_util_util_context=>ty_t_filter_multi(
+        ( name    = `CARRID`
+          t_range = VALUE #( ( sign = `I` option = `EQ` low = `` )
+                             ( sign = `E` option = `EQ` low = `` ) ) ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `( ( ( CARRID = '' OR CARRID IS NULL ) ) AND CARRID <> '' )`
+        act = zabaputil_cl_util_util_context=>filter_get_sql_where( val       = lt_filter
+                                                                    with_null = abap_true ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `( ( CARRID = '' ) AND CARRID <> '' )`
+        act = zabaputil_cl_util_util_context=>filter_get_sql_where( lt_filter ) ).
+
+  ENDMETHOD.
+
+  METHOD http_headers.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_name_value( n = `Authorization` v = `Bearer abc.def` )
+        act = zabaputil_cl_util_util_context=>http_header_bearer( `abc.def` ) ).
+    " the example of RFC 7617
+    cl_abap_unit_assert=>assert_equals(
+        exp = VALUE zabaputil_cl_util_util_context=>ty_s_name_value( n = `Authorization`
+                                                                     v = `Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==` )
+        act = zabaputil_cl_util_util_context=>http_header_basic( user     = `Aladdin`
+                                                                 password = `open sesame` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

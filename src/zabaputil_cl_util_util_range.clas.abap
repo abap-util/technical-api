@@ -126,11 +126,13 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
     "! Never raises: the rows are joined as they are, without brackets
     "! and without a check - a row that holds an OR needs brackets of its
     "! own, as get_sql( ) writes them.
-    "! @parameter t_sql  | one condition per row, as get_sql( ) gives it; an empty row is left out
-    "! @parameter result | the rows joined with AND; empty when every row is empty
+    "! @parameter t_sql    | one condition per row, as get_sql( ) gives it; an empty row is left out
+    "! @parameter operator | OR joins the rows with OR, in any case; any other value with AND
+    "! @parameter result   | the rows joined with AND (or OR); empty when every row is empty
     CLASS-METHODS get_sql_multi
       IMPORTING
         t_sql         TYPE string_table
+        operator      TYPE clike DEFAULT `AND`
       RETURNING
         VALUE(result) TYPE string.
 
@@ -145,13 +147,20 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
         ir_range     TYPE REF TO data.
 
     "! Renders the range as the WHERE condition of its field.
-    "! Raises when the reference points to something that is no table.
+    "! Raises when the reference points to something that is no table, and
+    "! for a row CP or NP on a field that is not character-like - a pattern
+    "! on a number or a date is no condition the database takes.
     "! Empty for a reference that is not bound, an empty range and a
     "! field name with other characters than letters, digits, _ and /.
     "! Rows with sign E are negated and joined with AND, a row with an
-    "! unknown option is left out, a quote in a value is doubled.
-    "! @parameter result | the condition in brackets, e.g. ( MATNR = 'A' OR MATNR LIKE 'B%' ESCAPE '#' ); empty for an empty range
+    "! unknown option is left out, a quote in a value is doubled. A value
+    "! is written in quotes as its text: a number with its sign in front
+    "! (-5), a date as YYYYMMDD.
+    "! @parameter with_null | abap_true: an including row EQ with an empty value also selects NULL (filter_get_sql_where)
+    "! @parameter result    | the condition in brackets, e.g. ( MATNR = 'A' OR MATNR LIKE 'B%' ESCAPE '#' ); empty for an empty range
     METHODS get_sql
+      IMPORTING
+        with_null     TYPE abap_bool DEFAULT abap_false
       RETURNING
         VALUE(result) TYPE string.
 
@@ -159,6 +168,16 @@ CLASS zabaputil_cl_util_util_range DEFINITION PUBLIC
 
     DATA mv_fieldname TYPE string.
     DATA mr_range     TYPE REF TO data.
+
+  PRIVATE SECTION.
+
+    " a value of a range row as the text of the condition: a number by a
+    " string template (sign in front), anything else by assignment
+    CLASS-METHODS value_to_text
+      IMPORTING
+        val           TYPE any
+      RETURNING
+        VALUE(result) TYPE string.
 
 ENDCLASS.
 
@@ -214,12 +233,16 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
 
   METHOD get_sql_multi.
 
+    DATA(lv_operator) = COND string( WHEN zabaputil_cl_util_util_context=>c_trim_upper( operator ) = `OR`
+                                     THEN `OR`
+                                     ELSE `AND` ).
+
     LOOP AT t_sql INTO DATA(lv_sql).
       IF lv_sql IS INITIAL.
         CONTINUE.
       ENDIF.
       IF result IS NOT INITIAL.
-        result = |{ result } AND |.
+        result = |{ result } { lv_operator } |.
       ENDIF.
       result = |{ result }{ lv_sql }|.
     ENDLOOP.
@@ -241,8 +264,14 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
     " the + wildcard, and wrote the LIKE form of a pattern back into the
     " caller's range
     DATA lt_range TYPE zabaputil_cl_util_util_context=>ty_t_range.
+    DATA ls_range TYPE zabaputil_cl_util_util_context=>ty_s_range.
     FIELD-SYMBOLS <lv_any>   TYPE any.
     FIELD-SYMBOLS <lt_range> TYPE ANY TABLE.
+    FIELD-SYMBOLS <ls_row>   TYPE any.
+    FIELD-SYMBOLS <lv_sign>  TYPE any.
+    FIELD-SYMBOLS <lv_opt>   TYPE any.
+    FIELD-SYMBOLS <lv_low>   TYPE any.
+    FIELD-SYMBOLS <lv_high>  TYPE any.
 
     " a reference to something that is no table: the assignment to the
     " table field symbol below is a runtime error no CATCH sees, and an
@@ -263,12 +292,50 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    zabaputil_cl_util_util_context=>itab_corresponding( EXPORTING val = <lt_range>
-                                                   CHANGING  tab = lt_range ).
+    " row by row, not MOVE-CORRESPONDING into the text range: a number
+    " reached the text with its sign behind it, -5 as '5-'
+    LOOP AT <lt_range> ASSIGNING <ls_row>.
+      CLEAR ls_range.
+      ASSIGN COMPONENT `SIGN` OF STRUCTURE <ls_row> TO <lv_sign>.
+      IF sy-subrc = 0.
+        ls_range-sign = <lv_sign>.
+      ENDIF.
+      ASSIGN COMPONENT `OPTION` OF STRUCTURE <ls_row> TO <lv_opt>.
+      IF sy-subrc = 0.
+        ls_range-option = <lv_opt>.
+      ENDIF.
+      ASSIGN COMPONENT `LOW` OF STRUCTURE <ls_row> TO <lv_low>.
+      IF sy-subrc = 0.
+        ls_range-low = value_to_text( <lv_low> ).
+        IF ( to_upper( ls_range-option ) = `CP` OR to_upper( ls_range-option ) = `NP` )
+            AND zabaputil_cl_util_util_context=>rtti_check_clike( <lv_low> ) = abap_false.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |RANGE_GET_SQL - { ls_range-option } on { mv_fieldname }, a field that is not character-like|.
+        ENDIF.
+      ENDIF.
+      ASSIGN COMPONENT `HIGH` OF STRUCTURE <ls_row> TO <lv_high>.
+      IF sy-subrc = 0.
+        ls_range-high = value_to_text( <lv_high> ).
+      ENDIF.
+      INSERT ls_range INTO TABLE lt_range.
+    ENDLOOP.
 
     result = zabaputil_cl_util_util_context=>filter_get_sql_where(
-                 VALUE #( ( name    = mv_fieldname
-                            t_range = lt_range ) ) ).
+                 val       = VALUE #( ( name    = mv_fieldname
+                                        t_range = lt_range ) )
+                 with_null = with_null ).
+
+  ENDMETHOD.
+
+  METHOD value_to_text.
+
+    IF zabaputil_cl_util_util_context=>rtti_check_typekind_number(
+           zabaputil_cl_util_util_context=>rtti_get_type_kind( val ) ) = abap_true.
+      result = |{ val }|.
+    ELSE.
+      result = val.
+    ENDIF.
 
   ENDMETHOD.
 

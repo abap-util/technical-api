@@ -592,10 +592,12 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
     ENDLOOP.
 
     lt_count = VALUE #( ( type = `S` ) ( type = `I` ) ( type = `W` ) ( type = `E` ) ( type = `A` ) ( type = `X` ) ).
+    FIELD-SYMBOLS <ls_count> LIKE LINE OF lt_count.
     LOOP AT mt_log INTO DATA(ls_msg).
       DATA(lv_type) = to_upper( ls_msg-type ).
-      ASSIGN lt_count[ type = lv_type ] TO FIELD-SYMBOL(<ls_count>).
-      IF sy-subrc <> 0.
+      UNASSIGN <ls_count>.
+      ASSIGN lt_count[ type = lv_type ] TO <ls_count>.
+      IF <ls_count> IS NOT ASSIGNED.
         ASSIGN lt_count[ type = `I` ] TO <ls_count>.
       ENDIF.
       <ls_count>-count = <ls_count>-count + 1.

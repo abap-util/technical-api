@@ -11654,7 +11654,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         " type descriptors are singletons, so the reference identifies the
         " type without converting/hashing the absolute name on every call
         ASSIGN mt_bool_cache[ typedescr = lo_descr ] TO FIELD-SYMBOL(<ls_bool_cache>).
-        IF sy-subrc = 0.
+        IF <ls_bool_cache> IS ASSIGNED.
           result = <ls_bool_cache>-is_bool.
           RETURN.
         ENDIF.
@@ -12156,7 +12156,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " table, a deep structure or a reference cannot go into a string
     " template - such a component holds no text to match
     ASSIGN tab[ 1 ] TO <row>.
-    IF sy-subrc <> 0.
+    IF <row> IS NOT ASSIGNED.
       RETURN.
     ENDIF.
     IF fields IS INITIAL.
@@ -12453,7 +12453,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_name = to_upper( val ).
 
     ASSIGN gt_class_exists[ name = lv_name ] TO FIELD-SYMBOL(<ls_hit>).
-    IF sy-subrc = 0.
+    IF <ls_hit> IS ASSIGNED.
       result = <ls_hit>-exists.
       RETURN.
     ENDIF.
@@ -13426,6 +13426,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA ref TYPE REF TO data.
 
     LOOP AT tab REFERENCE INTO ref.
+      FIELD-SYMBOLS <field> TYPE any.
       LOOP AT val INTO DATA(ls_filter).
 
         IF ls_filter-t_range IS INITIAL.
@@ -13436,8 +13437,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         " the statement wrote it, and a dynamic component is not found in
         " lower case - the filter was not applied and every row stayed
         DATA(lv_name) = to_upper( ls_filter-name ).
-        ASSIGN ref->(lv_name) TO FIELD-SYMBOL(<field>).
-        IF sy-subrc <> 0.
+        UNASSIGN <field>.
+        ASSIGN ref->(lv_name) TO <field>.
+        IF <field> IS NOT ASSIGNED.
           CONTINUE.
         ENDIF.
         IF <field> NOT IN ls_filter-t_range.
@@ -16202,9 +16204,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     <tab_copy> = tab.
 
     CLEAR tab.
+    FIELD-SYMBOLS <src> TYPE any.
     LOOP AT lt_key ASSIGNING <key>.
-      ASSIGN <tab_copy>[ <key>-idx ] TO FIELD-SYMBOL(<src>).
-      IF sy-subrc = 0.
+      UNASSIGN <src>.
+      ASSIGN <tab_copy>[ <key>-idx ] TO <src>.
+      IF <src> IS ASSIGNED.
         INSERT <src> INTO TABLE tab.
       ENDIF.
     ENDLOOP.
@@ -16276,11 +16280,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     FIELD-SYMBOLS <val_b> TYPE any.
 
     ASSIGN tab[ a ] TO <row_a>.
-    IF sy-subrc <> 0.
+    IF <row_a> IS NOT ASSIGNED.
       RETURN.
     ENDIF.
     ASSIGN tab[ b ] TO <row_b>.
-    IF sy-subrc <> 0.
+    IF <row_b> IS NOT ASSIGNED.
       RETURN.
     ENDIF.
     LOOP AT order INTO DATA(ls_order).
@@ -16327,8 +16331,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     <copy> = tab.
     CLEAR tab.
     LOOP AT lt_index INTO lv_number.
+      UNASSIGN <row>.
       ASSIGN <copy>[ lv_number ] TO <row>.
-      IF sy-subrc = 0.
+      IF <row> IS ASSIGNED.
         INSERT <row> INTO TABLE tab.
       ENDIF.
     ENDLOOP.
@@ -16640,8 +16645,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ENDIF.
       ENDIF.
       DATA(lv_val) = |{ <field> }|.
+      UNASSIGN <count>.
       ASSIGN lt_count[ n = lv_val ] TO <count>.
-      IF sy-subrc = 0.
+      IF <count> IS ASSIGNED.
         <count>-count = <count>-count + 1.
       ELSE.
         INSERT VALUE #( n     = lv_val
@@ -18040,7 +18046,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           "1 format source
           DATA(lv_assign) = `XCO_CP_CALL_STACK=>LINE_NUMBER_FLAVOR->SOURCE`.
           ASSIGN (lv_assign) TO <format>.
-          IF sy-subrc <> 0.
+          IF <format> IS NOT ASSIGNED.
             RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
               EXPORTING
                 val = |{ lv_assign } is not available|.
@@ -18048,7 +18054,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
           lv_assign = `XCO_CP_CALL_STACK=>FORMAT`.
           ASSIGN (lv_assign) TO <format2>.
-          IF sy-subrc <> 0.
+          IF <format2> IS NOT ASSIGNED.
             RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
               EXPORTING
                 val = |{ lv_assign } is not available|.
@@ -18941,7 +18947,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               RECEIVING
                 ro_database_table = obj.
             ASSIGN obj->(`IF_XCO_DATABASE_TABLE~FIELDS->IF_XCO_DBT_FIELDS_FACTORY~KEY`) TO <any>.
-            IF sy-subrc  <> 0.
+            IF <any> IS NOT ASSIGNED.
 * fallback to RTTI, KEY field does not exist in S/4 2020
               RAISE EXCEPTION TYPE cx_sy_dyn_call_illegal_class.
             ENDIF.
@@ -18953,7 +18959,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             DATA(workaround) = `DDFIELDS`.
             CREATE DATA lr_ddfields TYPE (workaround).
             ASSIGN lr_ddfields->* TO <ddfields>.
-            ASSERT sy-subrc = 0.
+            ASSERT <ddfields> IS ASSIGNED.
             " no key fields for a type that is no DDIC type - NOT_FOUND and
             " NO_DDIC_TYPE are classic exceptions no CATCH sees, so the list
             " is asked for non-functionally and the names stay empty then
@@ -19235,7 +19241,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
         FIELD-SYMBOLS <row2> TYPE any.
         ASSIGN <shlp2>[ 1 ] TO <row2>.
-        IF sy-subrc = 0.
+        IF <row2> IS ASSIGNED.
           ms_shlp = CORRESPONDING #( <row2> ).
         ENDIF.
       ENDIF.
@@ -19829,6 +19835,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                strkorr
           FROM (table_name)
           WHERE (where)
+          ORDER BY trkorr
           INTO TABLE @<table>.
         IF sy-subrc <> 0.
           RETURN.
@@ -19941,8 +19948,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               ASSIGN lr_owner_c->* TO <owner_c>.
               DATA lo_owner_c TYPE REF TO object.
               lo_owner_c ?= <owner_c>.
+              UNASSIGN <pcomp_c>.
               ASSIGN lo_owner_c->(`NAME`) TO <pcomp_c>.
-              IF sy-subrc <> 0 OR <pcomp_c> <> lv_user_c.
+              IF <pcomp_c> IS NOT ASSIGNED OR <pcomp_c> <> lv_user_c.
                 CONTINUE.
               ENDIF.
               ls_data_c-task = xco_text( dyn_call( obj  = lo_task_c
@@ -20006,6 +20014,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                  as4text
             FROM (table_name)
             WHERE (where)
+            ORDER BY trkorr, langu
             INTO TABLE @<table>.
           IF sy-subrc <> 0.
             RETURN.
@@ -20868,6 +20877,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         SELECT trkorr, as4user, trstatus, trfunction
           FROM (lv_tab1)
           WHERE (lv_where)
+          ORDER BY trkorr
           INTO CORRESPONDING FIELDS OF TABLE @<tab>.
 
         LOOP AT <tab> ASSIGNING <row>.
@@ -20910,6 +20920,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             SELECT trkorr, as4text
               FROM (lv_tab2)
               WHERE (lv_where)
+              ORDER BY trkorr
               INTO CORRESPONDING FIELDS OF TABLE @lt_part.
             INSERT LINES OF lt_part INTO TABLE lt_text.
             CLEAR lv_keys.
@@ -21365,6 +21376,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD dyn_call.
 
+    DATA lo_descr  TYPE REF TO cl_abap_typedescr.
     DATA lo_class  TYPE REF TO cl_abap_objectdescr.
     DATA lo_owner  TYPE REF TO cl_abap_objectdescr.
     DATA lo_type   TYPE REF TO cl_abap_datadescr.
@@ -21379,20 +21391,31 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_name) = to_upper( name ).
     DATA(lv_class_name) = to_upper( CONV string( class_name ) ).
     IF obj IS BOUND.
-      lo_class ?= cl_abap_typedescr=>describe_by_object_ref( obj ).
+      " REFERENCE_IS_INITIAL - see rtti_get_t_attri_by_oref
+      cl_abap_typedescr=>describe_by_object_ref( EXPORTING  p_object_ref         = obj
+                                                 RECEIVING  p_descr_ref          = lo_descr
+                                                 EXCEPTIONS reference_is_initial = 1
+                                                            OTHERS               = 2 ).
+      IF sy-subrc <> 0.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = `RTTI_REFERENCE_IS_INITIAL`.
+      ENDIF.
+      lo_class ?= lo_descr.
     ELSE.
       lo_class ?= rtti_describe_by_name( lv_class_name ).
     ENDIF.
     lo_owner = lo_class.
 
     ASSIGN lo_class->methods[ name = lv_name ] TO <ls_method>.
-    IF sy-subrc = 0.
+    IF <ls_method> IS ASSIGNED.
       lv_member = lv_name.
     ELSE.
       LOOP AT lo_class->interfaces INTO DATA(ls_intf).
-        lo_owner ?= cl_abap_typedescr=>describe_by_name( ls_intf-name ).
+        lo_owner ?= rtti_describe_by_name( ls_intf-name ).
+        UNASSIGN <ls_method>.
         ASSIGN lo_owner->methods[ name = lv_name ] TO <ls_method>.
-        IF sy-subrc = 0.
+        IF <ls_method> IS ASSIGNED.
           lv_member = |{ ls_intf-name }~{ lv_name }|.
           EXIT.
         ENDIF.
@@ -21407,11 +21430,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         DATA(lv_static) = |{ lv_class_name }=>{ lv_name }|.
         ASSIGN (lv_static) TO <attr>.
       ENDIF.
-      IF sy-subrc <> 0 AND obj IS BOUND.
+      IF <attr> IS NOT ASSIGNED AND obj IS BOUND.
         LOOP AT lo_class->interfaces INTO ls_intf.
           DATA(lv_attr) = |{ ls_intf-name }~{ lv_name }|.
+          UNASSIGN <attr>.
           ASSIGN obj->(lv_attr) TO <attr>.
-          IF sy-subrc = 0.
+          IF <attr> IS ASSIGNED.
             EXIT.
           ENDIF.
         ENDLOOP.
@@ -21428,10 +21452,22 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " the values the caller passes in: typed like the parameter - a dynamic
     " call does not convert, a string for a CHAR parameter is a dump
     LOOP AT t_param INTO DATA(ls_in).
+      UNASSIGN <ls_param>.
       ASSIGN <ls_method>-parameters[ name = to_upper( ls_in-name ) ] TO <ls_param>.
-      IF sy-subrc = 0 AND ls_in-kind = cl_abap_objectdescr=>exporting AND ls_in-value IS BOUND.
-        lo_type = lo_owner->get_method_parameter_type( p_method_name    = <ls_method>-name
-                                                       p_parameter_name = <ls_param>-name ).
+      IF <ls_param> IS ASSIGNED AND ls_in-kind = cl_abap_objectdescr=>exporting AND ls_in-value IS BOUND.
+        " PARAMETER_NOT_FOUND and METHOD_NOT_FOUND are classic exceptions:
+        " called functionally, they end the program where no CATCH sees them
+        lo_owner->get_method_parameter_type( EXPORTING  p_method_name       = <ls_method>-name
+                                                        p_parameter_name    = <ls_param>-name
+                                             RECEIVING  p_descr_ref         = lo_type
+                                             EXCEPTIONS parameter_not_found = 1
+                                                        method_not_found    = 2
+                                                        OTHERS              = 3 ).
+        IF sy-subrc <> 0.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |DYN_CALL: no type for parameter { <ls_param>-name } of { <ls_method>-name }|.
+        ENDIF.
         ASSIGN ls_in-value->* TO <arg>.
         ls_in-value = dyn_value( type = lo_type
                                  val  = <arg> ).
@@ -21446,9 +21482,20 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         CONTINUE.
       ENDIF.
 
+      " every parameter of the method has a type - see the loop above
+      lo_owner->get_method_parameter_type( EXPORTING  p_method_name       = <ls_method>-name
+                                                      p_parameter_name    = <ls_param>-name
+                                           RECEIVING  p_descr_ref         = lo_type
+                                           EXCEPTIONS parameter_not_found = 1
+                                                      method_not_found    = 2
+                                                      OTHERS              = 3 ).
+      IF sy-subrc <> 0.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = |DYN_CALL: no type for parameter { <ls_param>-name } of { <ls_method>-name }|.
+      ENDIF.
+
       IF <ls_param>-parm_kind = cl_abap_objectdescr=>returning.
-        lo_type = lo_owner->get_method_parameter_type( p_method_name    = <ls_method>-name
-                                                       p_parameter_name = <ls_param>-name ).
         CREATE DATA result TYPE HANDLE lo_type.
         INSERT VALUE #( name  = <ls_param>-name
                         kind  = cl_abap_objectdescr=>receiving
@@ -21459,8 +21506,6 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           AND lr_arg IS NOT BOUND
           AND ( ( arg_name IS INITIAL AND <ls_param>-is_optional = abap_false )
              OR <ls_param>-name = to_upper( arg_name ) ).
-        lo_type = lo_owner->get_method_parameter_type( p_method_name    = <ls_method>-name
-                                                       p_parameter_name = <ls_param>-name ).
         lr_arg = dyn_value( type = lo_type
                             val  = arg ).
         INSERT VALUE #( name  = <ls_param>-name
@@ -21562,7 +21607,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     FIELD-SYMBOLS <obj> TYPE any.
 
     ASSIGN (val) TO <obj>.
-    IF sy-subrc <> 0.
+    IF <obj> IS NOT ASSIGNED.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
           val = |{ val } is not available|.
@@ -22503,6 +22548,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             DATA(lv_dd26e) = `DD26E`.
             SELECT tabname FROM (lv_dd26e)
               WHERE viewname = @lv_lock_object
+              ORDER BY tabname
               INTO TABLE @lt_tabname.
           CATCH cx_root ##NO_HANDLER.
         ENDTRY.
@@ -23026,8 +23072,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               DATA(lv_const_c) = COND string( WHEN ls_rcpt_c-kind = `C`
                                               THEN `CL_BCS_MAIL_MESSAGE=>CC`
                                               ELSE `CL_BCS_MAIL_MESSAGE=>BCC` ).
+              UNASSIGN <lv_copy_c>.
               ASSIGN (lv_const_c) TO <lv_copy_c>.
-              IF sy-subrc <> 0.
+              IF <lv_copy_c> IS NOT ASSIGNED.
                 RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
                   EXPORTING
                     val = |{ lv_const_c } is not available|.
@@ -23422,10 +23469,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           INSERT VALUE #( name = `PRDWEEKS`  value = period_weeks ) INTO TABLE lt_close_val.
           INSERT VALUE #( name = `PRDMONTHS` value = period_months ) INTO TABLE lt_close_val.
         ENDIF.
+        FIELD-SYMBOLS <close_if> LIKE LINE OF lt_close_if.
         LOOP AT lt_close_val INTO DATA(ls_close_val).
           DATA(ls_close_if) = VALUE ty_s_fm_param( ).
-          ASSIGN lt_close_if[ parameter = ls_close_val-name ] TO FIELD-SYMBOL(<close_if>).
-          IF sy-subrc = 0.
+          UNASSIGN <close_if>.
+          ASSIGN lt_close_if[ parameter = ls_close_val-name ] TO <close_if>.
+          IF <close_if> IS ASSIGNED.
             ls_close_if = <close_if>.
           ELSE.
             RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -23775,7 +23824,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ro_class = object.
 
         ASSIGN object->(`IF_XCO_AO_CLASS~IMPLEMENTATION`) TO <any>.
-        ASSERT sy-subrc = 0.
+        ASSERT <any> IS ASSIGNED.
         object = <any>.
 
         CALL METHOD object->(`IF_XCO_CLAS_IMPLEMENTATION~METHOD`)
@@ -24002,7 +24051,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           " released
           IF subrc = 1.
             ASSIGN lx_cloud->(`USER_NAME`) TO <owner>.
-            IF sy-subrc = 0.
+            IF <owner> IS ASSIGNED.
               gv_lock_owner = <owner>.
             ENDIF.
           ENDIF.
@@ -26147,6 +26196,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_sum_by) = to_upper( sum_by ).
     DATA lv_checked TYPE abap_bool.
 
+    FIELD-SYMBOLS <index> LIKE LINE OF lt_index.
     LOOP AT tab ASSIGNING <row>.
 
       ASSIGN COMPONENT lv_group_by OF STRUCTURE <row> TO FIELD-SYMBOL(<group>).
@@ -26170,8 +26220,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       " a string template, not CONV - see itab_distinct
       DATA(lv_group) = |{ <group> }|.
-      ASSIGN lt_index[ n = lv_group ] TO FIELD-SYMBOL(<index>).
-      IF sy-subrc = 0.
+      UNASSIGN <index>.
+      ASSIGN lt_index[ n = lv_group ] TO <index>.
+      IF <index> IS ASSIGNED.
         ASSIGN lt_sum[ <index>-idx ] TO <sum>.
       ELSE.
         INSERT VALUE #( n = lv_group ) INTO TABLE lt_sum ASSIGNING <sum>.
@@ -26524,7 +26575,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         result = context_info_call( `GET_USER_TIME_ZONE` ).
       CATCH cx_root.
         ASSIGN (`SY-ZONLO`) TO <zonlo>.
-        IF sy-subrc = 0.
+        IF <zonlo> IS ASSIGNED.
           result = <zonlo>.
         ENDIF.
     ENDTRY.
@@ -26587,7 +26638,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     IF lv_user IS NOT INITIAL.
       DATA(lo_class) = CAST cl_abap_classdescr( rtti_describe_by_name( lv_class ) ).
       ASSIGN lo_class->methods[ name = to_upper( method ) ] TO <method>.
-      IF sy-subrc = 0.
+      IF <method> IS ASSIGNED.
         LOOP AT <method>-parameters INTO DATA(ls_param)
              WHERE parm_kind = cl_abap_objectdescr=>importing.
           INSERT VALUE #( name  = ls_param-name
@@ -27428,9 +27479,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     TRY.
         IF max_rows > 0.
-          SELECT * FROM (lv_tab) WHERE (lv_where) INTO TABLE @<tab> UP TO @max_rows ROWS.
+          SELECT * FROM (lv_tab) WHERE (lv_where) ORDER BY PRIMARY KEY INTO TABLE @<tab> UP TO @max_rows ROWS.
         ELSE.
-          SELECT * FROM (lv_tab) WHERE (lv_where) INTO TABLE @<tab>.
+          SELECT * FROM (lv_tab) WHERE (lv_where) ORDER BY PRIMARY KEY INTO TABLE @<tab>.
         ENDIF.
       CATCH cx_root INTO DATA(lx_error).
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -28305,7 +28356,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     ASSIGN gt_class_impl_intf[ name = lv_class
                                intf = lv_intf ] TO FIELD-SYMBOL(<ls_hit>).
-    IF sy-subrc = 0.
+    IF <ls_hit> IS ASSIGNED.
       result = <ls_hit>-result.
       RETURN.
     ENDIF.
@@ -30091,6 +30142,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD rfc_call_dynamic.
 
     DATA lt_comp      TYPE cl_abap_structdescr=>component_table.
+    DATA lo_descr     TYPE REF TO cl_abap_typedescr.
     DATA lr_all       TYPE REF TO data.
     DATA lt_param     TYPE abap_func_parmbind_tab.
     DATA lt_exception TYPE abap_func_excpbind_tab.
@@ -30111,8 +30163,18 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         " into it in one go, and the parameter table points into it
         LOOP AT lt_interface INTO DATA(ls_interface) WHERE paramclass <> `X`.
           DATA(lr_type) = sys_fm_create_param( ls_interface ).
+          " REFERENCE_IS_INITIAL - see rtti_get_t_attri_by_oref
+          cl_abap_typedescr=>describe_by_data_ref( EXPORTING  p_data_ref           = lr_type
+                                                   RECEIVING  p_descr_ref          = lo_descr
+                                                   EXCEPTIONS reference_is_initial = 1
+                                                              OTHERS               = 2 ).
+          IF sy-subrc <> 0.
+            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+              EXPORTING
+                val = |RFC_CALL_DYNAMIC: no type for parameter { ls_interface-parameter }|.
+          ENDIF.
           INSERT VALUE #( name = ls_interface-parameter
-                          type = CAST cl_abap_datadescr( cl_abap_typedescr=>describe_by_data_ref( lr_type ) ) )
+                          type = CAST cl_abap_datadescr( lo_descr ) )
                  INTO TABLE lt_comp.
         ENDLOOP.
 
@@ -30601,9 +30663,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     TRY.
         DATA(lv_table) = `VARID`.
         SELECT variant FROM (lv_table) WHERE report = @lv_report
+          ORDER BY variant
           INTO CORRESPONDING FIELDS OF TABLE @lt_variant.
         lv_table = `VARIT`.
         SELECT variant, vtext FROM (lv_table) WHERE report = @lv_report AND langu = @lv_langu
+          ORDER BY variant
           INTO CORRESPONDING FIELDS OF TABLE @lt_text.
 
         LOOP AT lt_variant INTO DATA(ls_variant).
@@ -31668,7 +31732,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lo_class) = CAST cl_abap_classdescr( rtti_describe_by_name( lv_class ) ).
     ASSIGN lo_class->methods[ name = lv_method ] TO FIELD-SYMBOL(<method>).
-    IF sy-subrc <> 0.
+    IF <method> IS NOT ASSIGNED.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
           val = |{ lv_class } has no method { lv_method }|.
@@ -31694,9 +31758,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " the kind of every parameter as the method declares it - OBJECT_KEY is
     " importing for most methods and changing for CREATE_WITH_TABLE
+    FIELD-SYMBOLS <formal> TYPE abap_parmdescr.
     LOOP AT lt_param ASSIGNING FIELD-SYMBOL(<param>).
-      ASSIGN <method>-parameters[ name = <param>-name ] TO FIELD-SYMBOL(<formal>).
-      IF sy-subrc <> 0.
+      UNASSIGN <formal>.
+      ASSIGN <method>-parameters[ name = <param>-name ] TO <formal>.
+      IF <formal> IS NOT ASSIGNED.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
             val = |{ lv_class }=>{ lv_method } has no parameter { <param>-name }|.
@@ -31777,8 +31843,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT signature ASSIGNING <line>.
       lv_count = bds_comp( line = <line>
                            name = `DOC_COUNT` ).
+      UNASSIGN <doc>.
       ASSIGN lt_doc[ count = lv_count ] TO <doc>.
-      IF sy-subrc <> 0.
+      IF <doc> IS NOT ASSIGNED.
         INSERT VALUE #( count = lv_count ) INTO TABLE lt_doc ASSIGNING <doc>.
       ENDIF.
       IF <doc>-doc-doc_id IS INITIAL.
@@ -31811,8 +31878,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     LOOP AT components ASSIGNING <line>.
       lv_count = bds_comp( line = <line>
                            name = `DOC_COUNT` ).
+      UNASSIGN <doc>.
       ASSIGN lt_doc[ count = lv_count ] TO <doc>.
-      IF sy-subrc <> 0.
+      IF <doc> IS NOT ASSIGNED.
         CONTINUE.
       ENDIF.
       IF <doc>-doc-file_name IS INITIAL.
@@ -32898,6 +32966,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         SELECT tarsystem, tarclient, version
           FROM (lv_tab)
           WHERE targ_group = @lv_group
+          ORDER BY tarsystem, tarclient
           INTO CORRESPONDING FIELDS OF TABLE @lt_target.
       CATCH cx_root INTO DATA(x).
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -32909,7 +32978,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     SORT lt_target BY version DESCENDING.
     DATA lv_version TYPE n LENGTH 10.
     ASSIGN lt_target[ 1 ] TO FIELD-SYMBOL(<newest>).
-    IF sy-subrc = 0.
+    IF <newest> IS ASSIGNED.
       lv_version = <newest>-version.
     ENDIF.
     LOOP AT lt_target INTO DATA(ls_target) WHERE version = lv_version.
@@ -33003,6 +33072,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             SELECT trkorr, langu, as4text
               FROM (lv_tab_text)
               WHERE (lv_where_text)
+              ORDER BY trkorr, langu
               INTO CORRESPONDING FIELDS OF TABLE @lt_part.
             INSERT LINES OF lt_part INTO TABLE lt_e07t.
             CLEAR lv_in.
@@ -33274,6 +33344,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             SELECT viewname, tabname, tabpos
               FROM (lv_tab_table)
               WHERE (lv_where_table)
+              ORDER BY viewname, tabpos
               INTO CORRESPONDING FIELDS OF TABLE @lt_part.
             INSERT LINES OF lt_part INTO TABLE lt_table.
             CLEAR lv_in.
@@ -33795,6 +33866,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             SELECT bname, name_textc
               FROM (lv_tab_addr)
               WHERE (lv_where_addr)
+              ORDER BY bname
               INTO CORRESPONDING FIELDS OF TABLE @lt_part.
             INSERT LINES OF lt_part INTO TABLE lt_addr.
             CLEAR lv_in.
@@ -33804,10 +33876,12 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       CATCH cx_root ##NO_HANDLER.
     ENDTRY.
 
+    FIELD-SYMBOLS <addr> LIKE LINE OF lt_addr.
     LOOP AT lt_usr02 INTO ls_usr02.
       DATA(ls_user) = VALUE ty_s_user( name = c_trim( CONV string( ls_usr02-bname ) ) ).
-      ASSIGN lt_addr[ bname = ls_usr02-bname ] TO FIELD-SYMBOL(<addr>).
-      IF sy-subrc = 0.
+      UNASSIGN <addr>.
+      ASSIGN lt_addr[ bname = ls_usr02-bname ] TO <addr>.
+      IF <addr> IS ASSIGNED.
         ls_user-full_name = c_trim( CONV string( <addr>-name_textc ) ).
       ENDIF.
       INSERT ls_user INTO TABLE result.
@@ -34318,6 +34392,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             SELECT agr_name, text
               FROM (lv_tab_text)
               WHERE (lv_where)
+              ORDER BY agr_name
               INTO CORRESPONDING FIELDS OF TABLE @lt_part.
             INSERT LINES OF lt_part INTO TABLE lt_text.
             CLEAR lv_in.
@@ -34327,12 +34402,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       CATCH cx_root ##NO_HANDLER.
     ENDTRY.
 
+    FIELD-SYMBOLS <text> LIKE LINE OF lt_text.
     LOOP AT lt_agr INTO ls_agr.
       DATA(ls_role) = VALUE ty_s_user_role( name       = c_trim( CONV string( ls_agr-agr_name ) )
                                             valid_from = ls_agr-from_dat
                                             valid_to   = ls_agr-to_dat ).
-      ASSIGN lt_text[ agr_name = ls_agr-agr_name ] TO FIELD-SYMBOL(<text>).
-      IF sy-subrc = 0.
+      UNASSIGN <text>.
+      ASSIGN lt_text[ agr_name = ls_agr-agr_name ] TO <text>.
+      IF <text> IS ASSIGNED.
         ls_role-text = c_trim( CONV string( <text>-text ) ).
       ENDIF.
       INSERT ls_role INTO TABLE result.
@@ -34954,6 +35031,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA lr_val   TYPE REF TO data.
     DATA lr_attri TYPE REF TO data.
+    DATA lo_descr TYPE REF TO cl_abap_typedescr.
     FIELD-SYMBOLS <attri> TYPE any.
 
     IF app IS NOT BOUND.
@@ -34961,7 +35039,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     lr_val = REF #( val ).
-    DATA(lo_class) = CAST cl_abap_classdescr( cl_abap_typedescr=>describe_by_object_ref( app ) ).
+    " REFERENCE_IS_INITIAL - see rtti_get_t_attri_by_oref
+    cl_abap_typedescr=>describe_by_object_ref( EXPORTING  p_object_ref         = app
+                                               RECEIVING  p_descr_ref          = lo_descr
+                                               EXCEPTIONS reference_is_initial = 1
+                                                          OTHERS               = 2 ).
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    DATA(lo_class) = CAST cl_abap_classdescr( lo_descr ).
 
     LOOP AT lo_class->attributes REFERENCE INTO DATA(lr_attri_descr)
          WHERE visibility = cl_abap_classdescr=>public
@@ -35810,7 +35896,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ENDLOOP.
         lv_where = |{ lv_lang_field } = '{ sy-langu }' AND { lv_key_field } IN ( { concat_lines_of( table = lt_in sep = `, ` ) } )|.
 
-        SELECT (lt_fields) FROM (lv_text_table) WHERE (lv_where) INTO CORRESPONDING FIELDS OF TABLE @<texts>.
+        SELECT (lt_fields) FROM (lv_text_table) WHERE (lv_where) ORDER BY (lv_key_field) INTO CORRESPONDING FIELDS OF TABLE @<texts>.
 
         LOOP AT <texts> ASSIGNING FIELD-SYMBOL(<text>).
           ASSIGN COMPONENT lv_text_field OF STRUCTURE <text> TO <ttext>.
@@ -35818,12 +35904,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                           fields = lt_join )
                           text = <ttext> ) INTO TABLE lt_text_by_key.
         ENDLOOP.
+        FIELD-SYMBOLS <row_text> LIKE LINE OF lt_text_by_key.
         LOOP AT <tab> ASSIGNING <row>.
           ASSIGN COMPONENT lv_text_field OF STRUCTURE <row> TO <cell>.
           DATA(lv_row_key) = row_key( row    = <row>
                                       fields = lt_join ).
-          ASSIGN lt_text_by_key[ key = lv_row_key ] TO FIELD-SYMBOL(<row_text>).
-          IF sy-subrc = 0.
+          UNASSIGN <row_text>.
+          ASSIGN lt_text_by_key[ key = lv_row_key ] TO <row_text>.
+          IF <row_text> IS ASSIGNED.
             <cell> = <row_text>-text.
           ENDIF.
         ENDLOOP.
@@ -36517,7 +36605,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     ASSIGN (`SY-BATCH`) TO <batch>.
-    IF sy-subrc <> 0 OR <batch> IS INITIAL.
+    IF <batch> IS NOT ASSIGNED OR <batch> IS INITIAL.
       RETURN.
     ENDIF.
     TRY.
@@ -36994,15 +37082,18 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         DATA(lv_tab) = `TEDS2`.
         DATA(lv_langu) = context_get_sy( )-langu.
         SELECT status, descrp FROM (lv_tab) WHERE langua = @lv_langu
+          ORDER BY status
           INTO CORRESPONDING FIELDS OF TABLE @lt_teds2.
       CATCH cx_root.
         CLEAR lt_teds2.
     ENDTRY.
 
+    FIELD-SYMBOLS <ls_teds2> LIKE LINE OF lt_teds2.
     LOOP AT <rows> ASSIGNING <row>.
       DATA(ls_status) = idoc_map_status( <row> ).
-      ASSIGN lt_teds2[ status = ls_status-status ] TO FIELD-SYMBOL(<ls_teds2>).
-      IF sy-subrc = 0.
+      UNASSIGN <ls_teds2>.
+      ASSIGN lt_teds2[ status = ls_status-status ] TO <ls_teds2>.
+      IF <ls_teds2> IS ASSIGNED.
         ls_status-status_text = c_trim( CONV string( <ls_teds2>-descrp ) ).
       ENDIF.
       IF ls_status-msgid IS NOT INITIAL.
@@ -37271,7 +37362,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
         DATA(lv_return_code) = 0.
         ASSIGN lt_param[ name = `RETURN_CODE` ] TO FIELD-SYMBOL(<ls_code>).
-        IF sy-subrc = 0.
+        IF <ls_code> IS ASSIGNED.
           ASSIGN <ls_code>-value->* TO <field>.
           lv_return_code = <field>.
         ENDIF.
@@ -37281,7 +37372,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           ENDIF.
           DATA(lv_text) = ``.
           ASSIGN lt_param[ name = `MESSAGE_LINES` ] TO FIELD-SYMBOL(<ls_lines>).
-          IF sy-subrc = 0.
+          IF <ls_lines> IS ASSIGNED.
             ASSIGN <ls_lines>-value->* TO <lines>.
             lv_text = wf_message_text( <lines> ).
           ENDIF.
@@ -37359,7 +37450,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                               t_value    = lt_optional
                               t_out      = VALUE #( ( `WORKLIST` ) ) ).
     ASSIGN lt_param[ name = `WORKLIST` ] TO FIELD-SYMBOL(<ls_worklist>).
-    IF sy-subrc <> 0.
+    IF <ls_worklist> IS NOT ASSIGNED.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
           val = `SAP_WAPI_CREATE_WORKLIST: no parameter WORKLIST`.
@@ -37403,7 +37494,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                               t_out       = VALUE #( ( `TEXT_LINES` ) )
                               no_raise    = abap_true ).
     ASSIGN lt_param[ name = `TEXT_LINES` ] TO FIELD-SYMBOL(<ls_param>).
-    IF sy-subrc = 0.
+    IF <ls_param> IS ASSIGNED.
       ASSIGN <ls_param>-value->* TO <rows>.
       DATA(lv_first) = abap_true.
       LOOP AT <rows> ASSIGNING <row>.
@@ -37423,8 +37514,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                         workitem_id = lv_id
                         t_out       = VALUE #( ( `SIMPLE_CONTAINER` ) )
                         no_raise    = abap_true ).
+    UNASSIGN <ls_param>.
     ASSIGN lt_param[ name = `SIMPLE_CONTAINER` ] TO <ls_param>.
-    IF sy-subrc = 0.
+    IF <ls_param> IS ASSIGNED.
       ASSIGN <ls_param>-value->* TO <rows>.
       LOOP AT <rows> ASSIGNING <row>.
         INSERT VALUE #( n = row_get_text( row  = <row>
@@ -37440,8 +37532,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                         workitem_id = lv_id
                         t_out       = VALUE #( ( `OBJECTS_2` ) ( `OBJECTS` ) )
                         no_raise    = abap_true ).
+    UNASSIGN <ls_param>.
     ASSIGN lt_param[ name = `OBJECTS_2` ] TO <ls_param>.
-    IF sy-subrc = 0.
+    IF <ls_param> IS ASSIGNED.
       ASSIGN <ls_param>-value->* TO <rows>.
       LOOP AT <rows> ASSIGNING <row>.
         INSERT VALUE #( category = row_get_text( row  = <row>
@@ -37452,8 +37545,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                                  name = `INSTID` ) ) INTO TABLE result-t_object.
       ENDLOOP.
     ELSE.
+      UNASSIGN <ls_param>.
       ASSIGN lt_param[ name = `OBJECTS` ] TO <ls_param>.
-      IF sy-subrc = 0.
+      IF <ls_param> IS ASSIGNED.
         ASSIGN <ls_param>-value->* TO <rows>.
         LOOP AT <rows> ASSIGNING <row>.
           INSERT VALUE #( category = `BO`
@@ -37468,8 +37562,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                         workitem_id = lv_id
                         t_out       = VALUE #( ( `DECISION_TITLE` ) ( `ALTERNATIVES` ) )
                         no_raise    = abap_true ).
+    UNASSIGN <ls_param>.
     ASSIGN lt_param[ name = `ALTERNATIVES` ] TO <ls_param>.
-    IF sy-subrc = 0.
+    IF <ls_param> IS ASSIGNED.
       ASSIGN <ls_param>-value->* TO <rows>.
       LOOP AT <rows> ASSIGNING <row>.
         INSERT VALUE #( key  = row_get_text( row  = <row>
@@ -37479,8 +37574,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ENDLOOP.
     ENDIF.
     result-is_decision = xsdbool( result-t_alternative IS NOT INITIAL ).
+    UNASSIGN <ls_param>.
     ASSIGN lt_param[ name = `DECISION_TITLE` ] TO <ls_param>.
-    IF sy-subrc = 0 AND result-is_decision = abap_true.
+    IF <ls_param> IS ASSIGNED AND result-is_decision = abap_true.
       ASSIGN <ls_param>-value->* TO <field>.
       result-decision_title = c_trim( CONV string( <field> ) ).
     ENDIF.
@@ -39146,6 +39242,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " the headers to sign: lower-case names, values trimmed with one blank
     " between the words, a name given twice as one comma-separated value
+    FIELD-SYMBOLS <ls_signed> LIKE LINE OF lt_signed.
     LOOP AT t_header INTO DATA(ls_header).
       lv_name = to_lower( c_trim( ls_header-n ) ).
       IF lv_name IS INITIAL OR lv_name = `host` OR lv_name = `authorization` OR lv_name = `x-amz-date`
@@ -39153,8 +39250,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         CONTINUE.
       ENDIF.
       lv_value = condense( ls_header-v ).
-      ASSIGN lt_signed[ n = lv_name ] TO FIELD-SYMBOL(<ls_signed>).
-      IF sy-subrc = 0.
+      UNASSIGN <ls_signed>.
+      ASSIGN lt_signed[ n = lv_name ] TO <ls_signed>.
+      IF <ls_signed> IS ASSIGNED.
         <ls_signed>-v = |{ <ls_signed>-v },{ lv_value }|.
       ELSE.
         INSERT VALUE #( n = lv_name
@@ -39331,7 +39429,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     TRY.
         DATA(lo_descr) = CAST cl_abap_objectdescr( rtti_describe_by_name( type_name ) ).
         ASSIGN lo_descr->methods[ name = to_upper( method ) ] TO FIELD-SYMBOL(<ls_method>).
-        IF sy-subrc <> 0.
+        IF <ls_method> IS NOT ASSIGNED.
           RETURN.
         ENDIF.
         LOOP AT <ls_method>-parameters INTO DATA(ls_parameter) WHERE parm_kind = kind.

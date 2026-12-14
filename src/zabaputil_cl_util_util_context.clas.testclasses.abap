@@ -4784,8 +4784,7 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     lr_outer = REF #( lr_inner ).
 
     ASSIGN lt_empty[ 1 ] TO FIELD-SYMBOL(<lv_none>).
-    cl_abap_unit_assert=>assert_differs( act = sy-subrc
-                                         exp = 0 ).
+    cl_abap_unit_assert=>assert_false( xsdbool( <lv_none> IS ASSIGNED ) ).
 
     cl_abap_unit_assert=>assert_bound( zabaputil_cl_util_util_context=>unassign_data( lr_outer ) ).
   ENDMETHOD.

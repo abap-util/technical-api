@@ -300,6 +300,15 @@
       "exclude": ["/src/00/"],
       "checkTestMethods": false
     },
+    // usedAfterLoop off: LOOP ... EXIT. ENDLOOP is how the first row of a
+    // generic table is read, after a check that it has one
+    "loop_target_misuse": {
+      "exclude": ["/src/00/"],
+      "nestedLoop": true,
+      "intoFieldSymbol": true,
+      "usedAfterLoop": false,
+      "reassignedInLoop": true
+    },
     "main_file_contents": { "exclude": ["/src/00/"] },
     "many_parentheses": { "exclude": ["/src/00/"] },
     "max_one_method_parameter_per_line": { "exclude": ["/src/00/"] },
@@ -418,6 +427,14 @@
       "ignoreExceptions": false,
       "ignoreWorkflow": true
     },
+    "select_add_order_by": {
+      "exclude": ["/src/00/"],
+      "skipForAllEntries": false
+    },
+    "select_single_full_key": {
+      "exclude": ["/src/00/"],
+      "allowPseudo": true
+    },
     "sequential_blank": {
       "exclude": ["/src/00/"],
       "lines": 4
@@ -446,6 +463,7 @@
       "exclude": ["/src/00/"],
       "allowInTestclassIncludes": false
     },
+    "subrc_after_assign": { "exclude": ["/src/00/"] },
     "superfluous_value": { "exclude": ["/src/00/"] },
     "suspicious_loop": {
       "exclude": ["/src/00/"],
@@ -455,6 +473,15 @@
     "sy_tabix_after_read": { "exclude": ["/src/00/"] },
     "tabl_enhancement_category": { "exclude": ["/src/00/"] },
     "try_without_catch": { "exclude": ["/src/00/"] },
+    // missingOthers off: next to the class-based exceptions of a function
+    // module (FP_FUNCTION_MODULE_NAME) only error_message can be named
+    "unhandled_classic_exception": {
+      "exclude": ["/src/00/"],
+      "missingOthers": false,
+      "missingExceptions": true,
+      "allowLiteralArguments": true,
+      "missingErrorMessage": false
+    },
     "unit_test_assertions": {
       "exclude": ["/src/00/"],
       "cannotFail": true,

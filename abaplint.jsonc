@@ -132,6 +132,10 @@
       "check": true,
       "sort": true
     },
+    "change_if_to_case": {
+      "exclude": ["/src/00/"],
+      "skipNames": []
+    },
     "changing_sorted_line": { "exclude": ["/src/00/"] },
     "character_field_literal_blanks": {
       "exclude": ["/src/00/"],
@@ -198,12 +202,29 @@
       "skipUpTo": true
     },
     "easy_to_find_messages": { "exclude": ["/src/00/"] },
+    "else_after_all_returns": { "exclude": ["/src/00/"] },
     "empty_event": { "exclude": ["/src/00/"] },
     "empty_line_in_statement": {
       "exclude": ["/src/00/"],
       "allowChained": false
     },
     "empty_statement": { "exclude": ["/src/00/"] },
+    // when off: an empty WHEN lets values through before a WHEN OTHERS that
+    // raises, or says with a comment that nothing is to be done
+    "empty_structure": {
+      "exclude": ["/src/00/"],
+      "loop": true,
+      "loopAllowIfSubrc": true,
+      "if": true,
+      "while": true,
+      "case": true,
+      "select": true,
+      "do": true,
+      "at": true,
+      "try": true,
+      "when": false,
+      "catch": false
+    },
     "exit_or_check": {
       "exclude": ["/src/00/"],
       "allowExit": false,
@@ -242,6 +263,7 @@
       "exclude": ["/src/00/"],
       "selfComparison": true
     },
+    "identical_contents": { "exclude": ["/src/00/"] },
     "identical_descriptions": { "exclude": ["/src/00/"] },
     "identical_move": { "exclude": ["/src/00/"] },
     "in_statement_indentation": {
@@ -301,7 +323,7 @@
       "checkTestMethods": false
     },
     // usedAfterLoop off: LOOP ... EXIT. ENDLOOP is how the first row of a
-    // generic table is read, after a check that it has one
+    // generic table is read, after a check that it has one,
     "loop_target_misuse": {
       "exclude": ["/src/00/"],
       "nestedLoop": true,
@@ -474,7 +496,7 @@
     "tabl_enhancement_category": { "exclude": ["/src/00/"] },
     "try_without_catch": { "exclude": ["/src/00/"] },
     // missingOthers off: next to the class-based exceptions of a function
-    // module (FP_FUNCTION_MODULE_NAME) only error_message can be named
+    // module (FP_FUNCTION_MODULE_NAME) only error_message can be named,
     "unhandled_classic_exception": {
       "exclude": ["/src/00/"],
       "missingOthers": false,
@@ -506,6 +528,11 @@
     "unsecure_fae": { "exclude": ["/src/00/"] },
     "unused_ddic": { "exclude": ["/src/00/"] },
     "unused_methods": { "exclude": ["/src/00/"] },
+    "unused_variables": {
+      "exclude": ["/src/00/"],
+      "skipNames": [],
+      "skipAbstract": false
+    },
     "use_bool_expression": { "exclude": ["/src/00/"] },
     "use_class_based_exceptions": { "exclude": ["/src/00/"] },
     "use_line_exists": { "exclude": ["/src/00/"] },

@@ -260,7 +260,7 @@ CLASS ltcl_unit_test IMPLEMENTATION.
   METHOD test_add_cx.
 
     TRY.
-        DATA(lv_val) = 1 / 0.
+        DATA(lv_val) = 1 / 0 ##NEEDED.
       CATCH cx_root INTO DATA(lx).
         DATA(lo_log) = NEW zabaputil_cl_util_util_log( ).
         lo_log->add( lx ).

@@ -4784,7 +4784,9 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     lr_outer = REF #( lr_inner ).
 
     ASSIGN lt_empty[ 1 ] TO FIELD-SYMBOL(<lv_none>).
-    cl_abap_unit_assert=>assert_false( xsdbool( <lv_none> IS ASSIGNED ) ).
+    IF <lv_none> IS ASSIGNED.
+      cl_abap_unit_assert=>fail( `lt_empty[ 1 ] must not be assigned` ).
+    ENDIF.
 
     cl_abap_unit_assert=>assert_bound( zabaputil_cl_util_util_context=>unassign_data( lr_outer ) ).
   ENDMETHOD.
@@ -4797,7 +4799,9 @@ CLASS ltcl_sync_back IMPLEMENTATION.
 
     INSERT `x` INTO TABLE lt_one.
     ASSIGN lt_one[ 1 ] TO FIELD-SYMBOL(<lv_one>).
-    cl_abap_unit_assert=>assert_subrc( ).
+    IF <lv_one> IS NOT ASSIGNED.
+      cl_abap_unit_assert=>fail( `lt_one[ 1 ] must be assigned` ).
+    ENDIF.
 
     cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>unassign_data( lr_data ) ).
   ENDMETHOD.

@@ -6097,7 +6097,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       IMPORTING
         val    TYPE xstring
       EXPORTING
-        result TYPE REF TO data.
+        result TYPE REF TO data ##NEEDED.
 
     "! Packs files (name, content) into a ZIP archive.
     "! Raises when CL_ABAP_ZIP is missing or cannot build the archive.
@@ -12846,9 +12846,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD convexit_ext.
 
-    IF check_abap_cloud( ).
-
-    ELSE.
+    IF check_abap_cloud( ) = abap_false.
 
       DATA(conv) = |CONVERSION_EXIT_{ name-convexit }_INPUT|.
       DATA conex TYPE c LENGTH 30.
@@ -12958,7 +12956,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       " a key of six characters or less that the system does not know: asked
       " with a fixed time stamp, so that 8 can only mean the zone (TTZZ) and
       " an initial val is rendered as before
-      CONVERT TIME STAMP lc_probe TIME ZONE lv_zone INTO DATE DATA(lv_date) TIME DATA(lv_time).
+      CONVERT TIME STAMP lc_probe TIME ZONE lv_zone INTO DATE DATA(lv_date) TIME DATA(lv_time) ##NEEDED.
       IF sy-subrc >= 8.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
@@ -12982,7 +12980,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_tz = time_get_zone_local( ).
     " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: the time
     " stamp is no valid one - as time_stampl_to_tz
-    CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE result TIME DATA(lv_dummy).
+    CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE result TIME DATA(lv_dummy) ##NEEDED.
     IF sy-subrc >= 8.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
@@ -13007,7 +13005,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     lv_tz = time_get_zone_local( ).
     " 4: no zone, read as UTC; 8: the zone is not in TTZZ, 12: the time
     " stamp is no valid one - as time_stampl_to_tz
-    CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE DATA(lv_dummy) TIME result.
+    CONVERT TIME STAMP val TIME ZONE lv_tz INTO DATE DATA(lv_dummy) TIME result ##NEEDED.
     IF sy-subrc >= 8.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
@@ -16726,6 +16724,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         lv_has_sign = abap_true.
       ELSEIF lv_c = `-` AND lv_i = lv_len - 1 AND lv_has_sign = abap_false.
         " the sign behind the number, as a MOVE and WRITE put it
+        lv_has_sign = abap_true.
       ELSEIF ( lv_c = `.` OR lv_c = `,` ) AND lv_has_dot = abap_false.
         lv_has_dot = abap_true.
       ELSE.
@@ -18119,8 +18118,6 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               val = lx_cloud_root.
       ENDTRY.
 
-      DELETE result INDEX 1.
-
     ELSE.
 
       " Standard ABAP and 7.02: SYSTEM_CALLSTACK - the result was empty
@@ -18149,7 +18146,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ASSIGN COMPONENT `MAINPROGRAM` OF STRUCTURE <ls_stack> TO <lv_comp>.
             IF sy-subrc = 0.
               " ZCL_X=====...CP: the class of a class pool
-              SPLIT CONV string( <lv_comp> ) AT `=` INTO ls_frame-class DATA(lv_rest).
+              SPLIT CONV string( <lv_comp> ) AT `=` INTO ls_frame-class DATA(lv_rest) ##NEEDED.
             ENDIF.
             ASSIGN COMPONENT `INCLUDE` OF STRUCTURE <ls_stack> TO <lv_comp>.
             IF sy-subrc = 0.
@@ -18173,10 +18170,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
               val = lx_root.
       ENDTRY.
 
-      " this method itself, as on ABAP Cloud
-      DELETE result INDEX 1.
-
     ENDIF.
+
+    " this method itself - on ABAP Cloud as on Standard ABAP
+    DELETE result INDEX 1.
 
   ENDMETHOD.
 
@@ -19560,9 +19557,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           val = `bus_tr_add: ir_data is no reference to a standard table`.
     ENDIF.
 
-    IF check_abap_cloud( ).
-
-    ELSE.
+    IF check_abap_cloud( ) = abap_false.
 
       FIELD-SYMBOLS <e071>    TYPE any.
       FIELD-SYMBOLS <t_e071k> TYPE STANDARD TABLE.
@@ -19662,44 +19657,38 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ASSIGN COMPONENT 'TRKORR' OF STRUCTURE <s_e071k> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = is_transport-task.
     ENDIF.
+    <value> = is_transport-task.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'PGMID' OF STRUCTURE <s_e071k> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = 'R3TR'.
     ENDIF.
+    <value> = 'R3TR'.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'MASTERTYPE' OF STRUCTURE <s_e071k> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = 'TABU'.
     ENDIF.
+    <value> = 'TABU'.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'OBJECT' OF STRUCTURE <s_e071k> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = 'TABU'.
     ENDIF.
+    <value> = 'TABU'.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'MASTERNAME' OF STRUCTURE <s_e071k> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = iv_tabname.
     ENDIF.
+    <value> = iv_tabname.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'OBJNAME' OF STRUCTURE <s_e071k> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = iv_tabname.
     ENDIF.
+    <value> = iv_tabname.
     UNASSIGN <value>.
 
     ASSIGN ir_data->* TO <tab>.
@@ -19714,10 +19703,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ASSIGN COMPONENT 'TABKEY' OF STRUCTURE <s_e071k> TO <value>.
       IF <value> IS NOT ASSIGNED.
         RETURN.
-      ELSE.
-        <value> = _get_e071k_tabkey( dfies = dfies
-                                     line  = <line> ).
       ENDIF.
+      <value> = _get_e071k_tabkey( dfies = dfies
+                                   line  = <line> ).
 
       INSERT <s_e071k> INTO TABLE <t_e071k>.
 
@@ -19756,37 +19744,32 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ASSIGN COMPONENT 'TRKORR' OF STRUCTURE <s_e071> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = is_transport-task.
     ENDIF.
+    <value> = is_transport-task.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'PGMID' OF STRUCTURE <s_e071> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = 'R3TR'.
     ENDIF.
+    <value> = 'R3TR'.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'OBJECT' OF STRUCTURE <s_e071> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = 'TABU'.
     ENDIF.
+    <value> = 'TABU'.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'OBJ_NAME' OF STRUCTURE <s_e071> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = iv_tabname.
     ENDIF.
+    <value> = iv_tabname.
     UNASSIGN <value>.
     ASSIGN COMPONENT 'OBJFUNC' OF STRUCTURE <s_e071> TO <value>.
     IF <value> IS NOT ASSIGNED.
       RETURN.
-    ELSE.
-      <value> = 'K'.
     ENDIF.
+    <value> = 'K'.
     UNASSIGN <value>.
 
     INSERT <s_e071> INTO TABLE <t_e071>.
@@ -19855,18 +19838,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ASSIGN COMPONENT 'TRKORR' OF STRUCTURE <line> TO <value>.
       IF <value> IS NOT ASSIGNED.
         CONTINUE.
-      ELSE.
-        ls_data-task = <value>.
       ENDIF.
+      ls_data-task = <value>.
 
       UNASSIGN <value>.
 
       ASSIGN COMPONENT 'STRKORR' OF STRUCTURE <line> TO <value>.
       IF <value> IS NOT ASSIGNED.
         CONTINUE.
-      ELSE.
-        ls_data-transport = <value>.
       ENDIF.
+      ls_data-transport = <value>.
 
       UNASSIGN <value>.
 
@@ -20590,7 +20571,6 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ELSE.
 
       " Append the given messages to the newest persisted log; create a new one if none exists.
-      DATA lv_fm      TYPE string.
       DATA lr_handles TYPE REF TO data.
       FIELD-SYMBOLS <handles> TYPE ANY TABLE.
       FIELD-SYMBOLS <handle>  TYPE any.
@@ -21554,13 +21534,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         LOOP AT <lt_in> ASSIGNING <ls_in>.
           CREATE DATA lr_line TYPE HANDLE lo_line_type.
           ASSIGN lr_line->* TO <line>.
-          IF lo_line_type->kind = cl_abap_typedescr=>kind_ref.
-            <line> ?= <ls_in>.
-          ELSEIF lo_line_type->kind = cl_abap_typedescr=>kind_struct.
-            MOVE-CORRESPONDING <ls_in> TO <line>.
-          ELSE.
-            <line> = <ls_in>.
-          ENDIF.
+          CASE lo_line_type->kind.
+            WHEN cl_abap_typedescr=>kind_ref.
+              <line> ?= <ls_in>.
+            WHEN cl_abap_typedescr=>kind_struct.
+              MOVE-CORRESPONDING <ls_in> TO <line>.
+            WHEN OTHERS.
+              <line> = <ls_in>.
+          ENDCASE.
           INSERT <line> INTO TABLE <lt_out>.
         ENDLOOP.
       WHEN cl_abap_typedescr=>kind_struct.
@@ -23196,15 +23177,16 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                        arg        = ls_rcpt-address
                                        arg_name   = `I_ADDRESS_STRING` ).
           DATA(lt_copy) = VALUE abap_parmbind_tab( ).
-          IF ls_rcpt-kind = `C`.
-            INSERT VALUE #( name  = `I_COPY`
-                            kind  = cl_abap_objectdescr=>exporting
-                            value = REF #( lv_flag ) ) INTO TABLE lt_copy.
-          ELSEIF ls_rcpt-kind = `B`.
-            INSERT VALUE #( name  = `I_BLIND_COPY`
-                            kind  = cl_abap_objectdescr=>exporting
-                            value = REF #( lv_flag ) ) INTO TABLE lt_copy.
-          ENDIF.
+          CASE ls_rcpt-kind.
+            WHEN `C`.
+              INSERT VALUE #( name  = `I_COPY`
+                              kind  = cl_abap_objectdescr=>exporting
+                              value = REF #( lv_flag ) ) INTO TABLE lt_copy.
+            WHEN `B`.
+              INSERT VALUE #( name  = `I_BLIND_COPY`
+                              kind  = cl_abap_objectdescr=>exporting
+                              value = REF #( lv_flag ) ) INTO TABLE lt_copy.
+          ENDCASE.
           dyn_call( obj      = lo_mail
                     name     = `ADD_RECIPIENT`
                     arg      = lo_recipient
@@ -26692,7 +26674,6 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD context_get_user_info.
 
-    DATA lv_class TYPE string.
     DATA lv_tab   TYPE string.
 
     DATA(lv_uname) = COND string( WHEN uname IS NOT INITIAL
@@ -36191,9 +36172,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       ELSEIF lv_c = `,`.
         lv_comma_count = lv_comma_count + 1.
         lv_decimal = `,`.
-      ELSEIF lv_c = ` ` OR lv_c = `'`.
-        " a thousands separator - conv_string_to_number skips it
-      ELSE.
+      ELSEIF lv_c <> ` ` AND lv_c <> `'`.
+        " a blank or an apostrophe is a thousands separator, which
+        " conv_string_to_number skips - anything else is no number
         RETURN.
       ENDIF.
       lv_i = lv_i + 1.
@@ -38646,22 +38627,24 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         lv_need = 1.
       ELSEIF lv_byte < 240.
         lv_need = 2.
-        IF lv_byte = 224.
-          " E0: below A0 is an overlong form
-          lv_low = 160.
-        ELSEIF lv_byte = 237.
-          " ED: above 9F is a surrogate
-          lv_high = 159.
-        ENDIF.
+        CASE lv_byte.
+          WHEN 224.
+            " E0: below A0 is an overlong form
+            lv_low = 160.
+          WHEN 237.
+            " ED: above 9F is a surrogate
+            lv_high = 159.
+        ENDCASE.
       ELSEIF lv_byte < 245.
         lv_need = 3.
-        IF lv_byte = 240.
-          " F0: below 90 is an overlong form
-          lv_low = 144.
-        ELSEIF lv_byte = 244.
-          " F4: above 8F is beyond U+10FFFF
-          lv_high = 143.
-        ENDIF.
+        CASE lv_byte.
+          WHEN 240.
+            " F0: below 90 is an overlong form
+            lv_low = 144.
+          WHEN 244.
+            " F4: above 8F is beyond U+10FFFF
+            lv_high = 143.
+        ENDCASE.
       ELSE.
         RETURN.
       ENDIF.
@@ -38772,18 +38755,19 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDTRY.
 
     LOOP AT lt_name INTO DATA(lv_name).
-      IF lv_name = `word/document.xml`.
-        result = `docx`.
-        RETURN.
-      ELSEIF lv_name = `xl/workbook.xml`.
-        result = `xlsx`.
-        RETURN.
-      ELSEIF lv_name = `ppt/presentation.xml`.
-        result = `pptx`.
-        RETURN.
-      ELSEIF lv_name = `META-INF/MANIFEST.MF`.
-        result = `jar`.
-      ENDIF.
+      CASE lv_name.
+        WHEN `word/document.xml`.
+          result = `docx`.
+          RETURN.
+        WHEN `xl/workbook.xml`.
+          result = `xlsx`.
+          RETURN.
+        WHEN `ppt/presentation.xml`.
+          result = `pptx`.
+          RETURN.
+        WHEN `META-INF/MANIFEST.MF`.
+          result = `jar`.
+      ENDCASE.
     ENDLOOP.
 
   ENDMETHOD.

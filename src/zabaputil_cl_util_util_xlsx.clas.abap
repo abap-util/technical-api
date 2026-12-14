@@ -421,7 +421,7 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
 
     "! the MIME type of an .xlsx file - for a download or a mail attachment
     CONSTANTS mime_type TYPE string
-      VALUE `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` ##NO_TEXT.
+      VALUE `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` ##NO_TEXT ##NEEDED.
 
     "! a new workbook, to be filled with add_sheet( )
     "! @parameter shared_strings | every text once in a table of the workbook, not in its cell:
@@ -7158,14 +7158,11 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
                 ENDIF.
                 lv_number = lv_number && two_digits( CONV i( lv_time_part ) ).
               ENDLOOP.
-              IF strlen( lv_number ) = 4.
-                lv_number = lv_number && `00`.
-              ENDIF.
             ELSE.
               lv_number = digits_only( lv_value ).
-              IF strlen( lv_number ) = 4.
-                lv_number = lv_number && `00`.
-              ENDIF.
+            ENDIF.
+            IF strlen( lv_number ) = 4.
+              lv_number = lv_number && `00`.
             ENDIF.
         ENDCASE.
         IF strlen( lv_number ) <> 6 OR lv_number CN cv_digits.

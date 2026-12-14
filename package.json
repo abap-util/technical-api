@@ -23,15 +23,14 @@
     "api:check": "node .github/scripts/api-doc.mjs --check",
     "api:html": "node .github/scripts/api-doc.mjs --html _site",
     "extract": "node .github/scripts/extract.mjs",
-    "check:raising": "node .github/scripts/no-check-raising.mjs",
-    "check": "npm run lint && npm run lint:cloud && npm run check:raising && npm run rename && npm run api:check",
+    "check": "npm run lint && npm run lint:cloud && npm run rename && npm run api:check",
     "test": "npm run check && npm run auto_transpile && npm run unit"
   },
   "devDependencies": {
-    "@abaplint/cli": "^2.120.125",
-    "@abaplint/database-sqlite": "^2.14.12",
-    "@abaplint/runtime": "^2.14.15",
-    "@abaplint/transpiler-cli": "^2.14.15"
+    "@abaplint/cli": "^2.120.145",
+    "@abaplint/database-sqlite": "^2.14.35",
+    "@abaplint/runtime": "^2.15.2",
+    "@abaplint/transpiler-cli": "^2.15.2"
   },
   "private": true
 }

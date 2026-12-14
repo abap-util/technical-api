@@ -51,8 +51,7 @@ CLASS ltcl_unit_test_msg_mapper IMPLEMENTATION.
     ENDIF.
 
     DATA(lt_msg) = VALUE bapirettab(
-      ( type = `E` id = `MSG1` number = `001` message = `An empty Report field causes an empty XML Message to be sent` )
-     ).
+      ( type = `E` id = `MSG1` number = `001` message = `An empty Report field causes an empty XML Message to be sent` ) ).
 
     DATA(lt_result) = zabaputil_cl_util_util_msg=>msg_get( lt_msg[ 1 ] ).
 

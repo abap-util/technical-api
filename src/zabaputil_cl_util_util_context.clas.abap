@@ -69,6 +69,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     CLASS-DATA cv_typedescr_kind_ref         TYPE c LENGTH 1 READ-ONLY.
     CLASS-DATA cv_objectdescr_public         TYPE c LENGTH 1 READ-ONLY.
 
+    "! Fills the class data with the constants of cl_abap_char_utilities,
+    "! cl_abap_typedescr and the other SAP classes the methods read
     CLASS-METHODS class_constructor.
 
     " Wraps the ABAP `ROLLBACK WORK` statement so the dependency on the
@@ -12094,7 +12096,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       lv_option = to_upper( lr_row->option ).
       lv_value = VALUE #( lt_mapping[ n = lv_option ]-v OPTIONAL ). "#EC CI_SORTSEQ
       IF lv_value IS INITIAL.
-        lv_value = lt_mapping[ n = `EQ` ]-v. "#EC CI_SORTSEQ
+        lv_value = lt_mapping[ n = `EQ` ]-v.            "#EC CI_SORTSEQ
       ENDIF.
       IF ( lv_option = `CP` OR lv_option = `NP` ) AND lr_row->low CA `*`.
         " LOW is a pattern already - wrapping it in the template's asterisks
@@ -13452,7 +13454,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     LOOP AT val INTO DATA(ls_filter).
       IF lines( ls_filter-t_range ) > 0
-        OR lines( ls_filter-t_token ) > 0.
+          OR lines( ls_filter-t_token ) > 0.
         INSERT ls_filter INTO TABLE result.
       ENDIF.
     ENDLOOP.
@@ -13932,10 +13934,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                             len = 1 ) CA ` (` ).
       ENDIF.
       IF lv_depth = 0 AND lv_in_between = abap_false
-         AND ( lv_char = `B` OR lv_char = `b` )
-         AND lv_word_start = abap_true
-         AND lv_pos + 8 <= lv_len
-         AND to_upper( lv_val+lv_pos(8) ) = `BETWEEN `.
+          AND ( lv_char = `B` OR lv_char = `b` )
+          AND lv_word_start = abap_true
+          AND lv_pos + 8 <= lv_len
+          AND to_upper( lv_val+lv_pos(8) ) = `BETWEEN `.
         lv_in_between = abap_true.
         lv_pos = lv_pos + 8.
         CONTINUE.
@@ -13944,9 +13946,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       " The first AND after BETWEEN is the range AND, not a logical AND
       " Only check when current char is space (the ` AND ` pattern starts with space)
       IF lv_in_between = abap_true
-         AND lv_char = ` `
-         AND lv_pos + 5 <= lv_len
-         AND to_upper( lv_val+lv_pos(5) ) = ` AND `.
+          AND lv_char = ` `
+          AND lv_pos + 5 <= lv_len
+          AND to_upper( lv_val+lv_pos(5) ) = ` AND `.
         lv_in_between = abap_false.
         lv_pos = lv_pos + 5.
         CONTINUE.
@@ -13954,9 +13956,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
       " whatever the case of the keyword - `and` separates like `AND`
       IF lv_depth = 0
-         AND lv_in_between = abap_false
-         AND lv_pos + lv_sep_len <= lv_len
-         AND to_upper( lv_val+lv_pos(lv_sep_len) ) = lv_sep.
+          AND lv_in_between = abap_false
+          AND lv_pos + lv_sep_len <= lv_len
+          AND to_upper( lv_val+lv_pos(lv_sep_len) ) = lv_sep.
         INSERT substring( val = lv_val
                           off = lv_start
                           len = lv_pos - lv_start ) INTO TABLE result.
@@ -14150,7 +14152,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         RETURN.
     ENDTRY.
 
-    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri) "#EC CI_SORTSEQ
+    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri)      "#EC CI_SORTSEQ
          WHERE visibility  = cv_objectdescr_public
            AND is_constant = abap_false
            AND is_class    = abap_false.
@@ -14348,8 +14350,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RETURN.
     ENDIF.
     IF    lo_type->kind <> cl_abap_typedescr=>kind_elem
-      AND lo_type->kind <> cl_abap_typedescr=>kind_struct
-      AND lo_type->kind <> cl_abap_typedescr=>kind_table.
+        AND lo_type->kind <> cl_abap_typedescr=>kind_struct
+        AND lo_type->kind <> cl_abap_typedescr=>kind_table.
       RETURN.
     ENDIF.
     lo_data ?= lo_type.
@@ -15419,7 +15421,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " the public state is what an object can show of itself; a constant is
     " the type's, not this instance's, and a class attribute is nobody's
-    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri)                  "#EC CI_SORTSEQ
+    LOOP AT lt_attri REFERENCE INTO DATA(lr_attri)      "#EC CI_SORTSEQ
          WHERE visibility  = cv_objectdescr_public
            AND is_constant = abap_false
            AND is_class    = abap_false.
@@ -18996,7 +18998,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         scrtext_s =  lr_comp->name
         scrtext_m =  lr_comp->name
         scrtext_l =  lr_comp->name
-       ) INTO TABLE result.
+        ) INTO TABLE result.
 
     ENDLOOP.
 
@@ -19152,7 +19154,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD bus_search_help_read.
 
-    DATA lt_result_tab TYPE TABLE OF string.
+    DATA lt_result_tab TYPE string_table.
     DATA ls_comp       TYPE abap_componentdescr.
     DATA lt_comps      TYPE abap_component_tab.
     DATA lo_datadescr  TYPE REF TO cl_abap_datadescr.
@@ -19308,7 +19310,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     CREATE DATA lr_shlp TYPE (lv_type).
     ASSIGN lr_shlp->* TO <shlp>.
-    CLEAR: <shlp>.
+    CLEAR <shlp>.
     MOVE-CORRESPONDING ms_shlp TO <shlp>.
 
     lv_fm = `F4IF_SELECT_VALUES`.
@@ -19814,7 +19816,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         ASSIGN lo_line->* TO <line>.
 
         DATA(where) =
-        |( TRFUNCTION EQ 'Q' ) AND ( TRSTATUS EQ 'D' ) AND ( KORRDEV EQ 'CUST' ) AND ( AS4USER EQ '{ sy-uname }' )|.
+          |( TRFUNCTION EQ 'Q' ) AND ( TRSTATUS EQ 'D' ) AND ( KORRDEV EQ 'CUST' ) AND ( AS4USER EQ '{ sy-uname }' )|.
 
         SELECT trkorr,
                trfunction,
@@ -22840,7 +22842,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     IF lv_name IS INITIAL OR strlen( lv_name ) > 30.
       RETURN.
     ENDIF.
-    IF NOT lv_name CO `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/`.
+    IF lv_name CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/`.
       RETURN.
     ENDIF.
 
@@ -23865,10 +23867,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD source_get_file_types.
 
     DATA(lv_types) = |abap, abc, actionscript, ada, apache_conf, applescript, asciidoc, assembly_x86, autohotkey, batchfile, bro, c9search, c_cpp, cirru, clojure, cobol, coffee, coldfusion, csharp, css, curly, d, dart, diff, django, dockerfile, | &&
-|dot, drools, eiffel, yaml, ejs, elixir, elm, erlang, forth, fortran, ftl, gcode, gherkin, gitignore, glsl, gobstones, golang, groovy, haml, handlebars, haskell, haskell_cabal, haxe, hjson, html, html_elixir, html_ruby, ini, io, jack, jade, java, ja| &&
+      |dot, drools, eiffel, yaml, ejs, elixir, elm, erlang, forth, fortran, ftl, gcode, gherkin, gitignore, glsl, gobstones, golang, groovy, haml, handlebars, haskell, haskell_cabal, haxe, hjson, html, html_elixir, html_ruby, ini, io, jack, jade, java, ja| &&
       |vascri| &&
-|pt, json, jsoniq, jsp, jsx, julia, kotlin, latex, lean, less, liquid, lisp, live_script, livescript, logiql, lsl, lua, luapage, lucene, makefile, markdown, mask, matlab, mavens_mate_log, maze, mel, mips_assembler, mipsassembler, mushcode, mysql, ni| &&
-|x, nsis, objectivec, ocaml, pascal, perl, pgsql, php, plain_text, powershell, praat, prolog, properties, protobuf, python, r, razor, rdoc, rhtml, rst, ruby, rust, sass, scad, scala, scheme, scss, sh, sjs, smarty, snippets, soy_template, space, sql,| &&
+      |pt, json, jsoniq, jsp, jsx, julia, kotlin, latex, lean, less, liquid, lisp, live_script, livescript, logiql, lsl, lua, luapage, lucene, makefile, markdown, mask, matlab, mavens_mate_log, maze, mel, mips_assembler, mipsassembler, mushcode, mysql, ni| &&
+      |x, nsis, objectivec, ocaml, pascal, perl, pgsql, php, plain_text, powershell, praat, prolog, properties, protobuf, python, r, razor, rdoc, rhtml, rst, ruby, rust, sass, scad, scala, scheme, scss, sh, sjs, smarty, snippets, soy_template, space, sql,| &&
       | sqlserver, stylus, svg, swift, swig, tcl, tex, text, textile, toml, tsx, twig, typescript, vala, vbscript, velocity, verilog, vhdl, wollok, xml, xquery, terraform, slim, redshift, red, puppet, php_laravel_blade, mixal, jssm, fsharp, edifact,| &&
       | csp, cssound_score, cssound_orchestra, cssound_document| ##NO_TEXT.
     SPLIT lv_types AT `,` INTO TABLE result.
@@ -26804,6 +26806,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
   METHOD conv_get_text_by_user.
 
     DATA lv_value    TYPE decfloat34.
+    DATA lv_rounded  TYPE decfloat34.
     DATA lv_decimals TYPE i.
     DATA lv_text     TYPE string.
     DATA lr_number   TYPE REF TO data.
@@ -26874,12 +26877,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " a packed number of that many decimals: NUMBER = USER shows all of
     " them, with the separators of the user. It has 31 digits: a number
     " with more of them (20 digits and 14 decimals) does not fit and comes
-    " back as it is, instead of leaving as an overflow
+    " back as it is, instead of leaving as an overflow. Rounded into a
+    " variable of the same type first: an overflow while a RETURNING value
+    " is handed over to its target is a runtime error no CATCH reaches
     CREATE DATA lr_number TYPE p LENGTH 16 DECIMALS lv_decimals.
     ASSIGN lr_number->* TO <number>.
     TRY.
-        <number> = num_round( val      = lv_value
-                              decimals = lv_decimals ).
+        lv_rounded = num_round( val      = lv_value
+                                decimals = lv_decimals ).
+        <number> = lv_rounded.
         result = |{ <number> NUMBER = USER }|.
       CATCH cx_root.
         result = |{ lv_value }|.
@@ -31554,7 +31560,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                                                                    name = `CLASSNAME` )
                                              classtype = bds_comp( line = <line>
                                                                    name = `CLASSTYPE` ) ).
-      IF lv_pattern IS NOT INITIAL AND NOT ls_class-classname CP lv_pattern.
+      IF lv_pattern IS NOT INITIAL AND ls_class-classname NP lv_pattern.
         CONTINUE.
       ENDIF.
       " the link table: BDS_CONN00 unless the class has one of its own
@@ -33518,7 +33524,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " the client goes into the condition as text - three digits only
     DATA(lv_client) = c_trim( client ).
-    IF strlen( lv_client ) <> 3 OR NOT lv_client CO `0123456789`.
+    IF strlen( lv_client ) <> 3 OR lv_client CN `0123456789`.
       RETURN.
     ENDIF.
     result-client = lv_client.
@@ -34734,6 +34740,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
   ENDMETHOD.
+
   METHOD docu_strip.
 
     DATA lt_part TYPE string_table.
@@ -41787,10 +41794,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA lv_date    TYPE d.
     DATA lv_days    TYPE i.
     DATA lv_seconds TYPE i.
+    DATA lv_day_count TYPE ty_unix_seconds.
 
     " DIV and MOD of ABAP keep the remainder positive: -1 is the last
     " second of 31.12.1969, day -1 and second 86399
-    DATA(lv_day_count) = val DIV 86400.
+    lv_day_count = val DIV 86400.
     " 01.01.0001 and 31.12.9999 counted from 01.01.1970
     IF lv_day_count < -719162 OR lv_day_count > 2932896.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error

@@ -3425,7 +3425,6 @@ CLASS ltcl_rtti_ext IMPLEMENTATION.
     " no table of that name, or no SBUF_GENERIC_RESET (ABAP Cloud, the JS
     " runtime): nothing happens, and nothing reaches the caller
     zabaputil_cl_util_util_context=>db_reset_table_buffer( `ZZ_NO_SUCH_TABLE_AT_ALL` ).
-    cl_abap_unit_assert=>assert_true( abap_true ).
   ENDMETHOD.
 
   METHOD tab_by_comps.
@@ -3831,7 +3830,7 @@ CLASS ltcl_xlsx_ops IMPLEMENTATION.
     DATA lr_result TYPE REF TO data.
     TRY.
         zabaputil_cl_util_util_context=>conv_get_itab_by_xlsx( EXPORTING val    = lv_xstring
-                                                          IMPORTING result = lr_result ) ##NEEDED.
+                                                          IMPORTING result = lr_result ).
         cl_abap_unit_assert=>fail( `not implemented - must raise` ).
       CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
     ENDTRY.
@@ -5280,7 +5279,7 @@ CLASS ltcl_data_box IMPLEMENTATION.
   METHOD exception_renders_its_text.
     " an exception carries its own text, and that text is the whole story -
     " its attributes are the placeholders already substituted into it
-    DATA(lx) = NEW zabaputil_cx_util_util_error( val = `the_failure` ).
+    DATA(lx) = NEW zabaputil_cx_util_util_error( `the_failure` ).
 
     DATA(ls_box) = zabaputil_cl_util_util_context=>ui5_data_box_format( lx ).
     cl_abap_unit_assert=>assert_char_cp( act = ls_box-text
@@ -9755,7 +9754,7 @@ CLASS ltcl_bds IMPLEMENTATION.
     " raises the one exception - never a dump, never an empty answer that
     " reads as "no documents"
     IF zabaputil_cl_util_util_context=>check_abap_cloud( ) = abap_false
-       AND zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_BDS_DOCUMENT_SET` ) = abap_true.
+        AND zabaputil_cl_util_util_context=>rtti_check_class_exists( `CL_BDS_DOCUMENT_SET` ) = abap_true.
       " a system with BDS: an unknown object has no documents, nothing raises
       RETURN.
     ENDIF.
@@ -15525,12 +15524,12 @@ CLASS ltcl_fix_d IMPLEMENTATION.
 
 ENDCLASS.
 
-"! ================================================================
-"! Review fixes, package e: application log, GOS, jobs, locks,
-"! transport requests. Wrappers of SAP objects the transpiled runtime
-"! does not have - what runs everywhere is the guard in front of the
-"! SAP call, and what a system answers for an object that is not there.
-"! ================================================================
+" ================================================================
+" Review fixes, package e: application log, GOS, jobs, locks,
+" transport requests. Wrappers of SAP objects the transpiled runtime
+" does not have - what runs everywhere is the guard in front of the
+" SAP call, and what a system answers for an object that is not there.
+" ================================================================
 CLASS ltcl_fix_e DEFINITION DEFERRED.
 CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_fix_e.
 
@@ -16072,7 +16071,7 @@ CLASS ltcl_hunt_f IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `Order 4711 not found`
         act = zabaputil_cl_util_util_context=>msg_get_text(
-                  NEW zabaputil_cx_util_util_error( val = `Order 4711 not found` ) ) ).
+                  NEW zabaputil_cx_util_util_error( `Order 4711 not found` ) ) ).
 
   ENDMETHOD.
 
@@ -16494,13 +16493,13 @@ CLASS ltcl_hunt_b IMPLEMENTATION.
 
 ENDCLASS.
 
-"! ================================================================
-"! Hunt a: errors of the runtime no caller can catch or expects -
-"! classic exceptions of functional calls, an ignored return code of
-"! CONVERT, an unbound reference, a failing cast. For the wrappers of
-"! SAP objects the transpiled runtime does not have, what runs
-"! everywhere is the guard in front of the SAP call.
-"! ================================================================
+" ================================================================
+" Hunt a: errors of the runtime no caller can catch or expects -
+" classic exceptions of functional calls, an ignored return code of
+" CONVERT, an unbound reference, a failing cast. For the wrappers of
+" SAP objects the transpiled runtime does not have, what runs
+" everywhere is the guard in front of the SAP call.
+" ================================================================
 CLASS ltcl_hunt_a DEFINITION DEFERRED.
 CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_hunt_a.
 

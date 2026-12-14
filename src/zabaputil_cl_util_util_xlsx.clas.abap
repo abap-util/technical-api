@@ -280,9 +280,7 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
         "! a timestamp is written in this time zone (an SAP key: `CET`,
         "! `EST`) - empty: as it is stored, in UTC
         time_zone      TYPE string,
-
         " -- the sheet: of the layout add_sheet( ) gets, not add_table( )
-
         "! the rows above and the columns left of this cell (`B2`) stay in
         "! place while the sheet scrolls - instead of freeze_header
         freeze_cell    TYPE string,

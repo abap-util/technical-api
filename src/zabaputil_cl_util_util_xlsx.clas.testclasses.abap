@@ -1495,9 +1495,9 @@ CLASS ltcl_read_more IMPLEMENTATION.
     " first move its references without a $
     DATA(lt_cell) = zabaputil_cl_util_util_xlsx=>factory_by_xlsx( ltcl_file=>pack(
         `<row r="1"><c r="A1"><v>2</v></c><c r="B1"><f t="shared" ref="B1:B3" si="0">A1*$C$1+SUM(A$1:A1)</f><v>4</v></c>`
-     && `<c r="C1"><v>1</v></c><c r="D1" t="str"><f>"A1"&amp;Sheet2!A1</f><v>x</v></c></row>`
-     && `<row r="2"><c r="A2"><v>3</v></c><c r="B2"><f t="shared" si="0"/><v>8</v></c></row>`
-     && `<row r="3"><c r="A3"><v>4</v></c><c r="B3"><f t="shared" si="0"/><v>13</v></c></row>` ) )->get_cells( ).
+      && `<c r="C1"><v>1</v></c><c r="D1" t="str"><f>"A1"&amp;Sheet2!A1</f><v>x</v></c></row>`
+      && `<row r="2"><c r="A2"><v>3</v></c><c r="B2"><f t="shared" si="0"/><v>8</v></c></row>`
+      && `<row r="3"><c r="A3"><v>4</v></c><c r="B3"><f t="shared" si="0"/><v>13</v></c></row>` ) )->get_cells( ).
 
     cl_abap_unit_assert=>assert_equals( exp = `A1*$C$1+SUM(A$1:A1)`
                                         act = lt_cell[ row = 1 col = 2 ]-formula ).
@@ -1735,9 +1735,9 @@ CLASS ltcl_read_more IMPLEMENTATION.
 
     DATA(lv_file) = ltcl_file=>pack(
         `<row r="1"><c r="A1" t="inlineStr"><is><t>amount</t></is></c><c r="B1" t="inlineStr"><is><t>date</t></is></c></row>`
-     && `<row r="2"><c r="A2" t="inlineStr"><is><t>1.234,56-</t></is></c><c r="B2" t="inlineStr"><is><t>03/15/2024</t></is></c></row>`
-     && `<row r="3"><c r="A3" t="inlineStr"><is><t>EUR 12.50</t></is></c><c r="B3" t="inlineStr"><is><t>3/1/24</t></is></c></row>`
-     && `<row r="4"><c r="A4" t="inlineStr"><is><t>12,5 %</t></is></c><c r="B4" t="inlineStr"><is><t>2024-12-01</t></is></c></row>` ).
+      && `<row r="2"><c r="A2" t="inlineStr"><is><t>1.234,56-</t></is></c><c r="B2" t="inlineStr"><is><t>03/15/2024</t></is></c></row>`
+      && `<row r="3"><c r="A3" t="inlineStr"><is><t>EUR 12.50</t></is></c><c r="B3" t="inlineStr"><is><t>3/1/24</t></is></c></row>`
+      && `<row r="4"><c r="A4" t="inlineStr"><is><t>12,5 %</t></is></c><c r="B4" t="inlineStr"><is><t>2024-12-01</t></is></c></row>` ).
     zabaputil_cl_util_util_xlsx=>factory_by_xlsx( lv_file )->get_table( EXPORTING date_order = `MDY`
                                                                    IMPORTING result     = lt_back ).
     cl_abap_unit_assert=>assert_equals( exp = `-1234.56`
@@ -1761,7 +1761,7 @@ CLASS ltcl_read_more IMPLEMENTATION.
     ENDTRY.
     lv_file = ltcl_file=>pack(
         `<row r="1"><c r="A1" t="inlineStr"><is><t>amount</t></is></c><c r="B1" t="inlineStr"><is><t>date</t></is></c></row>`
-     && `<row r="2"><c r="A2" t="inlineStr"><is><t>1</t></is></c><c r="B2" t="inlineStr"><is><t>3/1/24</t></is></c></row>` ).
+      && `<row r="2"><c r="A2" t="inlineStr"><is><t>1</t></is></c><c r="B2" t="inlineStr"><is><t>3/1/24</t></is></c></row>` ).
     zabaputil_cl_util_util_xlsx=>factory_by_xlsx( lv_file )->get_table( IMPORTING result = lt_back ).
     cl_abap_unit_assert=>assert_equals( exp = `20240103`
                                         act = lt_back[ 1 ]-date ).
@@ -1778,8 +1778,8 @@ CLASS ltcl_read_more IMPLEMENTATION.
     " times without the leading zero of the hour
     DATA(lv_file) = ltcl_file=>pack(
         `<row r="1"><c r="A1" t="inlineStr"><is><t>date</t></is></c><c r="B1" t="inlineStr"><is><t>time</t></is></c></row>`
-     && `<row r="2"><c r="A2" t="inlineStr"><is><t>29.02.2024</t></is></c><c r="B2" t="inlineStr"><is><t>9:30</t></is></c></row>`
-     && `<row r="3"><c r="A3" t="inlineStr"><is><t>01.03.2024</t></is></c><c r="B3" t="inlineStr"><is><t>9:05:07</t></is></c></row>` ).
+      && `<row r="2"><c r="A2" t="inlineStr"><is><t>29.02.2024</t></is></c><c r="B2" t="inlineStr"><is><t>9:30</t></is></c></row>`
+      && `<row r="3"><c r="A3" t="inlineStr"><is><t>01.03.2024</t></is></c><c r="B3" t="inlineStr"><is><t>9:05:07</t></is></c></row>` ).
     zabaputil_cl_util_util_xlsx=>factory_by_xlsx( lv_file )->get_table( IMPORTING result = lt_back ).
     cl_abap_unit_assert=>assert_equals( exp = `20240229`
                                         act = lt_back[ 1 ]-date ).
@@ -1791,7 +1791,7 @@ CLASS ltcl_read_more IMPLEMENTATION.
     " the 31st of February is no day
     lv_file = ltcl_file=>pack(
         `<row r="1"><c r="A1" t="inlineStr"><is><t>date</t></is></c></row>`
-     && `<row r="2"><c r="A2" t="inlineStr"><is><t>31.02.2024</t></is></c></row>` ).
+      && `<row r="2"><c r="A2" t="inlineStr"><is><t>31.02.2024</t></is></c></row>` ).
     TRY.
         zabaputil_cl_util_util_xlsx=>factory_by_xlsx( lv_file )->get_table( IMPORTING result = lt_back ).
         cl_abap_unit_assert=>fail( `31.02.2024 must raise` ).
@@ -2752,10 +2752,10 @@ CLASS ltcl_hunt_c IMPLEMENTATION.
     " the references behind them move with the cell
     DATA(lt_cell) = zabaputil_cl_util_util_xlsx=>factory_by_xlsx( ltcl_file=>pack(
         `<row r="1"><c r="A1"><v>2</v></c>`
-     && `<c r="B1" t="str"><f t="shared" ref="B1:B2" si="0">'It''s A1'!B1&amp;"A1's"&amp;A1</f><v>x</v></c>`
-     && `<c r="C1"><f t="shared" ref="C1:C2" si="1">IF(A1="it's",A1,$A$1)</f><v>2</v></c></row>`
-     && `<row r="2"><c r="A2"><v>3</v></c><c r="B2" t="str"><f t="shared" si="0"/><v>y</v></c>`
-     && `<c r="C2"><f t="shared" si="1"/><v>2</v></c></row>` ) )->get_cells( ).
+      && `<c r="B1" t="str"><f t="shared" ref="B1:B2" si="0">'It''s A1'!B1&amp;"A1's"&amp;A1</f><v>x</v></c>`
+      && `<c r="C1"><f t="shared" ref="C1:C2" si="1">IF(A1="it's",A1,$A$1)</f><v>2</v></c></row>`
+      && `<row r="2"><c r="A2"><v>3</v></c><c r="B2" t="str"><f t="shared" si="0"/><v>y</v></c>`
+      && `<c r="C2"><f t="shared" si="1"/><v>2</v></c></row>` ) )->get_cells( ).
 
     cl_abap_unit_assert=>assert_equals( exp = `'It''s A1'!B2&"A1's"&A2`
                                         act = lt_cell[ row = 2 col = 2 ]-formula ).

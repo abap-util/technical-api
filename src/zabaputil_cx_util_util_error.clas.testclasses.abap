@@ -45,7 +45,7 @@ CLASS ltcl_unit_test IMPLEMENTATION.
 
   METHOD test_raise_with_prev.
 
-    DATA(lx_prev) = NEW zabaputil_cx_util_util_error( val = `previous error` ).
+    DATA(lx_prev) = NEW zabaputil_cx_util_util_error( `previous error` ).
 
     TRY.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -188,7 +188,7 @@ CLASS ltcl_unit_test IMPLEMENTATION.
 
   METHOD test_chain_texts.
 
-    DATA(lx_inner) = NEW zabaputil_cx_util_util_error( val = `inner` ).
+    DATA(lx_inner) = NEW zabaputil_cx_util_util_error( `inner` ).
     DATA(lx_middle) = NEW zabaputil_cx_util_util_error( val   = `middle`
                                                 previous = lx_inner ).
     DATA(lx_outer) = NEW zabaputil_cx_util_util_error( val   = `outer`
@@ -230,8 +230,8 @@ CLASS ltcl_chain IMPLEMENTATION.
     " the dominant raise pattern hands the cause over as `val` without a
     " `previous` - it must still become the cause, or everything below it is
     " dropped and only the outermost message survives
-    DATA(lx_cause) = NEW zabaputil_cx_util_util_error( val = `the_cause` ).
-    DATA(lx) = NEW zabaputil_cx_util_util_error( val = lx_cause ).
+    DATA(lx_cause) = NEW zabaputil_cx_util_util_error( `the_cause` ).
+    DATA(lx) = NEW zabaputil_cx_util_util_error( lx_cause ).
     cl_abap_unit_assert=>assert_true( xsdbool( lx->previous = lx_cause ) ).
     cl_abap_unit_assert=>assert_true( xsdbool( lx->get_text( ) CS `the_cause` ) ).
   ENDMETHOD.
@@ -239,14 +239,14 @@ CLASS ltcl_chain IMPLEMENTATION.
   METHOD cause_rendered_once.
     " x_root and previous are the same object here - rendering both would
     " print the cause twice
-    DATA(lx_cause) = NEW zabaputil_cx_util_util_error( val = `the_cause` ).
-    DATA(lv_text) = NEW zabaputil_cx_util_util_error( val = lx_cause )->get_text( ).
+    DATA(lx_cause) = NEW zabaputil_cx_util_util_error( `the_cause` ).
+    DATA(lv_text) = NEW zabaputil_cx_util_util_error( lx_cause )->get_text( ).
     cl_abap_unit_assert=>assert_equals( act = lv_text
                                         exp = `the_cause` ).
   ENDMETHOD.
 
   METHOD own_text_without_chain.
-    DATA(lx_inner) = NEW zabaputil_cx_util_util_error( val = `inner` ).
+    DATA(lx_inner) = NEW zabaputil_cx_util_util_error( `inner` ).
     DATA(lx_outer) = NEW zabaputil_cx_util_util_error( val      = `outer`
                                              previous = lx_inner ).
     cl_abap_unit_assert=>assert_equals( act = lx_outer->get_text_own( )
@@ -272,7 +272,7 @@ CLASS ltcl_chain IMPLEMENTATION.
     " hang the error renderer - the one place that has to stay responsive.
     " A cycle cannot be built through the constructor, so this covers that a
     " normal chain terminates and both renderers answer.
-    DATA(lx_a) = NEW zabaputil_cx_util_util_error( val = `a` ).
+    DATA(lx_a) = NEW zabaputil_cx_util_util_error( `a` ).
     DATA(lx_b) = NEW zabaputil_cx_util_util_error( val      = `b`
                                          previous = lx_a ).
     cl_abap_unit_assert=>assert_not_initial( lx_b->get_text( ) ).
@@ -323,7 +323,7 @@ CLASS ltcl_chain IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD full_lists_every_link.
-    DATA(lx_inner) = NEW zabaputil_cx_util_util_error( val = `inner` ).
+    DATA(lx_inner) = NEW zabaputil_cx_util_util_error( `inner` ).
     DATA(lx_outer) = NEW zabaputil_cx_util_util_error( val      = `outer`
                                              previous = lx_inner ).
     DATA(lv_full) = zabaputil_cx_util_util_error=>get_text_full( lx_outer ).

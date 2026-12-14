@@ -51,8 +51,7 @@ CLASS ltcl_unit_test_msg_mapper IMPLEMENTATION.
     ENDIF.
 
     DATA(lt_msg) = VALUE bapirettab(
-      ( type = `E` id = `MSG1` number = `001` message = `An empty Report field causes an empty XML Message to be sent` )
-     ).
+      ( type = `E` id = `MSG1` number = `001` message = `An empty Report field causes an empty XML Message to be sent` ) ).
 
     DATA(lt_result) = zabaputil_cl_util_util_msg=>msg_get( lt_msg[ 1 ] ).
 
@@ -93,7 +92,7 @@ CLASS ltcl_unit_test_msg_mapper IMPLEMENTATION.
   METHOD test_cx.
 
     TRY.
-        DATA(lv_val) = 1 / 0.
+        DATA(lv_val) = 1 / 0 ##NEEDED.
       CATCH cx_root INTO DATA(lx).
         DATA(lt_result) = zabaputil_cl_util_util_msg=>msg_get( lx ).
     ENDTRY.
@@ -106,7 +105,7 @@ CLASS ltcl_unit_test_msg_mapper IMPLEMENTATION.
   METHOD test_get_text_cx.
 
     TRY.
-        DATA(lv_val) = 1 / 0.
+        DATA(lv_val) = 1 / 0 ##NEEDED.
       CATCH cx_root INTO DATA(lx).
         DATA(lv_text) = zabaputil_cl_util_util_msg=>msg_get_text( lx ).
     ENDTRY.
@@ -250,7 +249,7 @@ CLASS ltcl_unit_test_msg_mapper IMPLEMENTATION.
     ASSIGN <tab> TO <ftab>.
 
     TRY.
-        DATA(lv_x) = 1 / 0.
+        DATA(lv_x) = 1 / 0 ##NEEDED.
       CATCH cx_root INTO DATA(lx).
         INSERT lx INTO TABLE <ftab>.
     ENDTRY.

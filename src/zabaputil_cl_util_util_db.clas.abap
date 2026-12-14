@@ -136,8 +136,8 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
         uname = @uname
         AND handle = @handle
         AND handle2 = @handle2
-        AND handle3 = @handle3 "#EC WARNOK
-      INTO @DATA(lv_data).
+        AND handle3 = @handle3                              "#EC WARNOK
+      INTO @DATA(lv_data).                              "#EC CI_NOORDER
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
@@ -178,7 +178,8 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
       WHERE uname   IN @lr_uname
         AND handle  IN @lr_handle
         AND handle2 IN @lr_handle2
-        AND handle3 IN @lr_handle3 "#EC WARNOK
+        AND handle3 IN @lr_handle3                          "#EC WARNOK
+      ORDER BY PRIMARY KEY
       INTO CORRESPONDING FIELDS OF TABLE @result.
 
   ENDMETHOD.
@@ -188,7 +189,7 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
 
     SELECT SINGLE data
       FROM zabaputil_t_91
-      WHERE id = @id  "#EC WARNOK
+      WHERE id = @id                                        "#EC WARNOK
       INTO @DATA(lv_data).
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -212,9 +213,9 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
        WHERE
         uname = @uname
         AND handle = @handle
-        AND handle2 = @handle2 "#EC WARNOK
+        AND handle2 = @handle2                              "#EC WARNOK
         AND handle3 = @handle3
-      INTO @DATA(lv_id) ##SUBRC_OK.
+      INTO @DATA(lv_id) ##SUBRC_OK.                     "#EC CI_NOORDER
 
     DATA(ls_db) = VALUE zabaputil_t_91(
         uname   = uname

@@ -20,7 +20,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 520 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 555 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 20 |
@@ -98,6 +98,16 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `c_to_camel_case` | A name as camelCase - from snake_case, kebab-case, words or UPPER_CASE; upper_first gives PascalCase | `val` clike<br>`[upper_first]` abap_bool = abap_false | `result` string |
 | `c_to_snake_case` | A name as snake_case - from camelCase, PascalCase, kebab-case or words; sep `-` gives kebab-case | `val` clike<br>`[sep]` clike = `_` | `result` string |
 | `text_diff` | The lines of two texts as one list - what stayed, what was removed and what was added, by the longest common subsequence | `t_old` string_table<br>`t_new` string_table | `result` ty_t_text_diff |
+| `c_extract_between` | The text between the first left and the right that follows it | `val` clike<br>`left` clike<br>`right` clike | `result` string |
+| `c_extract_all_between` | Every text between a left and the right that follows it, from the start of the text to its end | `val` clike<br>`left` clike<br>`right` clike | `result` string_table |
+| `c_split_pairs` | Name / value pairs from a text: the pairs separated by sep, name and value by sep_value (COLOR=RED;SIZE=L) | `val` clike<br>`[sep]` clike = `;`<br>`[sep_value]` clike = `=` | `result` ty_t_name_value |
+| `c_get_words` | The words of a name or a text, in lower case | `val` clike | `result` string_table |
+| `c_to_title_case` | A name or a text as title: its words (c_get_words), each with a capital in front, joined with a blank | `val` clike | `result` string |
+| `text_template_render` | A text template with named placeholders, filled: {name} is replaced by the value of name, {{ and }} are the braces themselves | `template` clike<br>`t_value` ty_t_name_value<br>`[partial]` abap_bool = abap_false | `result` string |
+| `regex_split` | Splits a text at every match of a regular expression | `val` clike<br>`regex` clike | `result` string_table |
+| `regex_replace_first` | Replaces the first match of a regular expression | `val` clike<br>`regex` clike<br>`new_val` clike | `result` string |
+| `regex_escape` | The text as a regular expression that matches exactly this text: every character with a meaning in a pattern gets a backslash | `val` clike | `result` string |
+| `regex_get_groups` | The groups of the first match of a regular expression - the parts of the text the parentheses of the pattern matched | `val` clike<br>`regex` clike | `result` string_table |
 
 ### <a id="zabaputil-cl-util-util-context-validation-and-checks"></a>Validation and checks
 
@@ -158,15 +168,17 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `conv_encode_x_base64url` | Bytes as base64url (RFC 4648, section 5) - `-` and `_` in place of `+` and `/`, no padding: what a JSON Web Token and a URL carry | `val` xstring | `result` string |
 | `conv_decode_x_base64url` | The bytes of a base64url text, with or without padding - plain base64 is read as well | `val` clike | `result` xstring |
 | `conv_check_utf8` | True if the bytes are well-formed UTF-8 (RFC 3629) - no overlong form, no surrogate, nothing above U+10FFFF, no sequence cut off | `val` xstring | `result` abap_bool |
+| `conv_get_xstring_by_hex` | Bytes from their hexadecimal text (48656C6C6F) | `val` clike | `result` xstring |
+| `conv_get_hex_by_xstring` | The hexadecimal text of bytes | `val` xstring | `result` string |
 
 ### <a id="zabaputil-cl-util-util-context-json-xml-csv"></a>JSON, XML, CSV
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `json_stringify` | Serializes any ABAP data to JSON (ajson) | `any` any | `result` string |
+| `json_stringify` | Serializes any ABAP data to JSON (ajson) | `any` any<br>`[name_case]` clike | `result` string |
 | `xml_parse` | Deserializes asXML into ABAP data (transformation ID) | `xml` clike | `any` any |
 | `xml_stringify` | Serializes any ABAP data to asXML (transformation ID) | `any` any | `result` string |
-| `json_parse` | Deserializes JSON into ABAP data (ajson) | `val` any<br>`data` any | `data` any |
+| `json_parse` | Deserializes JSON into ABAP data (ajson) | `val` any<br>`[name_case]` clike<br>`data` any | `data` any |
 | `xml_srtti_stringify` | Serializes data together with its type description to XML (S-RTTI) | `data` any | `result` string |
 | `xml_srtti_parse` | Creates data from XML that carries its own type description (S-RTTI) | `rtti_data` clike | `result` REF TO data |
 | `csv_get_cells` | A CSV text as a grid of cell texts, one string_table per row, read by RFC 4180 and nothing converted | `val` string<br>`[separator]` string = `;` | `result` ty_t_csv_cells |
@@ -177,6 +189,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `xml_srtti_parse_pair` | The way back for xml_srtti_stringify_pair: one parse per document | `iv_type` clike<br>`iv_data` clike | `result` REF TO data |
 | `xml_srtti_stringify_pair` | The S-RTTI descriptor graph and the data of a dynamically typed object as TWO asXML documents | `data` any | `ev_type` string<br>`ev_data` string |
 | `entity_select` | the rows of entity - a CDS view entity, or a table or view of the DDIC - as the value help of a field: what @Consumption.valueHelpDefinition names | `entity` clike<br>`[max]` i = 500<br>`[column]` clike<br>`[pattern]` clike | `result` REF TO data |
+| `csv_read_into` | Reads a CSV text (RFC 4180, csv_get_cells) into a typed table | `val` string<br>`[separator]` string = `;`<br>`[with_header]` abap_bool = abap_true<br>`tab` STANDARD TABLE | `tab` STANDARD TABLE |
+| `xml_get_values_by_path` | The texts of every element at a path of an XML document, or the values of an attribute of them | `val` xstring<br>`path` clike | `result` string_table |
 
 ### <a id="zabaputil-cl-util-util-context-uuid-hashing-compression"></a>UUID, hashing, compression
 
@@ -205,6 +219,13 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `hash_checksum` | A checksum of a text for a cache validator, not a cryptographic hash | `val` clike | `result` string |
 | `hash_string` | A digest of a text for EQUALITY comparisons only | `val` clike | `result` string |
 | `hash_hmac_raw` | HMAC of bytes with a key of bytes, as bytes (SHA-256 by default) - CL_ABAP_HMAC, and RFC 2104 over hash_calculate_raw where the class is missing | `val` xstring<br>`key` xstring<br>`[algorithm]` clike = `SHA256` | `result` xstring |
+| `hash_equals` | True if two texts are equal, compared in a time that does not depend on where they differ - for a signature, a token or a digest | `a` clike<br>`b` clike | `result` abap_bool |
+| `hash_crc32` | CRC-32 of bytes (ISO 3309, the checksum of GZIP and ZIP) | `val` xstring | `result` xstring |
+| `gzip_stream_compress` | A GZIP file (RFC 1952) of bytes: header, DEFLATE and the trailer with CRC-32 and length - what gunzip, a browser and Content-Encoding gzip read | `val` xstring | `result` xstring |
+| `gzip_stream_decompress` | The bytes of a GZIP file (RFC 1952) | `val` xstring | `result` xstring |
+| `uuid_get_x16` | Creates a UUID as 16 bytes - the RAW 16 of a key field |  | `result` xstring |
+| `uuid_conv_c32_to_x16` | Converts a UUID from 32 hex characters to 16 bytes | `val` clike | `result` xstring |
+| `uuid_conv_x16_to_c32` | Converts a UUID from 16 bytes to 32 hex characters | `val` xstring | `result` string |
 
 ### <a id="zabaputil-cl-util-util-context-tokens-encryption-random-values"></a>Tokens, encryption, random values
 
@@ -242,6 +263,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `url_escape` | val for a URL: every byte of its UTF-8 but the unreserved characters A-Z a-z 0-9 - _  | `val` string | `result` string |
 | `http_oauth_token` | Fetches an OAuth 2.0 access token from a token endpoint (RFC 6749). **Not verified on a system.** | `url` clike<br>`[client_id]` clike<br>`[client_secret]` clike<br>`[grant_type]` clike = `client_credentials`<br>`[scope]` clike<br>`[username]` clike<br>`[password]` clike<br>`[refresh_token]` clike<br>`[credentials_in_body]` abap_bool = abap_false<br>`[t_param]` ty_t_name_value | `result` ty_s_oauth_token |
 | `http_sign_aws_v4` | Signs a request with AWS Signature Version 4 and returns the headers to send | `[method]` clike = `GET`<br>`url` clike<br>`[body]` clike<br>`region` clike<br>`service` clike<br>`access_key` clike<br>`secret_key` clike<br>`[session_token]` clike<br>`[t_header]` ty_t_name_value<br>`[timestamp]` timestamp<br>`[payload_hash]` clike<br>`[content_sha256]` abap_bool = abap_true | `result` ty_t_name_value |
+| `http_header_bearer` | The header of a bearer token (RFC 6750), for t_header of http_get, http_post and the HTTP class | `token` clike | `result` ty_s_name_value |
+| `http_header_basic` | The header of HTTP basic authentication (RFC 7617), for t_header of http_get, http_post and the HTTP class | `user` clike<br>`password` clike | `result` ty_s_name_value |
 
 ### <a id="zabaputil-cl-util-util-context-internal-tables-and-data-access"></a>Internal tables and data access
 
@@ -265,7 +288,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `itab_from_json` | Deserializes a JSON array into an internal table | `val` clike<br>`data` any | `data` any |
 | `itab_count_by` | Number of rows per value of a field | `tab` STANDARD TABLE<br>`fieldname` clike | `result` ty_t_name_value |
 | `data_equals` | True if two data objects have the same content, compared component by component | `a` any<br>`b` any | `result` abap_bool |
-| `data_diff` | Components of two structures whose values differ, with the old and the new value | `old` any<br>`new` any | `result` ty_t_field_diff |
+| `data_diff` | Components of two structures whose values differ, with the old and the new value | `old` any<br>`new` any<br>`[t_ignore]` string_table<br>`[deep]` abap_bool = abap_false | `result` ty_t_field_diff |
 | `data_get_by_path` | Reads a value out of nested data by a path of component names (A-B-C) | `data` any<br>`path` clike | `result` string |
 | `data_set_by_path` | Sets a value in nested data by a path of component names (A-B-C) | `path` clike<br>`value` clike<br>`data` any | `data` any |
 | `tab_get_where_by_dfies` | Builds a WHERE clause from the key fields and one more field of a row, to read its check table | `mv_check_tab_field` string<br>`ms_data_row` REF TO data<br>`it_dfies` ty_t_dfies | `result` string |
@@ -276,6 +299,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `itab_contains` | abap_true if a row of tab holds val in the component fieldname - without fieldname (or with TABLE_LINE) the row itself is compared | `tab` ANY TABLE<br>`val` any<br>`[fieldname]` clike | `result` abap_bool |
 | `data_contains_value` | abap_true if a component of the structure struct equals val | `struct` any<br>`val` any | `result` abap_bool |
 | `itab_filter_check_field` | True if the value of one field contains the search text | `field` any<br>`search` string<br>`ignore_case` abap_bool | `result` abap_bool |
+| `data_diff_to_control` | Marks the components a difference names in a structure of flags - the %control of a RAP derived type, the X structure of a BAPI | `t_diff` ty_t_field_diff<br>`control` any | `control` any |
 
 ### <a id="zabaputil-cl-util-util-context-ranges-filters-tokens"></a>Ranges, filters, tokens
 
@@ -284,7 +308,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `filter_itab` | Deletes the rows of a table that do not match the ranges of a filter | `filter` ty_t_filter_multi<br>`val` STANDARD TABLE | `val` STANDARD TABLE |
 | `filter_get_multi_by_data` | Builds an empty filter - one entry per component - for a structure or table | `val` data | `result` ty_t_filter_multi |
 | `filter_get_data_by_multi` | Keeps the filter entries that have a range or a token | `val` ty_t_filter_multi | `result` ty_t_filter_multi |
-| `filter_get_sql_where` | Renders a filter as the WHERE clause of a dynamic SELECT | `val` ty_t_filter_multi | `result` string |
+| `filter_get_sql_where` | Renders a filter as the WHERE clause of a dynamic SELECT | `val` ty_t_filter_multi<br>`[with_null]` abap_bool = abap_false | `result` string |
 | `filter_get_multi_by_sql_where` | The filters of a WHERE clause written as filter_get_sql_where writes it: conditions on one field joined with OR, those groups joined with AND | `val` clike | `result` ty_t_filter_multi |
 | `filter_get_sql_by_sql_string` | Parses a SELECT statement given as text into table name, WHERE and filter | `val` clike | `result` ty_s_sql |
 | `filter_update_tokens` | Applies the added and removed tokens of one filter entry to its token list | `val` ty_t_filter_multi<br>`name` string | `result` ty_t_filter_multi |
@@ -299,6 +323,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `sql_like` | a condition column LIKE pattern for a dynamic WHERE: * and + of pattern are the wildcards, % _ # and quotes are escaped | `column` clike<br>`pattern` clike | `result` string |
 | `range_to_text` | Renders a range table as readable text, the first three rows | `val` ANY TABLE | `result` string |
 | `range_check` | True if a value matches a range table (like IN) | `val` any<br>`range` ANY TABLE | `result` abap_bool |
+| `range_get_by_text` | A range from a text of rows: the rows separated by ;, the parts of a row by , - sign, option, low and high (I,BT,1,5) | `val` clike | `result` ty_t_range |
 
 ### <a id="zabaputil-cl-util-util-context-rtti-and-ddic"></a>RTTI and DDIC
 
@@ -451,12 +476,12 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `cal_get_last_day_of_month` | Last day of the month of a date | `date` d | `result` d |
 | `cal_get_first_day_of_week` | The Monday of the date's week | `date` d | `result` d |
 | `cal_get_last_day_of_week` | The Sunday of the date's week | `date` d | `result` d |
-| `cal_add_months` | The date months later (earlier for a negative number) | `date` d<br>`months` i | `result` d |
+| `cal_add_months` | The date months later (earlier for a negative number) | `date` d<br>`months` i<br>`[ultimo]` abap_bool = abap_false | `result` d |
 | `cal_get_periods` | The periods (YYYYMM) of the last months months before the month of date, the oldest first - with with_current the month of date is the last of them | `date` d<br>`months` i<br>`[with_current]` abap_bool = abap_false | `result` string_table |
 | `cal_get_years_between` | The full years from date_from to date_to - an age | `date_from` d<br>`date_to` d | `result` i |
-| `cal_is_workday` | True if the date is a working day (Monday to Friday) | `date` d<br>`[calendar_id]` clike | `result` abap_bool |
-| `cal_add_workdays` | Adds working days (Monday to Friday) to a date | `date` d<br>`days` i<br>`[calendar_id]` clike | `result` d |
-| `cal_count_workdays` | Number of working days between two dates | `date_from` d<br>`date_to` d<br>`[calendar_id]` clike | `result` i |
+| `cal_is_workday` | True if the date is a working day: Monday to Friday, or a working day of a factory calendar. **Not verified on a system.** | `date` d<br>`[calendar_id]` clike | `result` abap_bool |
+| `cal_add_workdays` | Adds working days to a date - Monday to Friday, or the working days of a factory calendar (cal_is_workday). **Not verified on a system.** | `date` d<br>`days` i<br>`[calendar_id]` clike | `result` d |
+| `cal_count_workdays` | Number of working days between two dates - Monday to Friday, or the working days of a factory calendar (cal_is_workday). **Not verified on a system.** | `date_from` d<br>`date_to` d<br>`[calendar_id]` clike | `result` i |
 | `time_get_user_timezone` | Time zone of the current user |  | `result` string |
 | `time_get_user_now` | Now in the user's time zone (or in tz): the date and time the user sees, not the system's | `[tz]` clike | `result` ty_s_now |
 | `time_get_utc_now` | Now in UTC, whatever the system's and the user's time zone |  | `result` ty_s_now |
@@ -467,6 +492,15 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `time_diff_milliseconds` | Milliseconds from time_from to time_to - two time_get_timestampl( ) readings - negative when time_to lies before time_from, 0 when either is initial | `time_from` timestampl<br>`time_to` timestampl | `result` i |
 | `time_get_unix_by_stamp` | Seconds since 1970-01-01 00:00:00 UTC of a UTC time stamp, of now without one - UNIX time, the NumericDate of a token (`exp`, `iat`) | `[val]` timestamp | `result` ty_unix_seconds |
 | `cal_is_holiday` | abap_true for a public holiday of a holiday calendar. **Not verified on a system.** | `date` d<br>`calendar_id` clike | `result` abap_bool |
+| `cal_is_leap_year` | True for a leap year of the Gregorian calendar | `year` i | `result` abap_bool |
+| `cal_get_first_day_of_quarter` | First day of the quarter of a date | `date` d | `result` d |
+| `cal_get_last_day_of_quarter` | Last day of the quarter of a date | `date` d | `result` d |
+| `cal_get_first_day_of_year` | First day of the year of a date | `date` d | `result` d |
+| `cal_get_last_day_of_year` | Last day of the year of a date | `date` d | `result` d |
+| `cal_add_years` | The date years later (earlier for a negative number); the 29th of February becomes the 28th in a year that is no leap year | `date` d<br>`years` i<br>`[ultimo]` abap_bool = abap_false | `result` d |
+| `time_get_stampl_by_iso` | The UTC time stamp of a point in time in RFC 3339 / ISO 8601 form: 2026-03-29T14:05:09Z, 2026-03-29T16:05:09.25+02:00 | `val` clike | `result` timestampl |
+| `time_get_stamp_by_unix` | The UTC time stamp of UNIX time - seconds since 1970-01-01 00:00:00 UTC, the NumericDate of a token | `val` ty_unix_seconds | `result` timestamp |
+| `time_get_utc_offset` | The offset of a time zone from UTC at a point in time, in seconds - with daylight saving time where the zone has it then | `val` timestampl<br>`tz` clike | `result` i |
 
 ### <a id="zabaputil-cl-util-util-context-currency-units-languages"></a>Currency, units, languages
 
@@ -481,6 +515,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `currency_convert` | An amount in currency_from as an amount in currency_to, at the exchange rate of rate_type on date (today when initial) | `val` decfloat34<br>`currency_from` clike<br>`currency_to` clike<br>`[date]` d<br>`[rate_type]` clike = `M` | `result` decfloat34 |
 | `currency_get_decimals` | The decimals of a currency: TCURX on premise, I_Currency on ABAP Cloud | `currency` clike | `result` i |
 | `unit_get_decimals` | The decimals a unit of measure is shown with: T006-DECAN on premise, I_UnitOfMeasure on ABAP Cloud | `unit` clike | `result` i |
+| `currency_round` | An amount rounded to the decimals of its currency | `val` decfloat34<br>`currency` clike<br>`[mode]` clike = `HALF_UP` | `result` decfloat34 |
 
 ### <a id="zabaputil-cl-util-util-context-barcodes"></a>Barcodes
 
@@ -530,8 +565,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | Method | What it does | In | Out |
 |---|---|---|---|
 | `db_rollback` | Rolls back the database changes of the current LUW (ROLLBACK WORK) |  |  |
-| `numrange_get_next` | The next number of a number range object | `object` clike<br>`[subobject]` clike = `01`<br>`[nr_subobject]` clike<br>`[toyear]` clike | `result` string |
-| `numrange_get` | Numbers of a number range interval - quantity of them at once | `object` clike<br>`[subobject]` clike = `01`<br>`[nr_subobject]` clike<br>`[toyear]` clike<br>`[quantity]` i = 1 | `result` ty_s_numrange |
+| `numrange_get_next` | The next number of a number range object | `object` clike<br>`[subobject]` clike = `01`<br>`[nr_subobject]` clike<br>`[toyear]` clike<br>`[ignore_buffer]` abap_bool = abap_false | `result` string |
+| `numrange_get` | Numbers of a number range interval - quantity of them at once | `object` clike<br>`[subobject]` clike = `01`<br>`[nr_subobject]` clike<br>`[toyear]` clike<br>`[quantity]` i = 1<br>`[ignore_buffer]` abap_bool = abap_false | `result` ty_s_numrange |
 | `numrange_get_intervals` | The intervals of number range objects with their current numbers (NRIV) - what SNRO / SNUM show. **Standard ABAP only.** | `[t_object]` ty_t_range<br>`[max_rows]` i = 500 | `result` ty_t_numrange_interval |
 | `changdoc_read` | Change documents of an object class and object id, with positions | `objectclass` clike<br>`objectid` clike<br>`[date_from]` d = '19000101'<br>`[date_to]` d = '99991231' | `result` ty_t_changdoc |
 | `db_reset_table_buffer` | Reset the table buffer of a database table on the application server, so a buffered customizing table shows a change at once and not only after the ... | `val` clike |  |
@@ -987,9 +1022,9 @@ Builds range rows (select-options) and renders ranges as a WHERE clause. Source:
 | `ge` | Range row: greater than or equal to the value | `val` clike<br>`[sign]` clike = `I` | `result` zabaputil_cl_util_util_context=&gt;ty_s_range |
 | `lt` | Range row: less than the value | `val` clike<br>`[sign]` clike = `I` | `result` zabaputil_cl_util_util_context=&gt;ty_s_range |
 | `le` | Range row: less than or equal to the value | `val` clike<br>`[sign]` clike = `I` | `result` zabaputil_cl_util_util_context=&gt;ty_s_range |
-| `get_sql_multi` | Renders several ranges, one per field, as one WHERE clause | `t_sql` string_table | `result` string |
+| `get_sql_multi` | Renders several ranges, one per field, as one WHERE clause | `t_sql` string_table<br>`[operator]` clike = `AND` | `result` string |
 | `constructor` *(instance)* | Takes a field name and a reference to its range table | `iv_fieldname` clike<br>`ir_range` REF TO data |  |
-| `get_sql` *(instance)* | Renders the range as the WHERE condition of its field |  | `result` string |
+| `get_sql` *(instance)* | Renders the range as the WHERE condition of its field | `[with_null]` abap_bool = abap_false | `result` string |
 
 ## zabaputil_cl_util_util_xlsx
 

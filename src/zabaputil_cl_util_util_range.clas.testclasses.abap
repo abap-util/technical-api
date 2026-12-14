@@ -478,3 +478,74 @@ CLASS ltcl_fix_e IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+"! typed ranges: a number with its sign, patterns on numbers, NULL, OR
+CLASS ltcl_typed DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    METHODS negative_number      FOR TESTING RAISING cx_static_check.
+    METHODS pattern_on_number    FOR TESTING RAISING cx_static_check.
+    METHODS with_null            FOR TESTING RAISING cx_static_check.
+    METHODS multi_or             FOR TESTING RAISING cx_static_check.
+
+ENDCLASS.
+
+CLASS ltcl_typed IMPLEMENTATION.
+
+  METHOD negative_number.
+
+    DATA lt_range TYPE RANGE OF i.
+
+    " MOVE-CORRESPONDING into the text range wrote the sign behind: '5-'
+    lt_range = VALUE #( ( sign = `I` option = `EQ` low = -5 )
+                        ( sign = `I` option = `BT` low = -10 high = 10 ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = `( N = '-5' OR N BETWEEN '-10' AND '10' )`
+      act = NEW zabaputil_cl_util_util_range( iv_fieldname = `N`
+                                              ir_range     = REF #( lt_range ) )->get_sql( ) ).
+
+  ENDMETHOD.
+
+  METHOD pattern_on_number.
+
+    DATA lt_range TYPE RANGE OF i.
+
+    lt_range = VALUE #( ( sign = `I` option = `CP` low = 5 ) ).
+
+    TRY.
+        NEW zabaputil_cl_util_util_range( iv_fieldname = `N`
+                                          ir_range     = REF #( lt_range ) )->get_sql( ).
+        cl_abap_unit_assert=>fail( `a pattern on a number` ).
+      CATCH zabaputil_cx_util_util_error INTO DATA(x).
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `not character-like` ) ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD with_null.
+
+    DATA lt_range TYPE RANGE OF string.
+
+    lt_range = VALUE #( ( sign = `I` option = `EQ` low = `` )
+                        ( sign = `I` option = `EQ` low = `A` ) ).
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = `( ( CARRID = '' OR CARRID IS NULL ) OR CARRID = 'A' )`
+      act = NEW zabaputil_cl_util_util_range( iv_fieldname = `CARRID`
+                                              ir_range     = REF #( lt_range ) )->get_sql( abap_true ) ).
+
+  ENDMETHOD.
+
+  METHOD multi_or.
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = `( A = '1' ) OR ( B = '2' )`
+      act = zabaputil_cl_util_util_range=>get_sql_multi( t_sql    = VALUE #( ( `( A = '1' )` ) ( `` ) ( `( B = '2' )` ) )
+                                                         operator = `or` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

@@ -12,7 +12,7 @@ A wrapper around the SAP environment: static ABAP methods in front of the kernel
 **[API](https://abap-util.github.io/technical-api/)** - every class and method with one line on what it does ([API.md](API.md) is the same in the repository) · [Guides](https://abap-util.github.io/docs/)
 
 #### What It Is
-abap-util adds no functionality of its own to a system. It puts one call signature in front of what the SAP environment already offers and decides at runtime which implementation to call - `cl_abap_context_info` on ABAP Cloud, `USR01` on-premise. Whatever does not exist in every target is called by name, so one source activates on NetWeaver 7.02, Standard ABAP and ABAP Cloud, and a failed call ends in one exception, `zabaputil_cx_util_util_error`.
+technical-api adds no functionality of its own to a system. It puts one call signature in front of what the SAP environment already offers and decides at runtime which implementation to call - `cl_abap_context_info` on ABAP Cloud, `USR01` on-premise. Whatever does not exist in every target is called by name, so one source activates on NetWeaver 7.02, Standard ABAP and ABAP Cloud, and a failed call ends in one exception, `zabaputil_cx_util_util_error`.
 
 #### Feed It to an AI
 A language model that writes ABAP does not know what a system offers: it guesses the names of function modules, mixes up releases and calls on ABAP Cloud what only Standard ABAP has. The API of this repository tells it - every method with what it does, its parameters and what they take, what happens when it fails, and a call that works:

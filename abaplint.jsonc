@@ -86,6 +86,463 @@
     "xml_consistency": true,
     // a failed ASSIGN in a loop keeps the previous binding, so IS ASSIGNED after
     // it answers for the wrong row - UNASSIGN in front (abaplint 2.120.76+)
-    "is_assigned_in_loop": true
+    "is_assigned_in_loop": true,
+    // style, hygiene and correctness rules beyond what the compiler checks -
+    // everything abaplint offers that this catalog passes. Not on: rules that
+    // would rename public methods, parameters or types the consumers copy
+    // (no_prefixes, method_parameter_names, local_variable_names,
+    // method_overwrites_builtin, unused_types, avoid_use), rules against the
+    // dynamic calls every on-premise/cloud branch needs (no_dynamic_stuff,
+    // check_subrc on them), and the rules for object types this repository
+    // has none of (CDS, BDEF, dynpros, function groups, reports, messages).
+    // src/00/ is excluded throughout: the ajson and S-RTTI mirrors are synced
+    // from upstream unchanged
+    "abapdoc": {
+      "exclude": ["/src/00/"],
+      "checkLocal": false,
+      "classDefinition": false,
+      "interfaceDefinition": false,
+      "ignoreTestClasses": true
+    },
+    "abapdoc_empty": { "exclude": ["/src/00/"] },
+    "abapdoc_leading_at": { "exclude": ["/src/00/"] },
+    "abapdoc_parameter_names": { "exclude": ["/src/00/"] },
+    "abapdoc_short_link": { "exclude": ["/src/00/"] },
+    "abapdoc_shorttext_length": { "exclude": ["/src/00/"] },
+    "add_test_attributes": { "exclude": ["/src/00/"] },
+    "aff_and_xml": { "exclude": ["/src/00/"] },
+    "alias_never_reassigned": { "exclude": ["/src/00/"] },
+    "align_pseudo_comments": { "exclude": ["/src/00/"] },
+    "allowed_object_naming": { "exclude": ["/src/00/"] },
+    "begin_single_include": { "exclude": ["/src/00/"] },
+    "boolean_flag_via_if": { "exclude": ["/src/00/"] },
+    "bound_check_after_create": { "exclude": ["/src/00/"] },
+    "cast_via_generic_reference": { "exclude": ["/src/00/"] },
+    "chain_mainly_declarations": {
+      "exclude": ["/src/00/"],
+      "definitions": true,
+      "write": true,
+      "move": true,
+      "refresh": true,
+      "unassign": true,
+      "clear": true,
+      "hide": true,
+      "free": true,
+      "include": true,
+      "check": true,
+      "sort": true
+    },
+    "change_if_to_case": {
+      "exclude": ["/src/00/"],
+      "skipNames": []
+    },
+    "changing_sorted_line": { "exclude": ["/src/00/"] },
+    "character_field_literal_blanks": {
+      "exclude": ["/src/00/"],
+      "searchPattern": true,
+      "concatenation": true
+    },
+    "check_abstract": { "exclude": ["/src/00/"] },
+    "check_text_elements": { "exclude": ["/src/00/"] },
+    "check_transformation_exists": { "exclude": ["/src/00/"] },
+    "clear_after_declaration": { "exclude": ["/src/00/"] },
+    "clear_before_overwrite": { "exclude": ["/src/00/"] },
+    "clear_exporting_parameters": {
+      "exclude": ["/src/00/"],
+      "skipNames": []
+    },
+    "cloud_types": { "exclude": ["/src/00/"] },
+    "colon_missing_space": { "exclude": ["/src/00/"] },
+    "constant_condition": {
+      "exclude": ["/src/00/"],
+      "exclusiveValues": true
+    },
+    "constructor_visibility_public": { "exclude": ["/src/00/"] },
+    "contains_tab": {
+      "exclude": ["/src/00/"],
+      "spaces": 1
+    },
+    "copy_chain": { "exclude": ["/src/00/"] },
+    "copy_of_initial_variable": { "exclude": ["/src/00/"] },
+    "delete_index_in_loop": { "exclude": ["/src/00/"] },
+    "description_empty": { "exclude": ["/src/00/"] },
+    "downport_unavailable": {
+      "exclude": ["/src/00/"],
+      "objectTypes": [
+        "BDEF",
+        "DCLS",
+        "DDLS",
+        "DDLX",
+        "DRTY",
+        "G4BA",
+        "HTTP",
+        "SAMC",
+        "SAPC",
+        "SIA6",
+        "SRVB",
+        "SRVD"
+      ],
+      "classes": [
+        "^cl_abap_behavior_",
+        "^xco_",
+        "^cl_apc_",
+        "^if_apc_",
+        "^cl_web_http_client_manager$",
+        "^(cl|cx|if)_aic_"
+      ]
+    },
+    "dynamic_where_empty": {
+      "exclude": ["/src/00/"],
+      "select": true,
+      "openCursor": true,
+      "deleteDatabase": true,
+      "updateDatabase": true,
+      "modifyDatabase": true,
+      "ignoreTables": [],
+      "skipUpTo": true
+    },
+    "easy_to_find_messages": { "exclude": ["/src/00/"] },
+    "else_after_all_returns": { "exclude": ["/src/00/"] },
+    "empty_event": { "exclude": ["/src/00/"] },
+    "empty_line_in_statement": {
+      "exclude": ["/src/00/"],
+      "allowChained": false
+    },
+    "empty_statement": { "exclude": ["/src/00/"] },
+    // when off: an empty WHEN lets values through before a WHEN OTHERS that
+    // raises, or says with a comment that nothing is to be done
+    "empty_structure": {
+      "exclude": ["/src/00/"],
+      "loop": true,
+      "loopAllowIfSubrc": true,
+      "if": true,
+      "while": true,
+      "case": true,
+      "select": true,
+      "do": true,
+      "at": true,
+      "try": true,
+      "when": false,
+      "catch": false
+    },
+    "exit_or_check": {
+      "exclude": ["/src/00/"],
+      "allowExit": false,
+      "allowCheck": false
+    },
+    "exporting": { "exclude": ["/src/00/"] },
+    "field_symbol_never_assigned": { "exclude": ["/src/00/"] },
+    "final_newline": { "exclude": ["/src/00/"] },
+    "forbidden_kernel_write": {
+      "exclude": ["/src/00/"],
+      "allow": []
+    },
+    "forbidden_pseudo_and_pragma": {
+      "exclude": ["/src/00/"],
+      "pseudo": [
+        "\"#EC *"
+      ],
+      "pragmas": [],
+      "ignoreGlobalClassDefinition": false,
+      "ignoreGlobalInterface": false
+    },
+    "fully_type_constants": {
+      "exclude": ["/src/00/"],
+      "checkData": true,
+      "checkTypes": true
+    },
+    "fully_type_itabs": {
+      "exclude": ["/src/00/"],
+      "ignoreLocalVariables": false
+    },
+    "functional_writing": {
+      "exclude": ["/src/00/"],
+      "ignoreExceptions": true
+    },
+    "identical_conditions": {
+      "exclude": ["/src/00/"],
+      "selfComparison": true
+    },
+    "identical_contents": { "exclude": ["/src/00/"] },
+    "identical_descriptions": { "exclude": ["/src/00/"] },
+    "identical_move": { "exclude": ["/src/00/"] },
+    "in_statement_indentation": {
+      "exclude": ["/src/00/"],
+      "blockStatements": 2,
+      "ignoreExceptions": true
+    },
+    "indentation": {
+      "exclude": ["/src/00/"],
+      "ignoreExceptions": true,
+      "alignTryCatch": false,
+      "selectionScreenBlockIndentation": false,
+      "globalClassSkipFirst": false,
+      "ignoreGlobalClassDefinition": false,
+      "ignoreGlobalInterface": false,
+      "maxIssuesPerFile": 10
+    },
+    "index_completely_contained": { "exclude": ["/src/00/"] },
+    "inline_data_old_versions": { "exclude": ["/src/00/"] },
+    "inline_generic_source": { "exclude": ["/src/00/"] },
+    "inline_packed_computation": { "exclude": ["/src/00/"] },
+    "intf_referencing_clas": {
+      "exclude": ["/src/00/"],
+      "allow": []
+    },
+    "invalid_date_literal": { "exclude": ["/src/00/"] },
+    "invalid_table_index": { "exclude": ["/src/00/"] },
+    "keyword_case": {
+      "exclude": ["/src/00/"],
+      "style": "upper",
+      "ignoreExceptions": true,
+      "ignoreLowerClassImplmentationStatement": true,
+      "ignoreGlobalClassDefinition": false,
+      "ignoreGlobalInterface": false,
+      "ignoreFunctionModuleName": false,
+      "ignoreGlobalClassBoundaries": false,
+      "ignoreKeywords": [],
+      "maxIssuesPerFile": 10
+    },
+    "line_break_style": { "exclude": ["/src/00/"] },
+    "line_only_punc": {
+      "exclude": ["/src/00/"],
+      "ignoreExceptions": true
+    },
+    "literal_exceeds_target": { "exclude": ["/src/00/"] },
+    "local_class_naming": {
+      "exclude": ["/src/00/"],
+      "patternKind": "required",
+      "ignoreNames": [],
+      "ignorePatterns": [],
+      "local": "^LT?CL_.+$",
+      "exception": "^LCX_.+$",
+      "test": "^LTCL_.+$"
+    },
+    "local_testclass_consistency": {
+      "exclude": ["/src/00/"],
+      "checkTestMethods": false
+    },
+    // usedAfterLoop off: LOOP ... EXIT. ENDLOOP is how the first row of a
+    // generic table is read, after a check that it has one,
+    "loop_target_misuse": {
+      "exclude": ["/src/00/"],
+      "nestedLoop": true,
+      "intoFieldSymbol": true,
+      "usedAfterLoop": false,
+      "reassignedInLoop": true
+    },
+    "main_file_contents": { "exclude": ["/src/00/"] },
+    "many_parentheses": { "exclude": ["/src/00/"] },
+    "max_one_method_parameter_per_line": { "exclude": ["/src/00/"] },
+    "message_exists": {
+      "exclude": ["/src/00/"],
+      "checkPlaceholders": true
+    },
+    "modify_key_only_table": { "exclude": ["/src/00/"] },
+    "names_no_dash": { "exclude": ["/src/00/"] },
+    "newline_between_methods": {
+      "exclude": ["/src/00/"],
+      "count": 3,
+      "logic": "less"
+    },
+    "no_aliases": {
+      "exclude": ["/src/00/"],
+      "ignorePrivate": false
+    },
+    "no_chained_assignment": { "exclude": ["/src/00/"] },
+    "no_macros": { "exclude": ["/src/00/"] },
+    "no_mandt_in_database_operations": { "exclude": ["/src/00/"] },
+    "obsolete_statement": {
+      "exclude": ["/src/00/"],
+      "refresh": true,
+      "compute": true,
+      "add": true,
+      "subtract": true,
+      "multiply": true,
+      "divide": true,
+      "move": true,
+      "requested": true,
+      "occurs": true,
+      "setExtended": true,
+      "withHeaderLine": true,
+      "fieldSymbolStructure": true,
+      "typePools": true,
+      "load": true,
+      "parameter": true,
+      "ranges": true,
+      "communication": true,
+      "pack": true,
+      "selectWithoutInto": true,
+      "freeMemory": true,
+      "exitFromSQL": true,
+      "sortByFS": true,
+      "callTransformation": true,
+      "regex": true,
+      "occurences": true,
+      "clientSpecified": true,
+      "formDefinition": true,
+      "formImplementation": true,
+      "commonPart": true,
+      "fieldGroups": true,
+      "replaceInto": true,
+      "loopExtract": true,
+      "sortExtract": true,
+      "translate": true,
+      "getReference": true
+    },
+    "omit_preceding_zeros": { "exclude": ["/src/00/"] },
+    "omit_receiving": { "exclude": ["/src/00/"] },
+    "parser_702_chaining": { "exclude": ["/src/00/"] },
+    "parser_bad_exceptions": { "exclude": ["/src/00/"] },
+    "parser_missing_space": { "exclude": ["/src/00/"] },
+    "pragma_style": {
+      "exclude": ["/src/00/"],
+      "style": "upper"
+    },
+    "prefer_abap_bool_values": { "exclude": ["/src/00/"] },
+    "prefer_inline_cast": { "exclude": ["/src/00/"] },
+    "prefer_insert_into_table": { "exclude": ["/src/00/"] },
+    "prefer_is_not": { "exclude": ["/src/00/"] },
+    "prefer_pragmas": {
+      "exclude": ["/src/00/"],
+      "check": [
+        {
+          "pseudo": "#EC CI_SUBRC",
+          "pragma": "SUBRC_OK"
+        },
+        {
+          "pseudo": "#EC NEEDED",
+          "pragma": "NEEDED"
+        },
+        {
+          "pseudo": "#EC NOTEXT",
+          "pragma": "NO_TEXT"
+        },
+        {
+          "pseudo": "#EC NO_HANDLER",
+          "pragma": "NO_HANDLER"
+        }
+      ]
+    },
+    "prefer_raise_exception_new": { "exclude": ["/src/00/"] },
+    "prefer_raise_message": {
+      "exclude": ["/src/00/"],
+      "ignoreExceptionClasses": []
+    },
+    "prefer_xsdbool": { "exclude": ["/src/00/"] },
+    "preferred_compare_operator": {
+      "exclude": ["/src/00/"],
+      "badOperators": [
+        "EQ",
+        "><",
+        "NE",
+        "GE",
+        "GT",
+        "LT",
+        "LE"
+      ]
+    },
+    "preferred_parameter_ignored": { "exclude": ["/src/00/"] },
+    "redundant_cast": { "exclude": ["/src/00/"] },
+    "remove_descriptions": {
+      "exclude": ["/src/00/"],
+      "ignoreExceptions": false,
+      "ignoreWorkflow": true
+    },
+    "select_add_order_by": {
+      "exclude": ["/src/00/"],
+      "skipForAllEntries": false
+    },
+    "select_single_full_key": {
+      "exclude": ["/src/00/"],
+      "allowPseudo": true
+    },
+    "sequential_blank": {
+      "exclude": ["/src/00/"],
+      "lines": 4
+    },
+    "short_case": {
+      "exclude": ["/src/00/"],
+      "length": 1,
+      "allow": []
+    },
+    "sort_required": {
+      "exclude": ["/src/00/"],
+      "binarySearch": true,
+      "adjacentDuplicates": true
+    },
+    "space_before_colon": { "exclude": ["/src/00/"] },
+    "space_before_dot": {
+      "exclude": ["/src/00/"],
+      "ignoreGlobalDefinition": true,
+      "ignoreExceptions": true
+    },
+    "sql_escape_host_variables": { "exclude": ["/src/00/"] },
+    "sql_value_conversion": { "exclude": ["/src/00/"] },
+    "stale_subrc": { "exclude": ["/src/00/"] },
+    "start_at_tab": { "exclude": ["/src/00/"] },
+    "static_call_via_instance": {
+      "exclude": ["/src/00/"],
+      "allowInTestclassIncludes": false
+    },
+    "subrc_after_assign": { "exclude": ["/src/00/"] },
+    "superfluous_value": { "exclude": ["/src/00/"] },
+    "suspicious_loop": {
+      "exclude": ["/src/00/"],
+      "unchangedCondition": true
+    },
+    "sy_read_restriction": { "exclude": ["/src/00/"] },
+    "sy_tabix_after_read": { "exclude": ["/src/00/"] },
+    "tabl_enhancement_category": { "exclude": ["/src/00/"] },
+    "try_without_catch": { "exclude": ["/src/00/"] },
+    // missingOthers off: next to the class-based exceptions of a function
+    // module (FP_FUNCTION_MODULE_NAME) only error_message can be named,
+    "unhandled_classic_exception": {
+      "exclude": ["/src/00/"],
+      "missingOthers": false,
+      "missingExceptions": true,
+      "allowLiteralArguments": true,
+      "missingErrorMessage": false
+    },
+    "unit_test_assertions": {
+      "exclude": ["/src/00/"],
+      "cannotFail": true,
+      "assertStatement": true
+    },
+    "unnecessary_chaining": {
+      "exclude": ["/src/00/"],
+      "maxIssuesPerFile": 10,
+      "ignoreExceptions": true
+    },
+    "unnecessary_copy": { "exclude": ["/src/00/"] },
+    "unnecessary_loop_guard": { "exclude": ["/src/00/"] },
+    "unnecessary_pragma": {
+      "exclude": ["/src/00/"],
+      "allowNoTextGlobal": false
+    },
+    "unnecessary_return": {
+      "exclude": ["/src/00/"],
+      "allowEmpty": false
+    },
+    "unreachable_code": { "exclude": ["/src/00/"] },
+    "unsecure_fae": { "exclude": ["/src/00/"] },
+    "unused_ddic": { "exclude": ["/src/00/"] },
+    "unused_methods": { "exclude": ["/src/00/"] },
+    "unused_variables": {
+      "exclude": ["/src/00/"],
+      "skipNames": [],
+      "skipAbstract": false
+    },
+    "use_bool_expression": { "exclude": ["/src/00/"] },
+    "use_class_based_exceptions": { "exclude": ["/src/00/"] },
+    "use_line_exists": { "exclude": ["/src/00/"] },
+    "use_message_class": {
+      "exclude": ["/src/00/"],
+      "allowExceptions": true
+    },
+    "use_new": { "exclude": ["/src/00/"] },
+    "when_others_last": { "exclude": ["/src/00/"] },
+    "whitespace_end": { "exclude": ["/src/00/"] },
+    "xml_bom": { "exclude": ["/src/00/"] }
   }
 }

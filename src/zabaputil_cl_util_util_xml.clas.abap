@@ -333,7 +333,7 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
 
     IF mv_name IS INITIAL.
       LOOP AT mt_child INTO DATA(lr_root).
-        CAST zabaputil_cl_util_util_xml( lr_root )->xml_get_parts( CHANGING ct_parts = ct_parts ).
+        lr_root->xml_get_parts( CHANGING ct_parts = ct_parts ).
       ENDLOOP.
       RETURN.
     ENDIF.
@@ -353,7 +353,7 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
     INSERT | <{ lv_tmp2 }{ mv_name }{ lv_tmp3 }>| INTO TABLE ct_parts.
 
     LOOP AT mt_child INTO DATA(lr_child).
-      CAST zabaputil_cl_util_util_xml( lr_child )->xml_get_parts( CHANGING ct_parts = ct_parts ).
+      lr_child->xml_get_parts( CHANGING ct_parts = ct_parts ).
     ENDLOOP.
 
     INSERT |</{ lv_tmp2 }{ mv_name }>| INTO TABLE ct_parts.
@@ -364,8 +364,8 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
 
     IF mv_name IS INITIAL.
       LOOP AT mt_child INTO DATA(lr_root).
-        CAST zabaputil_cl_util_util_xml( lr_root )->xml_get_parts_indent( EXPORTING iv_depth = iv_depth
-                                                                  CHANGING ct_parts = ct_parts ).
+        lr_root->xml_get_parts_indent( EXPORTING iv_depth = iv_depth
+                                       CHANGING  ct_parts = ct_parts ).
       ENDLOOP.
       RETURN.
     ENDIF.
@@ -386,8 +386,8 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
     INSERT |{ lv_pad }<{ lv_ns }{ mv_name }{ lv_attr }>| INTO TABLE ct_parts.
 
     LOOP AT mt_child INTO DATA(lr_child).
-      CAST zabaputil_cl_util_util_xml( lr_child )->xml_get_parts_indent( EXPORTING iv_depth = iv_depth + 1
-                                                                 CHANGING ct_parts = ct_parts ).
+      lr_child->xml_get_parts_indent( EXPORTING iv_depth = iv_depth + 1
+                                      CHANGING  ct_parts = ct_parts ).
     ENDLOOP.
 
     INSERT |{ lv_pad }</{ lv_ns }{ mv_name }>| INTO TABLE ct_parts.

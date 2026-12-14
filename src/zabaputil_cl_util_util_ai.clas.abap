@@ -633,14 +633,27 @@ CLASS zabaputil_cl_util_util_ai IMPLEMENTATION.
 
   METHOD dyn.
 
+    DATA lo_any    TYPE REF TO cl_abap_typedescr.
     DATA lo_descr  TYPE REF TO cl_abap_objectdescr.
+    DATA lo_type   TYPE REF TO cl_abap_datadescr.
     DATA lt_param  TYPE abap_parmbind_tab.
     DATA lr_arg    TYPE REF TO data.
     FIELD-SYMBOLS <arg> TYPE any.
 
     DATA(lv_name) = to_upper( name ).
     IF obj IS BOUND.
-      lo_descr ?= cl_abap_typedescr=>describe_by_object_ref( obj ).
+      " REFERENCE_IS_INITIAL is a classic exception: called functionally,
+      " it ends the program where no CATCH sees it
+      cl_abap_typedescr=>describe_by_object_ref( EXPORTING  p_object_ref         = obj
+                                                 RECEIVING  p_descr_ref          = lo_any
+                                                 EXCEPTIONS reference_is_initial = 1
+                                                            OTHERS               = 2 ).
+      IF sy-subrc <> 0.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = `RTTI_REFERENCE_IS_INITIAL`.
+      ENDIF.
+      lo_descr ?= lo_any.
     ELSE.
       " a class that is not there raises here - describe_by_name would end
       " the program with TYPE_NOT_FOUND, which no CATCH sees
@@ -669,11 +682,22 @@ CLASS zabaputil_cl_util_util_ai IMPLEMENTATION.
 
     LOOP AT lo_descr->methods INTO ls_method WHERE name = lv_method.
       LOOP AT ls_method-parameters INTO DATA(ls_parameter).
+        " PARAMETER_NOT_FOUND and METHOD_NOT_FOUND are classic exceptions,
+        " as REFERENCE_IS_INITIAL above
+        lo_descr->get_method_parameter_type( EXPORTING  p_method_name       = lv_method
+                                                        p_parameter_name    = ls_parameter-name
+                                             RECEIVING  p_descr_ref         = lo_type
+                                             EXCEPTIONS parameter_not_found = 1
+                                                        method_not_found    = 2
+                                                        OTHERS              = 3 ).
+        IF sy-subrc <> 0.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |{ lv_name }: no type for parameter { ls_parameter-name }|.
+        ENDIF.
         CASE ls_parameter-parm_kind.
           WHEN cl_abap_objectdescr=>returning.
             " the returning value in a field of its own type
-            DATA(lo_type) = lo_descr->get_method_parameter_type( p_method_name    = lv_method
-                                                                 p_parameter_name = ls_parameter-name ).
             CREATE DATA result TYPE HANDLE lo_type.
             INSERT VALUE #( name  = ls_parameter-name
                             kind  = cl_abap_objectdescr=>receiving
@@ -681,8 +705,6 @@ CLASS zabaputil_cl_util_util_ai IMPLEMENTATION.
           WHEN cl_abap_objectdescr=>importing.
             " the one argument goes to the first importing parameter, in its type
             IF arg IS SUPPLIED AND lr_arg IS NOT BOUND.
-              lo_type = lo_descr->get_method_parameter_type( p_method_name    = lv_method
-                                                             p_parameter_name = ls_parameter-name ).
               CREATE DATA lr_arg TYPE HANDLE lo_type.
               ASSIGN lr_arg->* TO <arg>.
               <arg> = arg.

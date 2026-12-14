@@ -17457,7 +17457,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       CATCH cx_root INTO DATA(lx_error).
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
-            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read: { lx_error->get_text( ) }|
+            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read|
             previous = lx_error.
     ENDTRY.
 
@@ -17491,7 +17491,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       CATCH cx_root INTO lx_error.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING
-            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read: { lx_error->get_text( ) }|
+            val      = |RTTI_GET_CLASSES_IMPL_INTF: { val } cannot be read|
             previous = lx_error.
     ENDTRY.
 

@@ -9505,7 +9505,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! of the file. Nothing is cut or rounded silently.
     "! @parameter val         | the CSV text; a leading byte order mark is dropped
     "! @parameter separator   | the text between the cells
-    "! @parameter with_header | abap_true: the first row names the components, read as itab_get_itab_by_csv reads a header (upper case, other characters than letters, digits and _ as _), a column without component is skipped; abap_false: the columns fill the elementary components in their order
+    "! @parameter with_header | abap_true: the first row names the components, read as itab_get_itab_by_csv reads a header
+    "!                           (upper case, other characters than letters, digits and _ as _), a column without component is skipped;
+    "!                           abap_false: the columns fill the elementary components in their order
     "! @parameter tab         | cleared first; one row per data row, a component that is no elementary field stays initial. A date takes YYYYMMDD, YYYY-MM-DD and DD.MM.YYYY, a time HHMMSS and HH:MM:SS, a number a dot as decimal separator
     CLASS-METHODS csv_read_into
       IMPORTING

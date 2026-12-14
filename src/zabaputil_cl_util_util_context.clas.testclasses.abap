@@ -18493,11 +18493,11 @@ CLASS ltcl_data_ext IMPLEMENTATION.
 
     cl_abap_unit_assert=>assert_equals(
         exp = CONV decfloat34( `12.35` )
-        act = zabaputil_cl_util_util_context=>currency_round( val      = CONV #( `12.345` )
+        act = zabaputil_cl_util_util_context=>currency_round( val      = CONV decfloat34( `12.345` )
                                                               currency = `EUR` ) ).
     cl_abap_unit_assert=>assert_equals(
         exp = CONV decfloat34( `1235` )
-        act = zabaputil_cl_util_util_context=>currency_round( val      = CONV #( `1234.5` )
+        act = zabaputil_cl_util_util_context=>currency_round( val      = CONV decfloat34( `1234.5` )
                                                               currency = `JPY` ) ).
 
   ENDMETHOD.

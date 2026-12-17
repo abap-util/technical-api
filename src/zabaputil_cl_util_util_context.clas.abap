@@ -2495,18 +2495,19 @@ CLASS zabaputil_cl_util_util_context DEFINITION
 
     " ========== RFC ==========
 
-    "! Calls a function module by name, locally or via RFC, with its parameters
+    "! Calls a function module by name in this session, with its parameters
     "! as JSON: `{"IV_MATNR":"4711","IT_ITEMS":[{...}]}` - names are the
     "! parameter names, optional importing parameters that are not given keep
     "! their default. Returns the exporting, changing and tables parameters as
     "! JSON. A classic exception raises zabaputil_cx_util_util_error with its name.
     "! The parameter types must exist in this system. Standard ABAP only.
     "! Raises on ABAP Cloud, for a function module that does not exist,
-    "! for a system or communication failure of the destination and, in a
-    "! local call, for an error message of the module.
+    "! for an error message of the module and for a destination: a call with
+    "! a parameter table cannot go through RFC - 7.40 and 7.50 refuse the
+    "! statement and the class would not activate (abap2UI5-addons/ui-toolkit#73).
     "! @parameter function    | the name of the function module, upper or lower case
     "! @parameter params      | importing, changing and tables parameters as JSON object
-    "! @parameter destination | RFC destination, initial: call in this session
+    "! @parameter destination | must stay initial: a destination raises
     "! @parameter result      | a JSON object with one member per exporting, changing and tables parameter, the names in upper case
     CLASS-METHODS rfc_call_dynamic
       IMPORTING
@@ -10474,12 +10475,13 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO data.
 
-    " CALL FUNCTION with parameter and exception table, via RFC when
-    " destination is given - returns sy-subrc
+    " CALL FUNCTION with parameter and exception table in this session -
+    " returns sy-subrc. Never through a destination: 7.40 and 7.50 refuse
+    " PARAMETER-TABLE and EXCEPTION-TABLE in RFC, and the class would not
+    " activate (abap2UI5-addons/ui-toolkit#73)
     CLASS-METHODS sys_fm_call
       IMPORTING
         function      TYPE clike
-        destination   TYPE clike OPTIONAL
         t_param       TYPE abap_func_parmbind_tab
         t_exception   TYPE abap_func_excpbind_tab
       RETURNING
@@ -29584,51 +29586,59 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   METHOD sys_fm_call.
 
-    DATA lv_function    TYPE c LENGTH 30.
-    DATA lv_destination TYPE c LENGTH 32.
+    DATA lv_function TYPE c LENGTH 30.
 
-    lv_function    = c_trim_upper( function ).
-    lv_destination = destination.
+    lv_function = c_trim_upper( function ).
 
-    IF lv_destination IS INITIAL.
-      CALL FUNCTION lv_function
-        PARAMETER-TABLE t_param
-        EXCEPTION-TABLE t_exception.
-    ELSE.
-      CALL FUNCTION lv_function
-        DESTINATION lv_destination
-        PARAMETER-TABLE t_param
-        EXCEPTION-TABLE t_exception.
-    ENDIF.
+    CALL FUNCTION lv_function
+      PARAMETER-TABLE t_param
+      EXCEPTION-TABLE t_exception.
     result = sy-subrc.
 
   ENDMETHOD.
 
   METHOD sys_fm_get_interface.
 
-    DATA lr_params TYPE REF TO data.
-    DATA lv_funcname TYPE c LENGTH 30.
+    DATA lr_params      TYPE REF TO data.
+    DATA lv_funcname    TYPE c LENGTH 30.
+    DATA lv_destination TYPE c LENGTH 32.
+    DATA lv_fm          TYPE string.
     FIELD-SYMBOLS <params> TYPE STANDARD TABLE.
     FIELD-SYMBOLS <param>  TYPE any.
     FIELD-SYMBOLS <field>  TYPE any.
 
-    lv_funcname = c_trim_upper( function ).
+    lv_funcname    = c_trim_upper( function ).
+    lv_destination = destination.
     CREATE DATA lr_params TYPE STANDARD TABLE OF (`RFC_FUNINT`).
     ASSIGN lr_params->* TO <params>.
 
-    DATA(lt_param) = VALUE abap_func_parmbind_tab(
-        ( name = `FUNCNAME` kind = abap_func_exporting value = REF #( lv_funcname ) )
-        ( name = `PARAMS`   kind = abap_func_tables    value = lr_params ) ).
-    DATA(lt_exception) = VALUE abap_func_excpbind_tab( ( name = `FU_NOT_FOUND` value = 1 )
-                                                        ( name = `OTHERS`       value = 2 ) ).
-    IF destination IS INITIAL.
-      INSERT VALUE #( name  = `ERROR_MESSAGE`
-                      value = 3 ) INTO TABLE lt_exception.
+    " a static parameter list: RFC takes no parameter table on 7.40 and
+    " 7.50 (sys_fm_call), the name stays dynamic for ABAP Cloud
+    lv_fm = `RFC_GET_FUNCTION_INTERFACE`.
+    IF lv_destination IS INITIAL.
+      CALL FUNCTION lv_fm
+        EXPORTING
+          funcname      = lv_funcname
+        TABLES
+          params        = <params>
+        EXCEPTIONS
+          fu_not_found  = 1
+          error_message = 3
+          OTHERS        = 2.
+    ELSE.
+      CALL FUNCTION lv_fm
+        DESTINATION lv_destination
+        EXPORTING
+          funcname              = lv_funcname
+        TABLES
+          params                = <params>
+        EXCEPTIONS
+          fu_not_found          = 1
+          system_failure        = 2
+          communication_failure = 2
+          OTHERS                = 2.
     ENDIF.
-    IF sys_fm_call( function    = `RFC_GET_FUNCTION_INTERFACE`
-                    destination = destination
-                    t_param     = lt_param
-                    t_exception = lt_exception ) <> 0.
+    IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
           val = |function module { lv_funcname } not found|.
@@ -30132,12 +30142,19 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     x_raise_on_cloud( `rfc_call_dynamic` ).
 
+    " CALL FUNCTION ... DESTINATION with PARAMETER-TABLE does not compile on
+    " 7.40 and 7.50 - the dynamic call stays in this session
+    IF destination IS NOT INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+        EXPORTING
+          val = `rfc_call_dynamic: no call through a destination - a parameter table cannot go through RFC`.
+    ENDIF.
+
     DATA(lv_function) = c_trim_upper( function ).
     DATA(lv_params) = c_trim( CONV string( params ) ).
 
     TRY.
-        DATA(lt_interface) = sys_fm_get_interface( function    = lv_function
-                                                   destination = destination ).
+        DATA(lt_interface) = sys_fm_get_interface( lv_function ).
 
         " one structure with a component per parameter: the JSON is mapped
         " into it in one go, and the parameter table points into it
@@ -30200,18 +30217,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                           value = REF #( <comp> ) ) INTO TABLE lt_param.
         ENDLOOP.
 
-        IF destination IS NOT INITIAL.
-          INSERT VALUE #( name = `SYSTEM_FAILURE`        value = lv_count + 1 ) INTO TABLE lt_exception.
-          INSERT VALUE #( name = `COMMUNICATION_FAILURE` value = lv_count + 2 ) INTO TABLE lt_exception.
-        ELSE.
-          " a MESSAGE TYPE E of a local module would end the request (via
-          " RFC it arrives as SYSTEM_FAILURE)
-          INSERT VALUE #( name = `ERROR_MESSAGE` value = lv_count + 4 ) INTO TABLE lt_exception.
-        ENDIF.
+        " a MESSAGE TYPE E of the module would end the request
+        INSERT VALUE #( name = `ERROR_MESSAGE` value = lv_count + 4 ) INTO TABLE lt_exception.
         INSERT VALUE #( name = `OTHERS` value = lv_count + 3 ) INTO TABLE lt_exception.
 
         DATA(lv_subrc) = sys_fm_call( function    = lv_function
-                                      destination = destination
                                       t_param     = lt_param
                                       t_exception = lt_exception ).
         IF lv_subrc <> 0.

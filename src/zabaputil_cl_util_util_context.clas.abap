@@ -2503,8 +2503,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! The parameter types must exist in this system. Standard ABAP only.
     "! Raises on ABAP Cloud, for a function module that does not exist,
     "! for an error message of the module and for a destination: a call with
-    "! a parameter table cannot go through RFC - 7.40 and 7.50 refuse the
-    "! statement and the class would not activate (abap2UI5-addons/ui-toolkit#73).
+    "! a parameter table cannot go through RFC - releases below 7.57 refuse
+    "! the statement and the class would not activate (abap2UI5-addons/ui-toolkit#73).
     "! @parameter function    | the name of the function module, upper or lower case
     "! @parameter params      | importing, changing and tables parameters as JSON object
     "! @parameter destination | must stay initial: a destination raises
@@ -10476,9 +10476,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         VALUE(result) TYPE REF TO data.
 
     " CALL FUNCTION with parameter and exception table in this session -
-    " returns sy-subrc. Never through a destination: 7.40 and 7.50 refuse
-    " PARAMETER-TABLE and EXCEPTION-TABLE in RFC, and the class would not
-    " activate (abap2UI5-addons/ui-toolkit#73)
+    " returns sy-subrc. Never through a destination: releases below 7.57
+    " refuse PARAMETER-TABLE and EXCEPTION-TABLE in RFC, and the class would
+    " not activate (abap2UI5-addons/ui-toolkit#73)
     CLASS-METHODS sys_fm_call
       IMPORTING
         function      TYPE clike
@@ -29612,8 +29612,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     CREATE DATA lr_params TYPE STANDARD TABLE OF (`RFC_FUNINT`).
     ASSIGN lr_params->* TO <params>.
 
-    " a static parameter list: RFC takes no parameter table on 7.40 and
-    " 7.50 (sys_fm_call), the name stays dynamic for ABAP Cloud
+    " a static parameter list: RFC takes no parameter table below 7.57
+    " (sys_fm_call), the name stays dynamic for ABAP Cloud
     lv_fm = `RFC_GET_FUNCTION_INTERFACE`.
     IF lv_destination IS INITIAL.
       CALL FUNCTION lv_fm
@@ -30142,8 +30142,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     x_raise_on_cloud( `rfc_call_dynamic` ).
 
-    " CALL FUNCTION ... DESTINATION with PARAMETER-TABLE does not compile on
-    " 7.40 and 7.50 - the dynamic call stays in this session
+    " CALL FUNCTION ... DESTINATION with PARAMETER-TABLE does not compile
+    " below 7.57 - the dynamic call stays in this session
     IF destination IS NOT INITIAL.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING

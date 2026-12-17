@@ -633,7 +633,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | Method | What it does | In | Out |
 |---|---|---|---|
 | `parallel_run` | Runs tasks in parallel sessions | `t_task` ty_t_object<br>`[tasks]` i = 0<br>`[timeout]` i = 0<br>`[sequential]` abap_bool = abap_false<br>`[method]` clike = `IF_ABAP_PARALLEL~DO` | `result` ty_t_parallel |
-| `rfc_call_dynamic` | Calls a function module by name, locally or via RFC, with its parameters as JSON: `{"IV_MATNR":"4711","IT_ITEMS":[{...}]}`. **Standard ABAP only.** | `function` clike<br>`[params]` clike<br>`[destination]` clike | `result` string |
+| `rfc_call_dynamic` | Calls a function module by name in this session, with its parameters as JSON: `{"IV_MATNR":"4711","IT_ITEMS":[{...}]}`. **Standard ABAP only.** | `function` clike<br>`[params]` clike<br>`[destination]` clike | `result` string |
 | `rfc_ping` | Pings an RFC destination (RFC_PING) and raises zabaputil_cx_util_util_error with the communication or system failure text if it cannot be reached | `destination` clike |  |
 | `rfc_check_destination` | abap_true if the RFC destination can be reached - see rfc_ping | `destination` clike | `result` abap_bool |
 | `qrfc_in_get_overview` | The qRFC inbound queues with their status and number of entries (TRFC_QIN_OVERVIEW, the list of SMQ2). **Standard ABAP only.** | `[qname]` clike = `*`<br>`[client]` clike | `result` ty_t_qrfc_queue |

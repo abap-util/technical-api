@@ -237,6 +237,8 @@ CI runs on every pull request and on every push to `main`: the lints for Standar
 
 Every action in `.github/workflows/` is pinned to a commit sha with the tag as a comment; `bump-deps.yaml` moves the pins and the npm dependencies once a month, in one pull request.
 
+The unit tests run on open-abap-core at the commit `node/setup/fetch-deps.mjs` pins (`npm run auto_transpile` calls it), not on its floating HEAD: an upstream change could otherwise turn `test_unit` red with no change here. A bump is a reviewed commit (`node node/setup/fetch-deps.mjs --print-latest`, then `npm test`). The pin stays before open-abap-core#1406 until open-abap-core implements `CL_SEC_SXML_WRITER=>ENCRYPT` - that commit added it as a stub that dumps, which `aes_cbc_round_trip` cannot catch.
+
 ## XLSX: one class, the system behind the context class
 
 `zabaputil_cl_util_util_xlsx` writes and reads `.xlsx` workbooks and names no SAP class itself: ZIP (`zip_pack`, `zip_unpack`), UTF-8 (`conv_get_xstring_by_string`), the XML reader (`xml_reader_create`, `xml_reader_next` - the sXML reader, token by token, no tree), escaping (`c_escape_xml`), RTTI (`rtti_get_t_attri_by_any`, `rtti_get_type_kind`, the `cv_typedescr_typekind_*` constants, `rtti_create_tab_by_names`) and the data element texts all come from `zabaputil_cl_util_util_context`. Keep it that way - it is what makes the class run unchanged on 7.02, Standard ABAP, ABAP Cloud and the transpiled runtime, and what a consumer copies along when it vendors the class.

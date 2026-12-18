@@ -3,3 +3,4 @@ node_modules
 output
 .github/src
 _site/
+node/deps

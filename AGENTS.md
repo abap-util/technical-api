@@ -260,8 +260,8 @@ There is exactly one HTTP class (`zabaputil_cl_util_util_http`) and one exceptio
 ## Checking a consumer's copies: `sync-check`
 
 ```bash
-node .github/scripts/sync-check.mjs --consumer ../business-api            # exit 1 on a finding
-node .github/scripts/sync-check.mjs --consumer ../business-api --report   # list only
+node .github/scripts/sync-check.mjs --consumer ../ui-toolkit            # exit 1 on a finding
+node .github/scripts/sync-check.mjs --consumer ../ui-toolkit --report   # list only
 ```
 
 A consumer describes its copies in `.github/abap-util.json`: the master commit they were taken from, the rename (copy name → master name) and, per copy, the master file, whether it is trimmed, and the differences that are decided (`settled`) or have no master (`own`), each with its reason. The method list is not written down - it is read from the copy. The script compares bodies and declarations after the rename, without comments and layout, and extracts methods with their pragmas (the two traps described above). It reports `changed`, `copy-only` (sync it back) and, for a copy that is not trimmed, `missing`.
@@ -274,7 +274,6 @@ The consumers with a manifest - each sync run goes through all of them:
 
 | Consumer | Copies | Check in its CI (copies against the manifest's commit) |
 | --- | --- | --- |
-| business-api | context class (trimmed), exception | yes (`test.yaml`, job `sync`) |
 | abap2UI5 | context class (trimmed), HTTP, exception; ajson and S-RTTI (`vendor-mirror.json`) | yes (`ci`, job `sync`) |
 | ui-toolkit | context class (trimmed), XLSX, DB, HTTP, AI, exception; ajson and S-RTTI - for itself and for the addons built on it (abap-cloud-gui, app-sql-console, app-basis-tools), which keep no copies of their own | yes (`ci`, job `sync`) |
 | abap-pdf | context class (trimmed), exception - for the PDF classes, which app-pdf-forms names directly | yes (`sync`) |
@@ -286,6 +285,8 @@ The consumers with a manifest - each sync run goes through all of them:
 The repositories `legacy-*` (layout-management, popups, range-filter, se16n, table-content-loader, table-maintenance) are no longer maintained: their manifests stay as they are, nobody syncs from or to them, and a sync run skips them. Their successor is ui-toolkit.
 
 A consumer that vendors a class of this catalog without a manifest is compared by hand until it gets one; add it to the table when it does.
+
+business-api is no consumer of this kind: it keeps no copies, calls `zabaputil_cl_util_util_context`, `_db` and `zabaputil_cx_util_util_error` directly and needs this repository installed first (its AGENTS.md, "technical-api"). There is nothing of it to compare, so it is in neither the table nor `consumers.yaml`.
 
 ## Rules for AI Assistants
 

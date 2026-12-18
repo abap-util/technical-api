@@ -36,7 +36,6 @@ jobs:
       fail-fast: false
       matrix:
         repo:
-          - abap-util/business-api
           - abap2UI5/abap2UI5
           - abap2UI5-addons/ui-toolkit
           - abap2UI5-addons/lock-manager

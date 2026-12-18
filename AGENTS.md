@@ -216,9 +216,9 @@ read `API.md` (one line per method, with the types of its parameters), then the 
 - The README stays short: what the repository is, how to feed the API to a language model, the
   copy-don't-depend model, the link to the API.
 
-## PDF: abap-util/abap-pdf
+## PDF: abap-documents/abap-pdf
 
-The PDF classes (`zabaputil_cl_util_pdf*`, `zabaputil_if_util_pdf_*`) were `src/01/` of this catalog until 2026-11 and are now [abap-util/abap-pdf](https://github.com/abap-util/abap-pdf), with their names, their tests and the validation by veraPDF and Mustang. abap-pdf is a consumer of this catalog: a trimmed copy of the context class (`zabaputil_cl_util_pdf_context`) and of the exception (`zabaputil_cx_util_pdf_error`), listed in its `.github/abap-util.json`. The methods the PDF classes call stay here and keep their tests here - `zlib_compress`, `hash_calculate_raw`, `uuid_get_c32`, `barcode_gs1_build`, the RTTI helpers - and a change to one of them is taken over by abap-pdf.
+The PDF classes (`zabaputil_cl_util_pdf*`, `zabaputil_if_util_pdf_*`) were `src/01/` of this catalog until 2026-11 and are now [abap-documents/abap-pdf](https://github.com/abap-documents/abap-pdf) (abap-util/abap-pdf until 2026-12), with their names, their tests and the validation by veraPDF and Mustang. abap-pdf is a consumer of this catalog: a trimmed copy of the context class (`zabaputil_cl_util_pdf_context`) and of the exception (`zabaputil_cx_util_pdf_error`), listed in its `.github/abap-util.json`. The methods the PDF classes call stay here and keep their tests here - `zlib_compress`, `hash_calculate_raw`, `uuid_get_c32`, `barcode_gs1_build`, the RTTI helpers - and a change to one of them is taken over by abap-pdf.
 
 ## Build & Validation
 

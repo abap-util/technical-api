@@ -3,7 +3,8 @@
   "output_folder": "node/output",
   "libs": [
     {
-      "url": "https://github.com/open-abap/open-abap-core"
+      "url": "https://github.com/open-abap/open-abap-core",
+      "folder": "/node/deps/open-abap-core"
     }
   ],
   "write_unit_tests": true,

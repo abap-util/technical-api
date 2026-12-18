@@ -11,6 +11,11 @@ name: consumers
 # whose copies are behind; refresh them from main and move the commit of its
 # .github/abap-util.json.
 #
+# ajson and S-RTTI are listed in a consumer's .github/vendor-mirror.json, not
+# in abap-util.json, so sync-check does not see them: mirror-check.mjs
+# compares them with main the same way (it runs none of the consumer's code).
+# A consumer runs each check whose manifest it has.
+#
 # On a schedule and by hand, not on push: a change here makes every consumer
 # stale at once, which is the expected state until they are refreshed.
 
@@ -36,14 +41,30 @@ jobs:
           - abap2UI5-addons/ui-toolkit
           - abap2UI5-addons/lock-manager
           - abap-util/abap-pdf
+          - abap2UI5-addons/mcp-app-endpoint
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: '22'
     - name: Check out ${{ matrix.repo }}
+      id: clone
       env:
         REPO: ${{ matrix.repo }}
       run: git clone -q --depth 1 "https://github.com/$REPO.git" "$RUNNER_TEMP/consumer"
     - name: Its copies against main
-      run: node .github/scripts/sync-check.mjs --consumer "$RUNNER_TEMP/consumer"
+      run: |
+        if [ -f "$RUNNER_TEMP/consumer/.github/abap-util.json" ]; then
+          node .github/scripts/sync-check.mjs --consumer "$RUNNER_TEMP/consumer"
+        else
+          echo "no .github/abap-util.json - nothing to compare"
+        fi
+    # also when the step above failed: one run names both kinds of drift
+    - name: Its ajson and S-RTTI against main
+      if: ${{ !cancelled() && steps.clone.outcome == 'success' }}
+      run: |
+        if [ -f "$RUNNER_TEMP/consumer/.github/vendor-mirror.json" ]; then
+          node .github/scripts/mirror-check.mjs --consumer "$RUNNER_TEMP/consumer"
+        else
+          echo "no .github/vendor-mirror.json - nothing to compare"
+        fi

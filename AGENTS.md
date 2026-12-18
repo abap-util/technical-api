@@ -266,6 +266,8 @@ A consumer describes its copies in `.github/abap-util.json`: the master commit t
 
 Run it at the manifest's commit to see what the consumer changed since the copy was taken, and at `main` to see what a refresh would bring. It is the first step of every sync run; the decision what to merge stays with the reader.
 
+ajson and S-RTTI are not in `abap-util.json`: a consumer lists them in `.github/vendor-mirror.json`, and its own `vendor-mirror.mjs` writes the copy from `src/00/01` and `src/00/02` here. `node .github/scripts/mirror-check.mjs --consumer <dir>` compares that copy with this checkout - it rebuilds what the consumer's script would write (same rename, same handling of `tests`) and runs none of the consumer's code. It fails on a file that differs, is missing or is gone here, and on an object here that the manifest neither names nor drops.
+
 The consumers with a manifest - each sync run goes through all of them:
 
 | Consumer | Copies | Check in its CI (copies against the manifest's commit) |
@@ -275,9 +277,9 @@ The consumers with a manifest - each sync run goes through all of them:
 | ui-toolkit | context class (trimmed), XLSX, DB, HTTP, AI, exception; ajson and S-RTTI - for itself and for the addons built on it (abap-cloud-gui, app-sql-console, app-basis-tools), which keep no copies of their own | yes (`ci`, job `sync`) |
 | abap-pdf | context class (trimmed), exception - for the PDF classes, which app-pdf-forms names directly | yes (`sync`) |
 | lock-manager | context class (trimmed), exception | yes (`ci`, job `sync`) |
-| abap-agent-runtime | ajson only (`vendor-mirror.json`) | - |
+| mcp-app-endpoint (formerly abap-agent-runtime) | ajson only (`vendor-mirror.json`) | - |
 
-**Both directions are checked.** A consumer's own CI compares its copies with the master commit its manifest names: a fix or a method made in a copy and not synced back here fails it. The workflow `consumers.yaml` here compares every consumer's copies with `main` once a week (and by hand): a consumer whose copies are behind fails it - refresh them from `main` and move the manifest's `commit`.
+**Both directions are checked.** A consumer's own CI compares its copies with the master commit its manifest names: a fix or a method made in a copy and not synced back here fails it. The workflow `consumers.yaml` here compares every consumer's copies with `main` once a week (and by hand), with `sync-check` for what `abap-util.json` lists and `mirror-check` for what `vendor-mirror.json` lists: a consumer whose copies are behind fails it - refresh them from `main` and move the manifest's `commit`, or run the consumer's `vendor-mirror.mjs` for ajson and S-RTTI. A consumer added to the table is added to its matrix too.
 
 The repositories `legacy-*` (layout-management, popups, range-filter, se16n, table-content-loader, table-maintenance) are no longer maintained: their manifests stay as they are, nobody syncs from or to them, and a sync run skips them. Their successor is ui-toolkit.
 

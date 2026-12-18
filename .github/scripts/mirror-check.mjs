@@ -16,7 +16,8 @@
  *              left out, and the XML no longer declares them
  *   mirrors    [{ repo, path, target, names: { zabaputil_name: own_name }, dropped }]
  *
- * Only the entries whose repo is abap-util/technical-api are compared. This
+ * Only the entries whose repo is abap-util/technical-api (or its former name
+ * abap-util/abap-util) are compared. This
  * script rebuilds what the consumer's vendor-mirror.mjs would write from this
  * checkout - the same rename, the same handling of tests - and runs none of
  * the consumer's code.
@@ -34,6 +35,9 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const REPO = "abap-util/technical-api";
+// the name this repository had before it was renamed: GitHub redirects it,
+// and manifests written before the rename still name it (mcp-app-endpoint)
+const NAMES = [REPO, "abap-util/abap-util"];
 const args = process.argv.slice(2);
 const consumer = args.includes("--consumer") ? args[args.indexOf("--consumer") + 1] : undefined;
 if (!consumer) {
@@ -47,7 +51,7 @@ if (!existsSync(manifestFile)) {
   process.exit(2);
 }
 const { tests = true, mirrors = [] } = JSON.parse(readFileSync(manifestFile, "utf8"));
-const ours = mirrors.filter((m) => m.repo === REPO);
+const ours = mirrors.filter((m) => NAMES.includes(String(m.repo).toLowerCase()));
 if (ours.length === 0) {
   console.log(`mirror-check: ${manifestFile} takes nothing from ${REPO}`);
   process.exit(0);

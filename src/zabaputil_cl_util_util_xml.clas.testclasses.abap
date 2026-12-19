@@ -164,7 +164,8 @@ CLASS ltcl_unit_test IMPLEMENTATION.
       )->__( `HBox`
       )->n( `NotExisting` ).
 
-    cl_abap_unit_assert=>assert_bound( lo_result ).
+    " an unknown name ends at the root node
+    cl_abap_unit_assert=>assert_equals( exp = lo_root act = lo_result ).
 
   ENDMETHOD.
 
@@ -177,7 +178,11 @@ CLASS ltcl_unit_test IMPLEMENTATION.
 
     DATA(lo_prev) = lo_root->n_prev( ).
 
+    " the node added last - the Button, not the page it was added to
     cl_abap_unit_assert=>assert_bound( lo_prev ).
+    DATA(lv_prev) = lo_prev->stringify( from_root = abap_false ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_prev CS `Button` ) ).
+    cl_abap_unit_assert=>assert_false( xsdbool( lv_prev CS `Page` ) ).
 
   ENDMETHOD.
 

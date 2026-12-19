@@ -7040,6 +7040,18 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    "! The name in upper case when it is a single name of a DDIC structure
+    "! type - a database table or view - and empty for anything else: a
+    "! dynamic FROM built from it holds no join, alias or further clause.
+    "! Never raises.
+    "! @parameter val    | the name, upper or lower case; whitespace around it is ignored
+    "! @parameter result | the name in upper case, or empty when it is no single name of a DDIC table, view or structure
+    CLASS-METHODS db_get_table_name
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE string.
+
     "! Reads the rows of a table or view named at runtime (SELECT *).
     "! Raises for a name that is no table or view and when the SELECT
     "! fails, e.g. for a where condition with an error. where is not
@@ -7764,6 +7776,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
         iv_data       TYPE clike
       RETURNING
         VALUE(result) TYPE REF TO data.
+
+    "! Whether an S-RTTI document names no class but the S-RTTI ones.
+    "! CALL TRANSFORMATION creates an object of every class a document
+    "! names, so check a document read back from the database - written by
+    "! whoever could write that row - before xml_srtti_parse_pair reads it.
+    "! Stricter than XML where unsure: a document with a DTD, a character
+    "! reference in a namespace or a class namespace as the default one is
+    "! refused. Never raises.
+    "! @parameter val    | the asXML document, e.g. ev_type or ev_data of xml_srtti_stringify_pair
+    "! @parameter result | abap_true when every element in an ABAP class namespace names an S-RTTI class
+    CLASS-METHODS xml_srtti_check_classes
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE abap_bool.
 
     "! The S-RTTI descriptor graph and the data of a dynamically typed object
     "! as TWO asXML documents. The former single-document writer put both
@@ -27448,6 +27475,33 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD db_get_table_name.
+
+    DATA lo_type TYPE REF TO cl_abap_typedescr.
+
+    DATA(lv_name) = to_upper( condense( val ) ).
+    " letters, digits, underscore and the namespace slash only - no blank,
+    " so nothing after the name reaches the statement
+    IF lv_name IS INITIAL OR lv_name CN `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/`.
+      RETURN.
+    ENDIF.
+
+    " type_not_found is a classic exception
+    cl_abap_typedescr=>describe_by_name( EXPORTING  p_name         = lv_name
+                                         RECEIVING  p_descr_ref    = lo_type
+                                         EXCEPTIONS type_not_found = 1
+                                                    OTHERS         = 2 ).
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    IF lo_type->kind <> cl_abap_typedescr=>kind_struct OR lo_type->is_ddic_type( ) = abap_false.
+      RETURN.
+    ENDIF.
+
+    result = lv_name.
+
+  ENDMETHOD.
+
   METHOD db_select_by_name.
 
     DATA(lv_tab) = to_upper( c_trim( tabname ) ).
@@ -28606,6 +28660,93 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
           EXPORTING val      = `XML_PARSE_ERROR - the type or the data of the pair does not fit`
                     previous = x.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD xml_srtti_check_classes.
+
+    " asXML names the class of an object by the element that holds it, in an
+    " ABAP class namespace (http://www.sap.com/abapxml/classes/global, or
+    " .../class-pool/<pool> for a local class). Every such element must name
+    " an S-RTTI class. Read in upper case and stricter than XML where unsure
+    " - a refused document is a lost entry, an accepted one would create
+    " objects of the writer's choice
+    CONSTANTS lc_class_ns TYPE string VALUE `HTTP://WWW.SAP.COM/ABAPXML/CLASSES/`.
+    DATA lt_prefix TYPE string_table.
+    DATA lt_decl   TYPE ty_t_regex_match.
+    DATA lo_srtti  TYPE REF TO zabaputil_cl_util_srt_type.
+
+    DATA(lv_xml) = to_upper( val ).
+    DATA(lv_len) = strlen( lv_xml ).
+
+    " a DTD can declare namespaces and entities the scan below does not see
+    IF lv_xml CS `<!DOCTYPE` OR lv_xml CS `<!ENTITY`.
+      RETURN.
+    ENDIF.
+
+    " the class name prefixes S-RTTI writes: the copy in this repository -
+    " taken by type, so a rename carries it, and its name without TYPE is
+    " the prefix - and the original project (xml_srtti_descr uses it where
+    " it is installed)
+    DATA(lo_srtti_ref) = CAST cl_abap_refdescr( cl_abap_typedescr=>describe_by_data( lo_srtti ) ).
+    DATA(lv_own_class) = lo_srtti_ref->get_referenced_type( )->get_relative_name( ).
+    DATA(lt_allowed) = VALUE string_table(
+        ( substring( val = lv_own_class len = strlen( lv_own_class ) - strlen( `TYPE` ) ) )
+        ( `ZCL_SRTTI_` ) ).
+
+    " every namespace declaration, xmlns="..." or xmlns:p="..."
+    TRY.
+        lt_decl = regex_get_matches( val   = lv_xml
+                                     regex = `XMLNS(:[^\s=/>]*)?\s*=\s*("[^"]*"|'[^']*')` ).
+      CATCH zabaputil_cx_util_util_error.
+        RETURN.
+    ENDTRY.
+
+    LOOP AT lt_decl INTO DATA(ls_decl).
+      " XMLNS[:P] = "value" - the part before the first = holds no =
+      DATA(lv_decl) = substring( val = lv_xml off = ls_decl-off len = ls_decl-len ).
+      SPLIT lv_decl AT `=` INTO DATA(lv_name) DATA(lv_quoted).
+      lv_name = condense( lv_name ).
+      lv_quoted = condense( lv_quoted ).
+      DATA(lv_value) = condense( substring( val = lv_quoted off = 1 len = strlen( lv_quoted ) - 2 ) ).
+      " a character reference could spell a class namespace unseen
+      IF lv_value CS `&`.
+        RETURN.
+      ENDIF.
+      IF find( val = lv_value sub = lc_class_ns ) <> 0.
+        CONTINUE.
+      ENDIF.
+      " S-RTTI never makes a class namespace the default one
+      IF strlen( lv_name ) <= strlen( `XMLNS:` ).
+        RETURN.
+      ENDIF.
+      INSERT substring( val = lv_name off = strlen( `XMLNS:` ) ) INTO TABLE lt_prefix.
+    ENDLOOP.
+
+    " every element in one of those namespaces names an S-RTTI class
+    LOOP AT lt_prefix INTO DATA(lv_prefix).
+      DATA(lv_tag) = |<{ lv_prefix }:|.
+      DATA(lv_at) = find( val = lv_xml sub = lv_tag ).
+      WHILE lv_at >= 0.
+        DATA(lv_offset) = lv_at + strlen( lv_tag ).
+        DATA(lv_ok) = abap_false.
+        LOOP AT lt_allowed INTO DATA(lv_allowed).
+          IF lv_offset + strlen( lv_allowed ) <= lv_len
+              AND substring( val = lv_xml off = lv_offset len = strlen( lv_allowed ) ) = lv_allowed.
+            lv_ok = abap_true.
+            EXIT.
+          ENDIF.
+        ENDLOOP.
+        IF lv_ok = abap_false.
+          RETURN.
+        ENDIF.
+        lv_at = COND #( WHEN lv_offset < lv_len
+                        THEN find( val = lv_xml sub = lv_tag off = lv_offset )
+                        ELSE -1 ).
+      ENDWHILE.
+    ENDLOOP.
+
+    result = abap_true.
 
   ENDMETHOD.
 

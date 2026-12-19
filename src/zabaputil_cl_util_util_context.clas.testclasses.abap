@@ -18590,3 +18590,127 @@ CLASS ltcl_data_ext IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_utk_sync_back DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    " synced back from ui-toolkit (z2ui5_cl_utk_util_context, 2026-12)
+    METHODS check_classes_srtti_pair       FOR TESTING RAISING cx_static_check.
+    METHODS check_classes_foreign_class    FOR TESTING RAISING cx_static_check.
+    METHODS check_classes_original_srtti   FOR TESTING RAISING cx_static_check.
+    METHODS check_classes_dtd_and_entity   FOR TESTING RAISING cx_static_check.
+    METHODS check_classes_default_ns       FOR TESTING RAISING cx_static_check.
+    METHODS check_classes_char_reference   FOR TESTING RAISING cx_static_check.
+    METHODS table_name_ddic_table          FOR TESTING RAISING cx_static_check.
+    METHODS table_name_refuses_the_rest    FOR TESTING RAISING cx_static_check.
+
+    "! an asXML document whose heap holds one object of the class named
+    CLASS-METHODS doc_with_object
+      IMPORTING
+        class_name    TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+ENDCLASS.
+
+
+CLASS ltcl_utk_sync_back IMPLEMENTATION.
+
+  METHOD doc_with_object.
+
+    result = |<asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0">|
+          && |<asx:values><OBJ href="#o1"/></asx:values>|
+          && |<asx:heap xmlns:cls="http://www.sap.com/abapxml/classes/global">|
+          && |<cls:{ class_name } id="o1"/>|
+          && |</asx:heap></asx:abap>|.
+
+  ENDMETHOD.
+
+  METHOD check_classes_srtti_pair.
+
+    " what xml_srtti_stringify_pair writes passes, the type and the data
+    DATA lv_type TYPE string.
+    DATA lv_data TYPE string.
+    DATA(lt_tab) = VALUE string_table( ( `a` ) ( `b` ) ).
+
+    zabaputil_cl_util_util_context=>xml_srtti_stringify_pair( EXPORTING data    = lt_tab
+                                                              IMPORTING ev_type = lv_type
+                                                                        ev_data = lv_data ).
+
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>xml_srtti_check_classes( lv_type ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>xml_srtti_check_classes( lv_data ) ).
+
+  ENDMETHOD.
+
+  METHOD check_classes_foreign_class.
+
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>xml_srtti_check_classes( doc_with_object( `CL_ANY_OTHER_CLASS` ) ) ).
+    " a class whose name only starts like an S-RTTI prefix part
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>xml_srtti_check_classes( doc_with_object( `ZCL_SRTTI` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD check_classes_original_srtti.
+
+    " the classes of the original project, in any case
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>xml_srtti_check_classes( doc_with_object( `ZCL_SRTTI_TYPEDESCR` ) ) ).
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>xml_srtti_check_classes( doc_with_object( `zcl_srtti_structdescr` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD check_classes_dtd_and_entity.
+
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>xml_srtti_check_classes(
+        `<!DOCTYPE x [<!ENTITY ns "http://www.sap.com/abapxml/classes/global">]>` && doc_with_object( `ZCL_SRTTI_TYPEDESCR` ) ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>xml_srtti_check_classes(
+        `<!ENTITY x "y">` && doc_with_object( `ZCL_SRTTI_TYPEDESCR` ) ) ).
+
+  ENDMETHOD.
+
+  METHOD check_classes_default_ns.
+
+    " a class namespace as the default one would name classes without a prefix
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>xml_srtti_check_classes(
+        `<heap xmlns="http://www.sap.com/abapxml/classes/global"><CL_ANY id="o1"/></heap>` ) ).
+
+  ENDMETHOD.
+
+  METHOD check_classes_char_reference.
+
+    " &#x68; is h - the namespace would be a class namespace once resolved
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>xml_srtti_check_classes(
+        `<heap xmlns:c='&#x68;ttp://www.sap.com/abapxml/classes/global'><c:CL_ANY id="o1"/></heap>` ) ).
+    " a document without any class namespace passes
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>xml_srtti_check_classes(
+        `<asx:abap xmlns:asx="http://www.sap.com/abapxml" version="1.0"><asx:values><V>1</V></asx:values></asx:abap>` ) ).
+
+  ENDMETHOD.
+
+  METHOD table_name_ddic_table.
+
+    cl_abap_unit_assert=>assert_equals( exp = `ZABAPUTIL_T_91`
+                                        act = zabaputil_cl_util_util_context=>db_get_table_name( `zabaputil_t_91` ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `ZABAPUTIL_T_91`
+                                        act = zabaputil_cl_util_util_context=>db_get_table_name( `  ZABAPUTIL_T_91 ` ) ).
+
+  ENDMETHOD.
+
+  METHOD table_name_refuses_the_rest.
+
+    " a further clause, an unknown name, an elementary type, nothing
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>db_get_table_name( `ZABAPUTIL_T_91 AS t` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>db_get_table_name( `ZABAPUTIL_T_91,T000` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>db_get_table_name( `ZNO_SUCH_TABLE` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>db_get_table_name( `STRING` ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>db_get_table_name( `` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

@@ -2637,7 +2637,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! date of the call. max_rows 0 reads all. Read-only. Standard ABAP
     "! only.
     "! Raises on ABAP Cloud and when ARFCSSTATE cannot be read. A range
-    "! row without an option adds no condition.
+    "! row without an option counts as EQ.
     "! @parameter t_dest     | select-option rows (sign, option, low, high) on the destination; empty selects all
     "! @parameter t_function | select-option rows on the name of the function module called; empty selects all
     "! @parameter t_status   | select-option rows on the status - CPICERR, SYSFAIL, RECORDED, ...; empty selects all
@@ -2691,7 +2691,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! date the IDoc was created. max_rows 0 reads all. Read-only. Standard
     "! ABAP only.
     "! Raises on ABAP Cloud and when EDIDC cannot be read. A range row
-    "! without an option adds no condition.
+    "! without an option counts as EQ.
     "! @parameter t_docnum       | select-option rows (sign, option, low, high) on the IDoc number; digits are padded to 16; empty selects all
     "! @parameter t_status       | select-option rows on the status, two digits - 51, 53, 64, ...; empty selects all
     "! @parameter t_direction    | select-option rows on the direction - 1 outbound, 2 inbound; empty selects all
@@ -5215,8 +5215,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! with_copies. max_rows 0 reads all. Not on ABAP Cloud.
     "! Raises on ABAP Cloud and when E070 or E07T cannot be read. t_text
     "! filters after max_rows was applied, so fewer rows than match may
-    "! come back. A row of t_trkorr or t_owner without an option adds no
-    "! condition.
+    "! come back. A row of t_trkorr or t_owner without an option counts as
+    "! EQ.
     "! @parameter t_trkorr      | select-option rows (sign, option, low, high) on the request number; empty selects all
     "! @parameter t_owner       | select-option rows (sign, option, low, high) on the owner (E070-AS4USER); empty selects all
     "! @parameter t_text        | select-option rows on the description; empty selects all - applied to the rows already read

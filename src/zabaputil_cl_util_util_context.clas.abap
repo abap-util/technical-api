@@ -25,7 +25,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     TYPES ty_t_ui5_msg TYPE STANDARD TABLE OF ty_s_ui5_msg WITH EMPTY KEY.
 
     " Environment-abstracted character/format constants. Callers must read
-    " these from z2ui5_cl_util instead of referencing cl_abap_char_utilities /
+    " these from this class instead of referencing cl_abap_char_utilities /
     " cl_abap_format directly, so the dependency on those SAP standard classes
     " lives in exactly one place (this class' class_constructor) and can be
     " ported once for non-ABAP runtimes (e.g. transpiled JS).
@@ -2637,7 +2637,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! date of the call. max_rows 0 reads all. Read-only. Standard ABAP
     "! only.
     "! Raises on ABAP Cloud and when ARFCSSTATE cannot be read. A range
-    "! row without an option adds no condition.
+    "! row without an option counts as EQ.
     "! @parameter t_dest     | select-option rows (sign, option, low, high) on the destination; empty selects all
     "! @parameter t_function | select-option rows on the name of the function module called; empty selects all
     "! @parameter t_status   | select-option rows on the status - CPICERR, SYSFAIL, RECORDED, ...; empty selects all
@@ -2691,7 +2691,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! date the IDoc was created. max_rows 0 reads all. Read-only. Standard
     "! ABAP only.
     "! Raises on ABAP Cloud and when EDIDC cannot be read. A range row
-    "! without an option adds no condition.
+    "! without an option counts as EQ.
     "! @parameter t_docnum       | select-option rows (sign, option, low, high) on the IDoc number; digits are padded to 16; empty selects all
     "! @parameter t_status       | select-option rows on the status, two digits - 51, 53, 64, ...; empty selects all
     "! @parameter t_direction    | select-option rows on the direction - 1 outbound, 2 inbound; empty selects all
@@ -3267,8 +3267,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! sorted by long name - the list behind the printer field of the SAP GUI
     "! print dialog. t_name selects them by long name as a select-option.
     "! max_rows 0 or less reads all. Not on ABAP Cloud.
-    "! No device is an empty result. Raises only when TSP03D cannot be
-    "! read.
+    "! No device is an empty result. Raises on ABAP Cloud and when TSP03D
+    "! cannot be read.
     "! @parameter t_name   | range on the long name, values taken as given; empty: all devices
     "! @parameter max_rows | the most rows to read; 0 or less: all
     "! @parameter result   | one row per device; empty when none matches
@@ -5215,8 +5215,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! with_copies. max_rows 0 reads all. Not on ABAP Cloud.
     "! Raises on ABAP Cloud and when E070 or E07T cannot be read. t_text
     "! filters after max_rows was applied, so fewer rows than match may
-    "! come back. A row of t_trkorr or t_owner without an option adds no
-    "! condition.
+    "! come back. A row of t_trkorr or t_owner without an option counts as
+    "! EQ.
     "! @parameter t_trkorr      | select-option rows (sign, option, low, high) on the request number; empty selects all
     "! @parameter t_owner       | select-option rows (sign, option, low, high) on the owner (E070-AS4USER); empty selects all
     "! @parameter t_text        | select-option rows on the description; empty selects all - applied to the rows already read
@@ -7712,9 +7712,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A UTC time stamp as an ISO 8601 instant, `YYYY-MM-DDTHH:MM:SSZ` -
     "! `0000-00-00T00:00:00Z` for an initial one and for one that is no
     "! valid point in time. Statement for statement what
-    "! z2ui5_cl_ajson's lcl_abap_to_json=>format_timestamp does, because a
-    "! caller writes it into a document next to what ajson wrote
-    "! (z2ui5_cl_ui5_srv_model=>json_row): the two must not differ in a
+    "! ajson's lcl_abap_to_json=>format_timestamp (zabaputil_cl_util_ajs)
+    "! does, because a caller writes it into a document next to what ajson
+    "! wrote (abap2UI5's z2ui5_cl_ui5_srv_model=>json_row): the two must not differ in a
     "! single character, whatever the platform makes of an odd value.
     "! Never raises: the return code of the conversion is not checked.
     "! @parameter val    | the UTC time stamp in whole seconds, YYYYMMDDhhmmss
@@ -16714,8 +16714,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    SPLIT lv_val AT `@` INTO DATA(lv_local) DATA(lv_domain) DATA(lv_extra).
-    IF lv_extra IS NOT INITIAL OR lv_local IS INITIAL OR lv_domain IS INITIAL.
+    SPLIT lv_val AT `@` INTO DATA(lv_local) DATA(lv_domain).
+    IF lv_local IS INITIAL OR lv_domain IS INITIAL.
       result = abap_false.
       RETURN.
     ENDIF.
@@ -16848,7 +16848,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_clean) = c_replace_all( val = lv_val sub = `-` new_val = `` ).
     DATA(lv_len) = strlen( lv_clean ).
 
-    " Accept 32 chars (raw) or 36 chars (with dashes)
+    " 32 hex digits once every hyphen is taken out, wherever the hyphens
+    " stand
     IF lv_len <> 32.
       result = abap_false.
       RETURN.
@@ -21097,7 +21098,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " Uses the released class CL_ADT_CTS_MANAGEMENT, available on standard ABAP
     " (>= 7.51) and ABAP Cloud. Called dynamically so the source stays compilable
     " on all targets - on releases where the class is missing a clean
-    " z2ui5_cx_util_error is raised instead of a short dump.
+    " zabaputil_cx_util_util_error is raised instead of a short dump.
     TRY.
 
         DATA lr_header TYPE REF TO data.
@@ -23837,7 +23838,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ro_class = object.
 
         ASSIGN object->(`IF_XCO_AO_CLASS~IMPLEMENTATION`) TO <any>.
-        ASSERT <any> IS ASSIGNED.
+        " a RAISE, not an ASSERT: ASSERTION_FAILED is no exception the CATCH
+        " below sees, and the workbench source would never be read
+        IF <any> IS NOT ASSIGNED.
+          RAISE EXCEPTION TYPE cx_sy_dyn_call_illegal_method.
+        ENDIF.
         object = <any>.
 
         CALL METHOD object->(`IF_XCO_CLAS_IMPLEMENTATION~METHOD`)
@@ -35368,8 +35373,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     DATA(lv_low) = conv_to_text( <low> ).
     DATA(lv_high) = conv_to_text( <high> ).
+    " sign and option in any case, as range_check( ) and
+    " filter_get_sql_where( ) read them
+    DATA(lv_option) = to_upper( CONV string( <option> ) ).
 
-    CASE <option>.
+    CASE lv_option.
       WHEN `EQ` OR ``.
         result = lv_low.
       WHEN `BT`.
@@ -35379,10 +35387,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       WHEN `CP`.
         result = lv_low.
       WHEN OTHERS.
-        result = |{ <option> } { lv_low }|.
+        result = |{ lv_option } { lv_low }|.
     ENDCASE.
 
-    IF <sign> = `E`.
+    IF to_upper( CONV string( <sign> ) ) = `E`.
       result = |!{ result }|.
     ENDIF.
 

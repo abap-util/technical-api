@@ -1358,6 +1358,13 @@ CLASS ltcl_write_sheet IMPLEMENTATION.
       CATCH zabaputil_cx_util_util_error INTO DATA(x).
         cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_COLUMN_UNKNOWN` ) ).
     ENDTRY.
+
+    " currency and unit on one column: the currency counts, as when the
+    " cell is written - the two names joined are no component
+    lv_file = zabaputil_cl_util_util_xlsx=>xlsx_by_itab(
+        val    = lt_amount
+        layout = VALUE #( t_column = VALUE #( ( name = `AMOUNT` currency = `CURRENCY` unit = `UNIT` ) ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( sheet( lv_file ) CS `<v>12.5</v>` ) ).
   ENDMETHOD.
 
   METHOD conversion_exit.
@@ -2487,6 +2494,34 @@ CLASS ltcl_read IMPLEMENTATION.
       CATCH zabaputil_cx_util_util_error INTO x.
         cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_CELL_ERROR` ) ).
     ENDTRY.
+
+    " a text that is no hex value in a hex component
+    TYPES:
+      BEGIN OF ty_s_raw,
+        raw TYPE x LENGTH 2,
+      END OF ty_s_raw.
+    DATA lt_raw TYPE STANDARD TABLE OF ty_s_raw WITH EMPTY KEY.
+    TRY.
+        zabaputil_cl_util_util_xlsx=>itab_by_xlsx(
+          EXPORTING
+            val    = ltcl_file=>pack(
+                         rows = `<row r="1"><c r="A1" t="inlineStr"><is><t>RAW</t></is></c></row>`
+                             && `<row r="2"><c r="A2" t="inlineStr"><is><t>ZZ12</t></is></c></row>` )
+          IMPORTING
+            result = lt_raw ).
+        cl_abap_unit_assert=>fail( `a text that is no hex value has to raise` ).
+      CATCH zabaputil_cx_util_util_error INTO x.
+        cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `is no hex value` ) ).
+    ENDTRY.
+    zabaputil_cl_util_util_xlsx=>itab_by_xlsx(
+      EXPORTING
+        val    = ltcl_file=>pack(
+                     rows = `<row r="1"><c r="A1" t="inlineStr"><is><t>RAW</t></is></c></row>`
+                         && `<row r="2"><c r="A2" t="inlineStr"><is><t>0aFF</t></is></c></row>` )
+      IMPORTING
+        result = lt_raw ).
+    cl_abap_unit_assert=>assert_equals( exp = CONV xstring( `0AFF` )
+                                        act = CONV xstring( lt_raw[ 1 ]-raw ) ).
   ENDMETHOD.
 
   METHOD no_workbook.

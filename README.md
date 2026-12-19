@@ -37,7 +37,7 @@ marked "Not verified on a system" has not run on an SAP system yet - say so when
 If no method fits, say so.
 ```
 
-A row of `API.md` is one sentence, and it says behind that sentence what a model must not miss: **Standard ABAP only** for a method that raises on ABAP Cloud, **Not verified on a system** for one that has not run on an SAP system yet. Everything else is in the topic files, so the model does not have to open a class of 39,000 lines: what a parameter takes, when a method raises and when it answers with an empty result, and one call taken from the unit tests - it compiles, and where the test compares it with a literal, the result stands behind it.
+A row of `API.md` is one sentence, and it says behind that sentence what a model must not miss: **Standard ABAP only** for a method that raises on ABAP Cloud, **Not verified on a system** for one that has not run on an SAP system yet. Everything else is in the topic files, so the model does not have to open a class of more than 40,000 lines: what a parameter takes, when a method raises and when it answers with an empty result, and one call taken from the unit tests - it compiles, and where the test compares it with a literal, the result stands behind it.
 
 In a project that works with a renamed, trimmed copy (see below), the model calls the copy. A method the copy lacks is added with one command, run in a checkout of this repository - it brings the private helpers, the types, the constants and the class data the method needs, renamed like the copy:
 
@@ -48,7 +48,7 @@ node .github/scripts/extract.mjs json_stringify uuid_get_c32 --add-to ../my-proj
 #### Copy, Don't Depend
 abap-util is not installed as a dependency. abapGit has no dependency management, so a project **copies the classes it needs into its own namespace** and ships them with its own code:
 
-* **Rename by one prefix swap** - `zabaputil_<type>_util_` becomes `<prefix>_<type>_<segment>_`: `zabaputil_cl_util_util_context` is `z2ui5_cl_ui5_util_context` in [abap2UI5](https://github.com/abap2UI5/abap2UI5) and `zabaputil_cl_bus_util_context` in [business-api](https://github.com/abap-util/business-api). Copies of different projects, even of different versions, coexist in one system.
+* **Rename by one prefix swap** - `zabaputil_<type>_util_` becomes `<prefix>_<type>_<segment>_`: `zabaputil_cl_util_util_context` is `z2ui5_cl_ui5_util_context` in [abap2UI5](https://github.com/abap2UI5/abap2UI5) and `z2ui5_cl_utk_util_context` in [ui-toolkit](https://github.com/abap2UI5-addons/ui-toolkit). Copies of different projects, even of different versions, coexist in one system.
 * **Trim the context class** - its copy keeps only the methods the project calls, with their private helpers. Every other class is copied as it is. `node .github/scripts/extract.mjs <method> ...` prints a class with exactly these methods and what they need, `--add-to <copy>` what a copy lacks of it.
 * **Develop in the copy, sync back here** - a method a project needs is written into its copy first. What was added or fixed there is merged back, so this repository stays the superset of all methods, unit-tested and linted for all three targets, and every other consumer takes it from here. A fix never lives in one place only: each consumer's CI compares its copies with this repository, the workflow `consumers` here compares the other way.
 
@@ -87,7 +87,7 @@ npm run auto_transpile  # transpile to JavaScript
 npm run unit            # run the unit tests in Node.js
 npm run rename          # rename every object to the longest prefix allowed
 npm run api             # write API.md from the ABAP Doc of the classes
-npm test                # lint, lint:cloud, rename, auto_transpile and unit in one go
+npm test                # lint, lint:cloud, rename, api:check, auto_transpile and unit in one go
 ```
 `node .github/scripts/sync-check.mjs --consumer <dir>` compares a consumer's renamed copies with their masters here - which methods changed, which exist only in the copy. `node .github/scripts/mirror-check.mjs --consumer <dir>` does the same for its copy of ajson and S-RTTI.
 The rules every change keeps - compatibility with all three targets, the master-catalog contract, the sync-back - are in [AGENTS.md](AGENTS.md).

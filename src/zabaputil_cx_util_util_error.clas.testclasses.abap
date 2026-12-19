@@ -277,6 +277,16 @@ CLASS ltcl_chain IMPLEMENTATION.
                                          previous = lx_a ).
     cl_abap_unit_assert=>assert_not_initial( lx_b->get_text( ) ).
     cl_abap_unit_assert=>assert_not_initial( zabaputil_cx_util_util_error=>get_text_full( lx_b ) ).
+
+    " a chain longer than cv_chain_max: the full text stops after 20 entries
+    " and says so
+    DATA lx_long TYPE REF TO zabaputil_cx_util_util_error.
+    DO 25 TIMES.
+      lx_long = NEW zabaputil_cx_util_util_error( val      = |link { sy-index }|
+                                                  previous = lx_long ).
+    ENDDO.
+    DATA(lv_full) = zabaputil_cx_util_util_error=>get_text_full( lx_long ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_full CS `chain truncated after 20 entries` ) ).
   ENDMETHOD.
 
   METHOD empty_is_unknown_error.

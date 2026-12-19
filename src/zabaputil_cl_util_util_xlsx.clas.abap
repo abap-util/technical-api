@@ -625,7 +625,7 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
     "! (add_sheet( ) first). A name is taken once per scope, upper and
     "! lower case alike: the same name can hold on the workbook and on a
     "! sheet. A = in front of ref is cut.
-    "! @parameter name   | a letter or _ in front, no blanks or operator characters, at most 255 characters; no cell address (A1), not R or C
+    "! @parameter name   | a letter, _ or \ in front, no blanks or operator characters, at most 255 characters; no cell address (A1), not R or C
     "! @parameter ref    | what the name stands for, as Excel writes it
     "! @parameter local  | the name holds on the sheet added last only
     "! @parameter result | the workbook itself, to chain the next call

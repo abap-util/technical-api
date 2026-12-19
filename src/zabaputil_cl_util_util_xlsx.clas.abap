@@ -4090,8 +4090,8 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
         AND type_kind <> zabaputil_cl_util_util_context=>cv_typedescr_typekind_oref
         AND type_kind <> zabaputil_cl_util_util_context=>cv_typedescr_typekind_struct1
         AND type_kind <> zabaputil_cl_util_util_context=>cv_typedescr_typekind_struct2.
-      " an elementary type a later release added (utclong) - written the
-      " way a string template shows it
+      " an elementary type a later release added (utclong is caught
+      " above) - written the way a string template shows it
       result = cs_cat-text.
     ENDIF.
 

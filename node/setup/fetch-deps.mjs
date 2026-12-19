@@ -13,12 +13,11 @@
 // To bump: run --print-latest, replace the sha below, then `npm test` - the
 // bump is an ordinary reviewed commit.
 //
-// Why this commit: open-abap-core#1406 (91d84c6, 2026-12-17) added
-// CL_SEC_SXML_WRITER=>ENCRYPT as a stub that dumps (ASSERT 1 = 'todo'). Before
-// it the method did not exist, the dynamic call in crypt_aes_encrypt raised a
-// catchable exception and ltcl_token_crypt->aes_cbc_round_trip returned early
-// ("a runtime without CL_SEC_SXML_WRITER=>ENCRYPT"); a dump is not
-// catchable. Move the pin past 91d84c6 once open-abap-core implements ENCRYPT.
+// History: open-abap-core#1406 (91d84c6, 2026-12-17) added
+// CL_SEC_SXML_WRITER=>ENCRYPT as a stub that dumps, which
+// ltcl_token_crypt->aes_cbc_round_trip cannot catch; the pin stayed before it
+// until open-abap-core implemented ENCRYPT and DECRYPT for AES-CBC (2026-12-19).
+// Since then aes_cbc_round_trip encrypts and decrypts instead of returning early.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +27,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 const PIN = {
   name: "open-abap-core",
   url: "https://github.com/open-abap/open-abap-core",
-  sha: "1a2e3379d87d1239e67477517eed00008d70e04b",
+  sha: "2cb1c4bef686e87ae53de9c9b51fcd7552d4c8a2",
 };
 const dir = path.join(ROOT, "node", "deps", PIN.name);
 const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: ["ignore", "pipe", "inherit"] }).toString().trim();

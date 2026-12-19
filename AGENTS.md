@@ -238,7 +238,7 @@ CI runs on every pull request and on every push to `main`: the lints for Standar
 
 Every action in `.github/workflows/` is pinned to a commit sha with the tag as a comment; `bump-deps.yaml` moves the pins and the npm dependencies once a month, in one pull request.
 
-The unit tests run on open-abap-core at the commit `node/setup/fetch-deps.mjs` pins (`npm run auto_transpile` calls it), not on its floating HEAD: an upstream change could otherwise turn `test_unit` red with no change here. A bump is a reviewed commit (`node node/setup/fetch-deps.mjs --print-latest`, then `npm test`). The pin stays before open-abap-core#1406 until open-abap-core implements `CL_SEC_SXML_WRITER=>ENCRYPT` - that commit added it as a stub that dumps, which `aes_cbc_round_trip` cannot catch.
+The unit tests run on open-abap-core at the commit `node/setup/fetch-deps.mjs` pins (`npm run auto_transpile` calls it), not on its floating HEAD: an upstream change could otherwise turn `test_unit` red with no change here. A bump is a reviewed commit (`node node/setup/fetch-deps.mjs --print-latest`, then `npm test`). Since open-abap-core implements `CL_SEC_SXML_WRITER=>ENCRYPT` and `DECRYPT` (2026-12-19), `aes_cbc_round_trip` runs the AES-CBC round trip instead of returning early; open-abap-core#1406 had added `ENCRYPT` as a stub that dumps, and the pin stayed before it until then.
 
 ## XLSX: one class, the system behind the context class
 

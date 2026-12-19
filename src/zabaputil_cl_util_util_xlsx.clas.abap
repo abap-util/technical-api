@@ -235,7 +235,7 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
         "! and the amount is written as WRITE ... CURRENCY shows it
         currency TYPE string,
         "! the component that holds the unit of a quantity: the cell shows
-        "! the decimals of the unit
+        "! the decimals of the unit; not read when currency is set
         unit     TYPE string,
       END OF ty_s_column.
     TYPES ty_t_column TYPE STANDARD TABLE OF ty_s_column WITH EMPTY KEY.
@@ -4239,7 +4239,11 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
       IF ( lr_column->currency IS NOT INITIAL OR lr_column->unit IS NOT INITIAL ) AND ls_col-cat = cs_cat-number.
         ls_col-currency = zabaputil_cl_util_util_context=>c_trim_upper( lr_column->currency ).
         ls_col-unit = zabaputil_cl_util_util_context=>c_trim_upper( lr_column->unit ).
-        DATA(lv_key_field) = ls_col-currency && ls_col-unit.
+        " the currency wins over the unit, as table_write( ) reads them - both
+        " joined named a component no row has
+        DATA(lv_key_field) = COND string( WHEN ls_col-currency IS NOT INITIAL
+                                          THEN ls_col-currency
+                                          ELSE ls_col-unit ).
         IF field_find( t_field = t_field
                        name    = lv_key_field ) IS INITIAL.
           RAISE EXCEPTION TYPE zabaputil_cx_util_util_error

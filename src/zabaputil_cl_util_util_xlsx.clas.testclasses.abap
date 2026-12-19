@@ -1359,6 +1359,12 @@ CLASS ltcl_write_sheet IMPLEMENTATION.
         cl_abap_unit_assert=>assert_true( xsdbool( x->get_text( ) CS `XLSX_COLUMN_UNKNOWN` ) ).
     ENDTRY.
 
+    " currency and unit on one column: the currency counts, as when the
+    " cell is written - the two names joined are no component
+    lv_file = zabaputil_cl_util_util_xlsx=>xlsx_by_itab(
+        val    = lt_amount
+        layout = VALUE #( t_column = VALUE #( ( name = `AMOUNT` currency = `CURRENCY` unit = `UNIT` ) ) ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( sheet( lv_file ) CS `<v>12.5</v>` ) ).
   ENDMETHOD.
 
   METHOD conversion_exit.

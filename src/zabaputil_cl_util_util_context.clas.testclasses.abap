@@ -9997,6 +9997,18 @@ CLASS ltcl_report_ops IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `5; 10...20; !15`
                                         act = zabaputil_cl_util_util_context=>range_to_text( lt_range ) ).
 
+    " sign and option in lower case read as in range_check( ) - the rows
+    " lower-cased after they were built, a literal row must be upper case
+    lt_range = VALUE #( ( sign = `I` option = `BT` low = 10 high = 20 )
+                        ( sign = `E` option = `EQ` low = 15 )
+                        ( sign = `I` option = `GT` low = 30 ) ).
+    LOOP AT lt_range ASSIGNING FIELD-SYMBOL(<ls_range>).
+      <ls_range>-sign   = to_lower( <ls_range>-sign ).
+      <ls_range>-option = to_lower( <ls_range>-option ).
+    ENDLOOP.
+    cl_abap_unit_assert=>assert_equals( exp = `10...20; !15; GT 30`
+                                        act = zabaputil_cl_util_util_context=>range_to_text( lt_range ) ).
+
   ENDMETHOD.
 
   METHOD range_to_text_more_lines.

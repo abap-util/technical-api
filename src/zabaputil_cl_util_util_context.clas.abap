@@ -16687,8 +16687,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    SPLIT lv_val AT `@` INTO DATA(lv_local) DATA(lv_domain) DATA(lv_extra).
-    IF lv_extra IS NOT INITIAL OR lv_local IS INITIAL OR lv_domain IS INITIAL.
+    SPLIT lv_val AT `@` INTO DATA(lv_local) DATA(lv_domain).
+    IF lv_local IS INITIAL OR lv_domain IS INITIAL.
       result = abap_false.
       RETURN.
     ENDIF.

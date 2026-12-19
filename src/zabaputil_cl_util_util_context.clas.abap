@@ -16821,7 +16821,8 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     DATA(lv_clean) = c_replace_all( val = lv_val sub = `-` new_val = `` ).
     DATA(lv_len) = strlen( lv_clean ).
 
-    " Accept 32 chars (raw) or 36 chars (with dashes)
+    " 32 hex digits once every hyphen is taken out, wherever the hyphens
+    " stand
     IF lv_len <> 32.
       result = abap_false.
       RETURN.

@@ -25,7 +25,7 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     TYPES ty_t_ui5_msg TYPE STANDARD TABLE OF ty_s_ui5_msg WITH EMPTY KEY.
 
     " Environment-abstracted character/format constants. Callers must read
-    " these from z2ui5_cl_util instead of referencing cl_abap_char_utilities /
+    " these from this class instead of referencing cl_abap_char_utilities /
     " cl_abap_format directly, so the dependency on those SAP standard classes
     " lives in exactly one place (this class' class_constructor) and can be
     " ported once for non-ABAP runtimes (e.g. transpiled JS).
@@ -7700,9 +7700,9 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! A UTC time stamp as an ISO 8601 instant, `YYYY-MM-DDTHH:MM:SSZ` -
     "! `0000-00-00T00:00:00Z` for an initial one and for one that is no
     "! valid point in time. Statement for statement what
-    "! z2ui5_cl_ajson's lcl_abap_to_json=>format_timestamp does, because a
-    "! caller writes it into a document next to what ajson wrote
-    "! (z2ui5_cl_ui5_srv_model=>json_row): the two must not differ in a
+    "! ajson's lcl_abap_to_json=>format_timestamp (zabaputil_cl_util_ajs)
+    "! does, because a caller writes it into a document next to what ajson
+    "! wrote (abap2UI5's z2ui5_cl_ui5_srv_model=>json_row): the two must not differ in a
     "! single character, whatever the platform makes of an odd value.
     "! Never raises: the return code of the conversion is not checked.
     "! @parameter val    | the UTC time stamp in whole seconds, YYYYMMDDhhmmss
@@ -21070,7 +21070,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     " Uses the released class CL_ADT_CTS_MANAGEMENT, available on standard ABAP
     " (>= 7.51) and ABAP Cloud. Called dynamically so the source stays compilable
     " on all targets - on releases where the class is missing a clean
-    " z2ui5_cx_util_error is raised instead of a short dump.
+    " zabaputil_cx_util_util_error is raised instead of a short dump.
     TRY.
 
         DATA lr_header TYPE REF TO data.

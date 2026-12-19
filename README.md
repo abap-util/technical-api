@@ -87,7 +87,7 @@ npm run auto_transpile  # transpile to JavaScript
 npm run unit            # run the unit tests in Node.js
 npm run rename          # rename every object to the longest prefix allowed
 npm run api             # write API.md from the ABAP Doc of the classes
-npm test                # lint, lint:cloud, rename, auto_transpile and unit in one go
+npm test                # lint, lint:cloud, rename, api:check, auto_transpile and unit in one go
 ```
 `node .github/scripts/sync-check.mjs --consumer <dir>` compares a consumer's renamed copies with their masters here - which methods changed, which exist only in the copy. `node .github/scripts/mirror-check.mjs --consumer <dir>` does the same for its copy of ajson and S-RTTI.
 The rules every change keeps - compatibility with all three targets, the master-catalog contract, the sync-back - are in [AGENTS.md](AGENTS.md).

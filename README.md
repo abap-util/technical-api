@@ -37,7 +37,7 @@ marked "Not verified on a system" has not run on an SAP system yet - say so when
 If no method fits, say so.
 ```
 
-A row of `API.md` is one sentence, and it says behind that sentence what a model must not miss: **Standard ABAP only** for a method that raises on ABAP Cloud, **Not verified on a system** for one that has not run on an SAP system yet. Everything else is in the topic files, so the model does not have to open a class of 39,000 lines: what a parameter takes, when a method raises and when it answers with an empty result, and one call taken from the unit tests - it compiles, and where the test compares it with a literal, the result stands behind it.
+A row of `API.md` is one sentence, and it says behind that sentence what a model must not miss: **Standard ABAP only** for a method that raises on ABAP Cloud, **Not verified on a system** for one that has not run on an SAP system yet. Everything else is in the topic files, so the model does not have to open a class of more than 40,000 lines: what a parameter takes, when a method raises and when it answers with an empty result, and one call taken from the unit tests - it compiles, and where the test compares it with a literal, the result stands behind it.
 
 In a project that works with a renamed, trimmed copy (see below), the model calls the copy. A method the copy lacks is added with one command, run in a checkout of this repository - it brings the private helpers, the types, the constants and the class data the method needs, renamed like the copy:
 

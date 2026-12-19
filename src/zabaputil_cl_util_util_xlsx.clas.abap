@@ -7066,13 +7066,16 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
         field = digits_only( lv_value ).
 
       WHEN cs_cat-hex.
-        TRY.
-            field = lv_value.
-          CATCH cx_root.
-            RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
-              EXPORTING
-                val = |XLSX_CELL_TYPE - cell { lv_address }: { lv_value } is no hex value|.
-        ENDTRY.
+        " the move raises nothing for a character that is no hex digit - it
+        " stops there and leaves bytes of its own making - so it is checked
+        " in front
+        DATA(lv_hex) = to_upper( condense( lv_value ) ).
+        IF lv_hex CN cv_hex.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+            EXPORTING
+              val = |XLSX_CELL_TYPE - cell { lv_address }: { lv_value } is no hex value|.
+        ENDIF.
+        field = lv_hex.
 
       WHEN cs_cat-boolean.
         DATA(lv_flag) = to_upper( condense( lv_value ) ).

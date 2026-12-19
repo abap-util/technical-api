@@ -73,7 +73,7 @@ CLASS zabaputil_cl_util_util_db DEFINITION
         VALUE(result) TYPE any.
 
     TYPES ty_s_db TYPE zabaputil_t_91.
-    TYPES ty_t_db TYPE STANDARD TABLE OF ty_s_db WITH EMPTY KEY.
+    TYPES ty_t_db TYPE STANDARD TABLE OF ty_s_db WITH DEFAULT KEY.
 
     " only supplied parameters filter the selection, initial values of
     " unsupplied parameters do not restrict the result
@@ -114,12 +114,20 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
 
   METHOD delete_by_handle.
 
+    DATA temp13 TYPE string.
+    DATA temp1 TYPE string.
+    DATA temp2 TYPE string.
+    DATA temp3 TYPE string.
+    temp13 = handle3.
+    temp1 = handle2.
+    temp2 = handle.
+    temp3 = uname.
     DELETE FROM zabaputil_t_91
         WHERE
-           uname = @uname
-            AND handle = @handle
-            AND handle2 = @handle2
-            AND handle3 = @handle3.
+           uname = temp3
+            AND handle = temp2
+            AND handle2 = temp1
+            AND handle3 = temp13.
 
     IF check_commit = abap_true.
       COMMIT WORK AND WAIT.
@@ -130,14 +138,23 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
 
   METHOD load_by_handle.
 
+    DATA lv_data TYPE zabaputil_t_91-data.
+    DATA temp3 TYPE string.
+    DATA temp4 TYPE string.
+    DATA temp1 TYPE string.
+    DATA temp2 TYPE string.
+    temp3 = handle3.
+    temp4 = handle2.
+    temp1 = handle.
+    temp2 = uname.
     SELECT SINGLE data
-      FROM zabaputil_t_91
+      FROM zabaputil_t_91 INTO lv_data
        WHERE
-        uname = @uname
-        AND handle = @handle
-        AND handle2 = @handle2
-        AND handle3 = @handle3                              "#EC WARNOK
-      INTO @DATA(lv_data).                              "#EC CI_NOORDER
+        uname = temp2
+        AND handle = temp1
+        AND handle2 = temp4
+        AND handle3 = temp3                              "#EC WARNOK
+      .                              "#EC CI_NOORDER
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
@@ -159,38 +176,68 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
     DATA lr_handle  TYPE RANGE OF zabaputil_t_91-handle.
     DATA lr_handle2 TYPE RANGE OF zabaputil_t_91-handle2.
     DATA lr_handle3 TYPE RANGE OF zabaputil_t_91-handle3.
+      DATA temp14 LIKE lr_uname.
+      DATA temp15 LIKE LINE OF temp14.
+      DATA temp16 LIKE lr_handle.
+      DATA temp17 LIKE LINE OF temp16.
+      DATA temp18 LIKE lr_handle2.
+      DATA temp19 LIKE LINE OF temp18.
+      DATA temp20 LIKE lr_handle3.
+      DATA temp21 LIKE LINE OF temp20.
 
     IF uname IS SUPPLIED.
-      lr_uname = VALUE #( ( sign = `I` option = `EQ` low = uname ) ).
+      CLEAR temp14.
+      temp15-sign = `I`.
+      temp15-option = `EQ`.
+      temp15-low = uname.
+      INSERT temp15 INTO TABLE temp14.
+      lr_uname = temp14.
     ENDIF.
     IF handle IS SUPPLIED.
-      lr_handle = VALUE #( ( sign = `I` option = `EQ` low = handle ) ).
+      CLEAR temp16.
+      temp17-sign = `I`.
+      temp17-option = `EQ`.
+      temp17-low = handle.
+      INSERT temp17 INTO TABLE temp16.
+      lr_handle = temp16.
     ENDIF.
     IF handle2 IS SUPPLIED.
-      lr_handle2 = VALUE #( ( sign = `I` option = `EQ` low = handle2 ) ).
+      CLEAR temp18.
+      temp19-sign = `I`.
+      temp19-option = `EQ`.
+      temp19-low = handle2.
+      INSERT temp19 INTO TABLE temp18.
+      lr_handle2 = temp18.
     ENDIF.
     IF handle3 IS SUPPLIED.
-      lr_handle3 = VALUE #( ( sign = `I` option = `EQ` low = handle3 ) ).
+      CLEAR temp20.
+      temp21-sign = `I`.
+      temp21-option = `EQ`.
+      temp21-low = handle3.
+      INSERT temp21 INTO TABLE temp20.
+      lr_handle3 = temp20.
     ENDIF.
 
-    SELECT FROM zabaputil_t_91
-      FIELDS *
-      WHERE uname   IN @lr_uname
-        AND handle  IN @lr_handle
-        AND handle2 IN @lr_handle2
-        AND handle3 IN @lr_handle3                          "#EC WARNOK
-      ORDER BY PRIMARY KEY
-      INTO CORRESPONDING FIELDS OF TABLE @result.
+    SELECT * FROM zabaputil_t_91 INTO CORRESPONDING FIELDS OF TABLE result
+      
+      WHERE uname   IN lr_uname
+        AND handle  IN lr_handle
+        AND handle2 IN lr_handle2
+        AND handle3 IN lr_handle3                          "#EC WARNOK
+      ORDER BY PRIMARY KEY.
 
   ENDMETHOD.
 
 
   METHOD load_by_id.
 
+    DATA lv_data TYPE zabaputil_t_91-data.
+    DATA temp4 TYPE string.
+    temp4 = id.
     SELECT SINGLE data
-      FROM zabaputil_t_91
-      WHERE id = @id                                        "#EC WARNOK
-      INTO @DATA(lv_data).
+      FROM zabaputil_t_91 INTO lv_data
+      WHERE id = temp4                                        "#EC WARNOK
+      .
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
@@ -208,25 +255,37 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
 
   METHOD save.
 
+    DATA lv_id TYPE zabaputil_t_91-id.
+    DATA temp5 TYPE string.
+    DATA temp6 TYPE string.
+    DATA temp2 TYPE string.
+    DATA temp3 TYPE string.
+    DATA temp22 TYPE zabaputil_t_91.
+    DATA ls_db LIKE temp22.
+        DATA x TYPE REF TO cx_transformation_error.
+    temp5 = handle3.
+    temp6 = handle2.
+    temp2 = handle.
+    temp3 = uname.
     SELECT SINGLE id
-      FROM zabaputil_t_91
+      FROM zabaputil_t_91 INTO lv_id
        WHERE
-        uname = @uname
-        AND handle = @handle
-        AND handle2 = @handle2                              "#EC WARNOK
-        AND handle3 = @handle3
-      INTO @DATA(lv_id) ##SUBRC_OK.                     "#EC CI_NOORDER
+        uname = temp3
+        AND handle = temp2
+        AND handle2 = temp6                              "#EC WARNOK
+        AND handle3 = temp5 ##SUBRC_OK.                     "#EC CI_NOORDER
 
-    DATA(ls_db) = VALUE zabaputil_t_91(
-        uname   = uname
-        handle  = handle
-        handle2 = handle2
-        handle3 = handle3 ).
+    CLEAR temp22.
+    temp22-uname = uname.
+    temp22-handle = handle.
+    temp22-handle2 = handle2.
+    temp22-handle3 = handle3.
+    ls_db = temp22.
     " the declared static exception of xml_stringify (data it cannot
     " serialize) left save( ) as CX_SY_NO_HANDLER
     TRY.
         ls_db-data = zabaputil_cl_util_util_context=>xml_stringify( data ).
-      CATCH cx_transformation_error INTO DATA(x).
+      CATCH cx_transformation_error INTO x.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
           EXPORTING val      = `DB_SAVE_FAILED - the data cannot be serialized`
                     previous = x.
@@ -244,7 +303,7 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
       ls_db-id = get_id_by_handle( ls_db ).
     ENDIF.
 
-    MODIFY zabaputil_t_91 FROM @ls_db.
+    MODIFY zabaputil_t_91 FROM ls_db.
     IF sy-subrc <> 0.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING
@@ -264,11 +323,13 @@ CLASS zabaputil_cl_util_util_db IMPLEMENTATION.
 
     " each handle with its length in front, so that no two tuples give the
     " same text; SHA-256 in hex, its first 32 characters fill the id
-    DATA(lv_key) = |{ strlen( is_db-uname ) }:{ is_db-uname }|
+    DATA lv_key TYPE string.
+    DATA lv_hash TYPE string.
+    lv_key = |{ strlen( is_db-uname ) }:{ is_db-uname }|
                 && |{ strlen( is_db-handle ) }:{ is_db-handle }|
                 && |{ strlen( is_db-handle2 ) }:{ is_db-handle2 }|
                 && |{ strlen( is_db-handle3 ) }:{ is_db-handle3 }|.
-    DATA(lv_hash) = to_upper( zabaputil_cl_util_util_context=>hash_string( lv_key ) ).
+    lv_hash = to_upper( zabaputil_cl_util_util_context=>hash_string( lv_key ) ).
 
     " no digest class answers: hash_string gives the text back - a random
     " id then, as before

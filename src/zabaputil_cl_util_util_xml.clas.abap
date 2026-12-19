@@ -160,7 +160,7 @@ CLASS zabaputil_cl_util_util_xml DEFINITION
     DATA mo_root   TYPE REF TO zabaputil_cl_util_util_xml.
     DATA mo_previous TYPE REF TO zabaputil_cl_util_util_xml.
     DATA mo_parent TYPE REF TO zabaputil_cl_util_util_xml.
-    DATA mt_child  TYPE STANDARD TABLE OF REF TO zabaputil_cl_util_util_xml WITH EMPTY KEY.
+    DATA mt_child  TYPE STANDARD TABLE OF REF TO zabaputil_cl_util_util_xml WITH DEFAULT KEY.
 
     METHODS xml_get_parts
       CHANGING
@@ -193,7 +193,7 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
 
   METHOD factory.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
 
     result->mo_root   = result.
     result->mo_parent = result.
@@ -202,10 +202,13 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
 
   METHOD __.
 
-    DATA(lo_child) = NEW zabaputil_cl_util_util_xml( ).
+    DATA lo_child TYPE REF TO zabaputil_cl_util_util_xml.
+    DATA temp29 LIKE LINE OF p.
+    DATA lr_prop LIKE REF TO temp29.
+    CREATE OBJECT lo_child TYPE zabaputil_cl_util_util_xml.
     lo_child->mv_name   = n.
     lo_child->mv_ns     = ns.
-    LOOP AT p REFERENCE INTO DATA(lr_prop).
+    LOOP AT p REFERENCE INTO lr_prop.
       lo_child->prop_set( n = lr_prop->n
                           v = lr_prop->v ).
     ENDLOOP.
@@ -271,11 +274,17 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
   METHOD prop_set.
 
     " typed like the key component, so the DELETE uses the sorted key
-    DATA(lv_n) = CONV string( n ).
+    DATA temp30 TYPE string.
+    DATA lv_n LIKE temp30.
+    DATA temp31 TYPE zabaputil_cl_util_util_context=>ty_s_name_value.
+    temp30 = n.
+    lv_n = temp30.
 
     DELETE mt_prop WHERE n = lv_n.
-    INSERT VALUE #( n = lv_n
-                    v = v ) INTO TABLE mt_prop.
+    CLEAR temp31.
+    temp31-n = lv_n.
+    temp31-v = v.
+    INSERT temp31 INTO TABLE mt_prop.
 
   ENDMETHOD.
 
@@ -330,67 +339,120 @@ CLASS zabaputil_cl_util_util_xml IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD xml_get_parts.
+      DATA lr_root LIKE LINE OF mt_child.
+    DATA temp32 TYPE string.
+    DATA lv_tmp2 LIKE temp32.
+    DATA temp33 TYPE string.
+    DATA val TYPE string.
+    DATA row LIKE LINE OF mt_prop.
+      DATA temp1 TYPE string.
+    DATA lv_tmp3 LIKE temp33.
+      DATA temp34 LIKE LINE OF ct_parts.
+    DATA temp35 LIKE LINE OF ct_parts.
+    DATA lr_child LIKE LINE OF mt_child.
+    DATA temp36 LIKE LINE OF ct_parts.
 
     IF mv_name IS INITIAL.
-      LOOP AT mt_child INTO DATA(lr_root).
+      LOOP AT mt_child INTO lr_root.
         lr_root->xml_get_parts( CHANGING ct_parts = ct_parts ).
       ENDLOOP.
       RETURN.
     ENDIF.
 
-    DATA(lv_tmp2) = COND #( WHEN mv_ns <> `` THEN |{ mv_ns }:| ).
-    DATA(lv_tmp3) = REDUCE string( INIT val = `` FOR row IN mt_prop WHERE ( v <> `` ) "#EC CI_SORTSEQ
-                          NEXT val = |{ val } { row-n }="{ escape( val    = COND string( WHEN row-v = abap_true
-                                                                                         THEN `true`
-                                                                                         ELSE row-v )
-                                                                   format = zabaputil_cl_util_util_context=>cv_format_e_xml_attr ) }"| ).
+    IF mv_ns <> ``.
+      temp32 = |{ mv_ns }:|.
+    ELSE.
+      CLEAR temp32.
+    ENDIF.
+    lv_tmp2 = temp32.
+    val = ``.
+    LOOP AT mt_prop INTO row WHERE v <> ``.
+      IF row-v = abap_true.
+        temp1 = `true`.
+      ELSE.
+        temp1 = row-v.
+      ENDIF.
+      val = |{ val } { row-n }="{ escape( val = temp1 format = zabaputil_cl_util_util_context=>cv_format_e_xml_attr ) }"|.
+    ENDLOOP.
+    temp33 = val.
+    lv_tmp3 = temp33.
 
     IF mt_child IS INITIAL.
-      INSERT | <{ lv_tmp2 }{ mv_name }{ lv_tmp3 }/>| INTO TABLE ct_parts.
+      temp34 = | <{ lv_tmp2 }{ mv_name }{ lv_tmp3 }/>|.
+      INSERT temp34 INTO TABLE ct_parts.
       RETURN.
     ENDIF.
 
-    INSERT | <{ lv_tmp2 }{ mv_name }{ lv_tmp3 }>| INTO TABLE ct_parts.
+    temp35 = | <{ lv_tmp2 }{ mv_name }{ lv_tmp3 }>|.
+    INSERT temp35 INTO TABLE ct_parts.
 
-    LOOP AT mt_child INTO DATA(lr_child).
+    LOOP AT mt_child INTO lr_child.
       lr_child->xml_get_parts( CHANGING ct_parts = ct_parts ).
     ENDLOOP.
 
-    INSERT |</{ lv_tmp2 }{ mv_name }>| INTO TABLE ct_parts.
+    temp36 = |</{ lv_tmp2 }{ mv_name }>|.
+    INSERT temp36 INTO TABLE ct_parts.
 
   ENDMETHOD.
 
   METHOD xml_get_parts_indent.
+      DATA lr_root LIKE LINE OF mt_child.
+    DATA lv_pad TYPE string.
+    DATA temp37 TYPE string.
+    DATA lv_ns LIKE temp37.
+    DATA temp38 TYPE string.
+    DATA val TYPE string.
+    DATA row LIKE LINE OF mt_prop.
+      DATA temp2 TYPE string.
+    DATA lv_attr LIKE temp38.
+      DATA temp39 LIKE LINE OF ct_parts.
+    DATA temp40 LIKE LINE OF ct_parts.
+    DATA lr_child LIKE LINE OF mt_child.
+    DATA temp41 LIKE LINE OF ct_parts.
 
     IF mv_name IS INITIAL.
-      LOOP AT mt_child INTO DATA(lr_root).
+      LOOP AT mt_child INTO lr_root.
         lr_root->xml_get_parts_indent( EXPORTING iv_depth = iv_depth
                                        CHANGING  ct_parts = ct_parts ).
       ENDLOOP.
       RETURN.
     ENDIF.
 
-    DATA(lv_pad)  = repeat( val = ` ` occ = iv_depth * 2 ).
-    DATA(lv_ns)   = COND #( WHEN mv_ns <> `` THEN |{ mv_ns }:| ).
-    DATA(lv_attr) = REDUCE string( INIT val = `` FOR row IN mt_prop WHERE ( v <> `` ) "#EC CI_SORTSEQ
-                          NEXT val = |{ val } { row-n }="{ escape( val    = COND string( WHEN row-v = abap_true
-                                                                                         THEN `true`
-                                                                                         ELSE row-v )
-                                                                   format = zabaputil_cl_util_util_context=>cv_format_e_xml_attr ) }"| ).
+    lv_pad  = repeat( val = ` ` occ = iv_depth * 2 ).
+    IF mv_ns <> ``.
+      temp37 = |{ mv_ns }:|.
+    ELSE.
+      CLEAR temp37.
+    ENDIF.
+    lv_ns = temp37.
+    val = ``.
+    LOOP AT mt_prop INTO row WHERE v <> ``.
+      IF row-v = abap_true.
+        temp2 = `true`.
+      ELSE.
+        temp2 = row-v.
+      ENDIF.
+      val = |{ val } { row-n }="{ escape( val = temp2 format = zabaputil_cl_util_util_context=>cv_format_e_xml_attr ) }"|.
+    ENDLOOP.
+    temp38 = val.
+    lv_attr = temp38.
 
     IF mt_child IS INITIAL.
-      INSERT |{ lv_pad }<{ lv_ns }{ mv_name }{ lv_attr }/>| INTO TABLE ct_parts.
+      temp39 = |{ lv_pad }<{ lv_ns }{ mv_name }{ lv_attr }/>|.
+      INSERT temp39 INTO TABLE ct_parts.
       RETURN.
     ENDIF.
 
-    INSERT |{ lv_pad }<{ lv_ns }{ mv_name }{ lv_attr }>| INTO TABLE ct_parts.
+    temp40 = |{ lv_pad }<{ lv_ns }{ mv_name }{ lv_attr }>|.
+    INSERT temp40 INTO TABLE ct_parts.
 
-    LOOP AT mt_child INTO DATA(lr_child).
+    LOOP AT mt_child INTO lr_child.
       lr_child->xml_get_parts_indent( EXPORTING iv_depth = iv_depth + 1
                                       CHANGING  ct_parts = ct_parts ).
     ENDLOOP.
 
-    INSERT |{ lv_pad }</{ lv_ns }{ mv_name }>| INTO TABLE ct_parts.
+    temp41 = |{ lv_pad }</{ lv_ns }{ mv_name }>|.
+    INSERT temp41 INTO TABLE ct_parts.
 
   ENDMETHOD.
 

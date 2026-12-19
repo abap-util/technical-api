@@ -23810,7 +23810,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
             ro_class = object.
 
         ASSIGN object->(`IF_XCO_AO_CLASS~IMPLEMENTATION`) TO <any>.
-        ASSERT <any> IS ASSIGNED.
+        " a RAISE, not an ASSERT: ASSERTION_FAILED is no exception the CATCH
+        " below sees, and the workbench source would never be read
+        IF <any> IS NOT ASSIGNED.
+          RAISE EXCEPTION TYPE cx_sy_dyn_call_illegal_method.
+        ENDIF.
         object = <any>.
 
         CALL METHOD object->(`IF_XCO_CLAS_IMPLEMENTATION~METHOD`)

@@ -3267,8 +3267,8 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     "! sorted by long name - the list behind the printer field of the SAP GUI
     "! print dialog. t_name selects them by long name as a select-option.
     "! max_rows 0 or less reads all. Not on ABAP Cloud.
-    "! No device is an empty result. Raises only when TSP03D cannot be
-    "! read.
+    "! No device is an empty result. Raises on ABAP Cloud and when TSP03D
+    "! cannot be read.
     "! @parameter t_name   | range on the long name, values taken as given; empty: all devices
     "! @parameter max_rows | the most rows to read; 0 or less: all
     "! @parameter result   | one row per device; empty when none matches

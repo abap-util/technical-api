@@ -1236,7 +1236,6 @@ CLASS zabaputil_cl_util_util_xlsx DEFINITION
     TYPES:
       BEGIN OF ty_s_read,
         reader    TYPE REF TO object,
-        sheet     TYPE string,
         row       TYPE i,
         area      TYPE ty_s_area,
         skip      TYPE abap_bool,
@@ -5649,7 +5648,6 @@ CLASS zabaputil_cl_util_util_xlsx IMPLEMENTATION.
   METHOD read_start.
 
     result-reader = zabaputil_cl_util_util_context=>xml_reader_create( sheet_xml( sheet ) ).
-    result-sheet = sheet-name.
     result-skip = skip_hidden.
     IF range IS NOT INITIAL.
       result-area = area_parse( range ).

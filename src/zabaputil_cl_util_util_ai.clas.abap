@@ -626,12 +626,22 @@ CLASS zabaputil_cl_util_util_ai IMPLEMENTATION.
 
   METHOD dyn_obj.
 
+    DATA lr_value TYPE REF TO data.
     FIELD-SYMBOLS <obj> TYPE any.
 
-    DATA(lr_value) = dyn( obj        = obj
-                          class_name = class_name
-                          name       = name
-                          arg        = arg ).
+    " arg handed on only when it was given: passed on unconditionally it is
+    " always supplied in dyn( ), which then fills the first importing
+    " parameter of GET, GET_PARAMETER_SETTER, ... with an initial value
+    IF arg IS SUPPLIED.
+      lr_value = dyn( obj        = obj
+                      class_name = class_name
+                      name       = name
+                      arg        = arg ).
+    ELSE.
+      lr_value = dyn( obj        = obj
+                      class_name = class_name
+                      name       = name ).
+    ENDIF.
     IF lr_value IS NOT BOUND.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
         EXPORTING

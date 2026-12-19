@@ -18734,3 +18734,46 @@ CLASS ltcl_utk_sync_back IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_a2ui5_sync_back DEFINITION DEFERRED.
+CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_a2ui5_sync_back.
+
+CLASS ltcl_a2ui5_sync_back DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+
+    " synced back from abap2UI5 (z2ui5_cl_ui5_util_context, 2026-12)
+    METHODS html_check_markup              FOR TESTING RAISING cx_static_check.
+    METHODS html_check_tag_boundary        FOR TESTING RAISING cx_static_check.
+
+ENDCLASS.
+
+
+CLASS ltcl_a2ui5_sync_back IMPLEMENTATION.
+
+  METHOD html_check_markup.
+
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br>b` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<BR/>b` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<p>text</p>` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `x</DIV>` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<img src="a.png">` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `line<hr>` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `end<br` ) ).
+
+  ENDMETHOD.
+
+  METHOD html_check_tag_boundary.
+
+    " a placeholder that only starts like a void element is no markup
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `Betrag <Brutto> fehlt` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `<hrs> worked` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `id <image_id>` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `a < b` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `` ) ).
+
+  ENDMETHOD.
+
+ENDCLASS.

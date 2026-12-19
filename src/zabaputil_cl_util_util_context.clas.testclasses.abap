@@ -6161,6 +6161,7 @@ CLASS ltcl_sync_downstream DEFINITION FINAL
     METHODS test_impl_intf_interface   FOR TESTING RAISING cx_static_check.
     METHODS test_ref_type_name_lookup  FOR TESTING RAISING cx_static_check.
     METHODS test_ref_type_name_intf    FOR TESTING RAISING cx_static_check.
+    METHODS test_html_check            FOR TESTING RAISING cx_static_check.
     METHODS test_ref_type_name_class   FOR TESTING RAISING cx_static_check.
     METHODS test_ref_type_name_no_ref  FOR TESTING RAISING cx_static_check.
     METHODS test_create_by_ref_string  FOR TESTING RAISING cx_static_check.
@@ -6183,6 +6184,25 @@ ENDCLASS.
 CLASS zabaputil_cl_util_util_context DEFINITION LOCAL FRIENDS ltcl_sync_downstream.
 
 CLASS ltcl_sync_downstream IMPLEMENTATION.
+
+  METHOD test_html_check.
+
+    " a tag needs its boundary: `<Brutto>`, `<hrs>`, `<image_id>` are placeholders, not markup
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<p>a</p>` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a</DIV>` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br>b` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<BR/>b` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br />b` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<hr>` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<img src="x.png">` ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `Betrag <Brutto> fehlt` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `8 <hrs> left` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `<image_id> missing` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `1 < 2` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `plain` ) ).
+
+  ENDMETHOD.
 
   METHOD test_hash_string.
 

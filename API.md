@@ -20,7 +20,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 555 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 557 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 20 |
@@ -187,6 +187,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `xml_reader_next` | The next node of the document: an element opening (name, and its attributes when t_attribute is asked for), its text (value) or its end (name) | `reader` REF TO object | `kind` string<br>`name` string<br>`value` string<br>`t_attribute` ty_t_xml_attribute |
 | `xml_srtti_descr` | the S-RTTI descriptor object of a data object - the shipped mirror, or the system's own S-RTTI where it is installed | `data` any | `result` REF TO object |
 | `xml_srtti_parse_pair` | The way back for xml_srtti_stringify_pair: one parse per document | `iv_type` clike<br>`iv_data` clike | `result` REF TO data |
+| `xml_srtti_check_classes` | Whether an S-RTTI document names no class but the S-RTTI ones | `val` clike | `result` abap_bool |
 | `xml_srtti_stringify_pair` | The S-RTTI descriptor graph and the data of a dynamically typed object as TWO asXML documents | `data` any | `ev_type` string<br>`ev_data` string |
 | `entity_select` | the rows of entity - a CDS view entity, or a table or view of the DDIC - as the value help of a field: what @Consumption.valueHelpDefinition names | `entity` clike<br>`[max]` i = 500<br>`[column]` clike<br>`[pattern]` clike | `result` REF TO data |
 | `csv_read_into` | Reads a CSV text (RFC 4180, csv_get_cells) into a typed table | `val` string<br>`[separator]` string = `;`<br>`[with_header]` abap_bool = abap_true<br>`tab` STANDARD TABLE | `tab` STANDARD TABLE |
@@ -571,6 +572,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `changdoc_read` | Change documents of an object class and object id, with positions | `objectclass` clike<br>`objectid` clike<br>`[date_from]` d = '19000101'<br>`[date_to]` d = '99991231' | `result` ty_t_changdoc |
 | `db_reset_table_buffer` | Reset the table buffer of a database table on the application server, so a buffered customizing table shows a change at once and not only after the ... | `val` clike |  |
 | `db_check_table_exists` | True if a table, a view or another data type of that name exists | `val` clike | `result` abap_bool |
+| `db_get_table_name` | The name in upper case when it is a single name of a DDIC structure type - a database table or view - and empty for anything else | `val` clike | `result` string |
 | `db_select_by_name` | Reads the rows of a table or view named at runtime (SELECT *) | `tabname` clike<br>`[where]` clike<br>`[max_rows]` i = 0<br>`[check_auth]` abap_bool = abap_false | `result` REF TO data |
 | `db_count_by_name` | Counts the rows of a table or view named at runtime (SELECT COUNT) | `tabname` clike<br>`[where]` clike<br>`[check_auth]` abap_bool = abap_false | `result` i |
 

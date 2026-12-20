@@ -20,7 +20,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 557 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 556 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 20 |
@@ -271,7 +271,6 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 
 | Method | What it does | In | Out |
 |---|---|---|---|
-| `expand_components` | Resolves the includes of a component table recursively, at most 16 levels deep | `val` abap_component_tab<br>`[depth]` i = 0 | `result` abap_component_tab |
 | `unassign_object` | Dereferences a data reference to an object reference; initial if the reference is not bound | `val` any | `result` REF TO object |
 | `unassign_data` | Dereferences a reference to a data reference; initial if it is not bound | `val` any | `result` REF TO data |
 | `itab_get_itab_by_csv` | separator: the character between the cells, `;` as before the parameter existed (`,` or a tab for files of other locales) | `val` string<br>`[separator]` string = `;` | `result` REF TO data |
@@ -337,11 +336,11 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_typedescr_by_data_ref` | Type descriptor of the data a reference points to | `val` REF TO data | `result` REF TO cl_abap_typedescr |
 | `rtti_check_table_standard` | Is the data object behind the reference a STANDARD table | `val` REF TO data | `result` abap_bool |
 | `rtti_check_wide_numbers` | Whether the data object behind a data reference is, or holds anywhere below it (structure components, table lines - references are not followed), a ... | `val` REF TO data | `result` abap_bool |
-| `rtti_get_flat_components` | The components of the FLAT structure behind a data reference - the structure itself, or the line of the STANDARD table it points to | `val` REF TO data | `result` ty_t_flat_comp |
+| `rtti_get_flat_components` | The components of the FLAT structure behind a data reference - the structure itself, or the line of the table it points to | `val` REF TO data | `result` ty_t_flat_comp |
 | `rtti_check_namespaced` | Whether the type of the data object behind a data reference names a component with a namespace (`/ABC/FIELD`) | `val` REF TO data | `result` abap_bool |
 | `rtti_get_typedescr_by_data` | Type descriptor of a data object | `val` any | `result` REF TO cl_abap_typedescr |
 | `rtti_create_sel_tab_type` | Builds the type of a table like the one given, optionally with one more field for a selection flag | `ir_tab` REF TO data<br>`[add_sel_field]` abap_bool = abap_false<br>`[sel_field_name]` clike = `ZZSELKZ` | `result` ty_s_sel_tab_type |
-| `rtti_get_t_attri_by_include` | Components of an included structure, includes resolved recursively | `type` REF TO cl_abap_datadescr<br>`[depth]` i = 0 | `result` abap_component_tab |
+| `rtti_get_t_attri_by_include` | Components of a structure with its includes resolved | `type` REF TO cl_abap_datadescr | `result` abap_component_tab |
 | `rtti_get_t_ddic_fixed_values` | Fixed values of the domain of a data element with their texts | `rollname` clike<br>`[langu]` clike = sy-langu | `result` ty_t_fix_val |
 | `rtti_get_classname_by_ref` | Class name of an object reference | `val` REF TO object | `result` string |
 | `rtti_get_intfname_by_ref` | Interface name of the static type of a reference | `in` any | `result` string |
@@ -372,7 +371,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `enum_get_all` | All fixed values of the domain of a data element with their texts | `domain` clike<br>`[langu]` clike = sy-langu | `result` ty_t_name_value |
 | `rtti_get_data_element_texts` | Short, medium and long field label and heading of a data element | `val` clike | `result` ty_s_data_element_text |
 | `rtti_get_data_element_text` | One text of a data element, picked from rtti_get_data_element_texts | `val` clike<br>`[type]` clike = `S` | `result` string |
-| `rtti_get_classes_impl_intf` | Classes that implement an interface, optionally with their descriptions | `val` clike<br>`[read_description]` abap_bool = abap_false | `result` ty_t_classes |
+| `rtti_get_classes_impl_intf` | Classes that implement an interface | `val` clike | `result` ty_t_classes |
 | `rtti_get_class_impl_intf` | The one class that implements an interface - initial when there is none | `val` clike | `result` string |
 | `rtti_create_by_intf` | An instance of the one class that implements an interface (see rtti_get_class_impl_intf) - unbound when there is none | `val` clike | `result` REF TO object |
 | `rtti_check_printable` | True if the value can go into a string template - character-like, hex or numeric | `val` any | `result` abap_bool |

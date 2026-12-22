@@ -9273,6 +9273,9 @@ ENDCLASS.
 CLASS ltcl_sys_lists IMPLEMENTATION.
 
   METHOD jobs_answer.
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>job_steps( VALUE #( ) ) ).
+    cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>job_steps(
+                                            VALUE #( ( jobname = `INCOMPLETE` ) ) ) ).
     " a job name nobody has: no row
     TRY.
         cl_abap_unit_assert=>assert_initial( zabaputil_cl_util_util_context=>job_search(

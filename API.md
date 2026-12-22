@@ -20,7 +20,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 556 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 557 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 20 |
@@ -659,6 +659,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `job_status_is_final` | abap_true for a status of job_get_status after which nothing happens any more: F finished, A cancelled / failed | `status` clike | `result` abap_bool |
 | `job_cancel` | Cancels a job: one that runs is aborted, one that has not started is deleted | `jobname` clike<br>`jobcount` clike |  |
 | `job_get_runtime_info` | The background job the code runs in - empty when it does not run in a job |  | `result` ty_s_job_runtime |
+| `job_steps` | Report steps of the given background jobs (TBTCP). **Standard ABAP only.** | `jobs` ty_t_job_info | `result` ty_t_job_step |
 | `job_search` | Background jobs (TBTCO), newest first - the list SM37 shows. **Standard ABAP only.** | `[t_name]` ty_t_range<br>`[t_user]` ty_t_range<br>`[t_status]` ty_t_range<br>`[date_from]` d<br>`[date_to]` d<br>`[max_rows]` i = 500 | `result` ty_t_job_info |
 | `job_event_raise` | Raises a background event (SM64), which starts the jobs waiting for it. **Standard ABAP only.** | `eventid` clike<br>`[param]` clike |  |
 | `job_get_log` | The job log of a background job (BP_JOBLOG_READ), oldest entry first. **Standard ABAP only.** | `jobname` clike<br>`jobcount` clike | `result` ty_t_job_log |
@@ -873,6 +874,8 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `ty_s_job_runtime` | `jobname` string<br>`jobcount` string<br>`catalog` string<br>`template` string |
 | `ty_s_job_info` | `jobname` string<br>`jobcount` string<br>`status` string<br>`user` string<br>`start_date` d<br>`start_time` t<br>`end_date` d<br>`end_time` t |
 | `ty_t_job_info` | STANDARD TABLE OF ty_s_job_info WITH EMPTY KEY |
+| `ty_s_job_step` | `jobname` c LENGTH 32<br>`jobcount` c LENGTH 8<br>`stepcount` i<br>`progname` c LENGTH 40<br>`variant` c LENGTH 14 |
+| `ty_t_job_step` | SORTED TABLE OF ty_s_job_step WITH UNIQUE KEY jobname jobcount stepcount |
 | `ty_s_client` | `client` string<br>`text` string |
 | `ty_t_client` | STANDARD TABLE OF ty_s_client WITH EMPTY KEY |
 | `ty_s_client_settings` | `client` string<br>`cccategory` string<br>`cccoractiv` string |

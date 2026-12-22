@@ -7212,6 +7212,27 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       END OF ty_s_job_info.
     TYPES ty_t_job_info TYPE STANDARD TABLE OF ty_s_job_info WITH EMPTY KEY.
 
+    TYPES:
+      BEGIN OF ty_s_job_step,
+        jobname   TYPE c LENGTH 32,
+        jobcount  TYPE c LENGTH 8,
+        stepcount TYPE i,
+        progname  TYPE c LENGTH 40,
+        variant   TYPE c LENGTH 14,
+      END OF ty_s_job_step.
+    TYPES ty_t_job_step TYPE SORTED TABLE OF ty_s_job_step WITH UNIQUE KEY jobname jobcount stepcount.
+
+    "! Report steps of the given background jobs (TBTCP). Standard ABAP only.
+    "! The caller checks permission to inspect the jobs and their variants.
+    "! @parameter jobs   | jobs returned by job_search, matched by name and count
+    "! @parameter result | steps ordered by job and step number, empty for an empty request
+    CLASS-METHODS job_steps
+      IMPORTING
+        jobs          TYPE ty_t_job_info
+      RETURNING
+        VALUE(result) TYPE ty_t_job_step.
+
+
     "! Background jobs (TBTCO), newest first - the list SM37 shows. The
     "! ranges select by job name, user and status as select-options do;
     "! date_from / date_to limit the scheduled start date (SDLSTRTDT), of a
@@ -34065,6 +34086,41 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         EXPORTING
           val = |job_event_raise: { lv_eventid } could not be raised (sy-subrc { lv_subrc })|.
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD job_steps.
+
+    TYPES:
+      BEGIN OF ty_s_job_key,
+        jobname  TYPE c LENGTH 32,
+        jobcount TYPE c LENGTH 8,
+      END OF ty_s_job_key.
+    DATA lt_keys TYPE SORTED TABLE OF ty_s_job_key WITH UNIQUE KEY jobname jobcount.
+
+    LOOP AT jobs INTO DATA(ls_job).
+      IF ls_job-jobname IS NOT INITIAL AND ls_job-jobcount IS NOT INITIAL
+          AND strlen( ls_job-jobname ) <= 32 AND strlen( ls_job-jobcount ) <= 8.
+        INSERT VALUE #( jobname = ls_job-jobname jobcount = ls_job-jobcount ) INTO TABLE lt_keys.
+      ENDIF.
+    ENDLOOP.
+    IF lt_keys IS INITIAL.
+      RETURN.
+    ENDIF.
+
+    x_raise_on_cloud( `job_steps` ).
+    TRY.
+        DATA(lv_tab) = `TBTCP`.
+        SELECT jobname, jobcount, stepcount, progname, variant
+          FROM (lv_tab)
+          FOR ALL ENTRIES IN @lt_keys
+          WHERE jobname = @lt_keys-jobname AND jobcount = @lt_keys-jobcount
+          INTO CORRESPONDING FIELDS OF TABLE @result.
+      CATCH cx_root INTO DATA(x).
+        RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
+          EXPORTING
+            val = x.
+    ENDTRY.
 
   ENDMETHOD.
 

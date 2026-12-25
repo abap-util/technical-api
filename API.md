@@ -20,7 +20,7 @@ abap-util is consumed as a renamed copy, not as an installed dependency: a proje
 | Area | Class | What it is for | Methods |
 |---|---|---|---|
 | util | [`zabaputil_cl_util_util_ai`](#zabaputil_cl_util_util_ai) | A language model behind one call | 6 |
-| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 556 |
+| util | [`zabaputil_cl_util_util_context`](#zabaputil_cl_util_util_context) | The façade: every wrapper that needs no state, as a static method, sorted by name prefix | 557 |
 | util | [`zabaputil_cl_util_util_db`](#zabaputil_cl_util_util_db) | Key / value persistence in table `zabaputil_t_91`: any data, stored as XML under a user and up to three handles | 5 |
 | util | [`zabaputil_cl_util_util_http`](#zabaputil_cl_util_util_http) | HTTP in both directions: the request and response of an inbound handler, and an outbound client - `if_http_*` on-premise, `if_web_http_*` on ABAP Cloud | 16 |
 | util | [`zabaputil_cl_util_util_log`](#zabaputil_cl_util_util_log) | A message collector: takes messages of any kind and hands them back as table, text, CSV or XLSX | 20 |
@@ -335,6 +335,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_ddic_type_name` | Type name of an elementary type descriptor, from its absolute name | `type` REF TO cl_abap_datadescr | `result` string |
 | `rtti_get_typedescr_by_data_ref` | Type descriptor of the data a reference points to | `val` REF TO data | `result` REF TO cl_abap_typedescr |
 | `rtti_check_table_standard` | Is the data object behind the reference a STANDARD table | `val` REF TO data | `result` abap_bool |
+| `rtti_check_same_type` | True if the data objects behind two data references have the same type | `a` REF TO data<br>`b` REF TO data | `result` abap_bool |
 | `rtti_check_wide_numbers` | Whether the data object behind a data reference is, or holds anywhere below it (structure components, table lines - references are not followed), a ... | `val` REF TO data | `result` abap_bool |
 | `rtti_get_flat_components` | The components of the FLAT structure behind a data reference - the structure itself, or the line of the table it points to | `val` REF TO data | `result` ty_t_flat_comp |
 | `rtti_check_namespaced` | Whether the type of the data object behind a data reference names a component with a namespace (`/ABC/FIELD`) | `val` REF TO data | `result` abap_bool |
@@ -374,7 +375,7 @@ The façade: every wrapper that needs no state, as a static method, sorted by na
 | `rtti_get_classes_impl_intf` | Classes that implement an interface | `val` clike | `result` ty_t_classes |
 | `rtti_get_class_impl_intf` | The one class that implements an interface - initial when there is none | `val` clike | `result` string |
 | `rtti_create_by_intf` | An instance of the one class that implements an interface (see rtti_get_class_impl_intf) - unbound when there is none | `val` clike | `result` REF TO object |
-| `rtti_check_printable` | True if the value can go into a string template - character-like, hex or numeric | `val` any | `result` abap_bool |
+| `rtti_check_printable` | True if the value can go into a string template - character-like, byte-like or numeric | `val` any | `result` abap_bool |
 | `rtti_get_t_fixvalues` | Fixed values of the domain behind an elementary type descriptor | `elemdescr` REF TO cl_abap_elemdescr<br>`langu` clike | `result` ty_t_fix_val |
 | `rtti_get_table_desrc` | Short description of a DDIC table; the table name on ABAP Cloud | `tabname` clike<br>`[langu]` clike | `result` string |
 | `rtti_get_t_dfies_by_table_name` | DDIC field list (DFIES) of a table given by name | `table_name` string | `result` ty_t_dfies |

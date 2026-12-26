@@ -35996,7 +35996,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         LOOP AT lo_text->get_components( ) REFERENCE INTO lr_tcomp.
           IF lr_tcomp->name <> lv_lang_field AND lr_tcomp->name <> lv_text_field
               AND line_exists( lt_comp[ name = lr_tcomp->name ] ).
-            INSERT CONV string( lr_tcomp->name ) INTO TABLE lt_join.
+            INSERT lr_tcomp->name INTO TABLE lt_join.
             INSERT VALUE #( name = lr_tcomp->name
                             type = CAST #( lr_tcomp->type ) ) INTO TABLE lt_text_comp.
           ENDIF.

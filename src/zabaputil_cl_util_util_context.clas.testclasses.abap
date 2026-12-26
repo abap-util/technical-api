@@ -6311,7 +6311,7 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
 
   METHOD test_html_check.
 
-    " a tag needs its boundary: `<Brutto>`, `<hrs>`, `<image_id>` are placeholders, not markup
+    " a tag needs its boundary: `<Gross>`, `<hrs>`, `<image_id>` are placeholders, not markup
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<p>a</p>` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a</DIV>` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br>b` ) ).
@@ -6320,7 +6320,7 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<hr>` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<img src="x.png">` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br` ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `Betrag <Brutto> fehlt` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `Amount <Gross> missing` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `8 <hrs> left` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `<image_id> missing` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `1 < 2` ) ).

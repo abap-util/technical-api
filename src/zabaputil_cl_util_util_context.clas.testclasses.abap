@@ -4452,6 +4452,26 @@ CLASS lcx_sync_msg IMPLEMENTATION.
 
 ENDCLASS.
 
+"! An exception class with public CONSTANTS named like message parts.
+CLASS lcx_sync_const DEFINITION INHERITING FROM cx_static_check FINAL.
+
+  PUBLIC SECTION.
+
+    CONSTANTS type TYPE string VALUE `BAPI`.
+    CONSTANTS text TYPE string VALUE `a constant`.
+
+    METHODS if_message~get_text REDEFINITION.
+
+ENDCLASS.
+
+CLASS lcx_sync_const IMPLEMENTATION.
+
+  METHOD if_message~get_text.
+    result = `the text of get_text`.
+  ENDMETHOD.
+
+ENDCLASS.
+
 "! ================================================================
 "! Methods and fixes synced back from the consumers' context classes
 "! ================================================================
@@ -4473,6 +4493,7 @@ CLASS ltcl_sync_back DEFINITION FINAL
 
     " msg_get_by_oref_attri
     METHODS msg_cx_empty_attribute         FOR TESTING.
+    METHODS msg_cx_constant                FOR TESTING.
 
     " class_constructor
     METHODS constants_are_filled           FOR TESTING.
@@ -4508,6 +4529,7 @@ CLASS ltcl_sync_back DEFINITION FINAL
     METHODS token_negated_roundtrip        FOR TESTING.
     METHODS url_lower_case_encoded_equals  FOR TESTING.
     METHODS url_startup_params_first       FOR TESTING.
+    METHODS url_startup_encoded_value      FOR TESTING.
     METHODS url_encoded_value_survives     FOR TESTING.
     METHODS url_second_question_is_value   FOR TESTING.
     METHODS url_startup_with_siblings      FOR TESTING.
@@ -4619,6 +4641,22 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     cl_abap_unit_assert=>assert_false(
         zabaputil_cl_util_util_context=>rtti_check_same_type( a = lr_int
                                                               b = lr_none ) ).
+  ENDMETHOD.
+
+  METHOD msg_cx_constant.
+    " a constant of the class is no part of the message
+    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_t( NEW lcx_sync_const( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_msg ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `E`
+                                        act = lt_msg[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_equals( exp = `the text of get_text`
+                                        act = lt_msg[ 1 ]-text ).
+    cl_abap_unit_assert=>assert_differs( exp = lcx_sync_const=>type
+                                         act = lt_msg[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_differs( exp = lcx_sync_const=>text
+                                         act = lt_msg[ 1 ]-text ).
   ENDMETHOD.
 
   METHOD msg_cx_empty_attribute.
@@ -4914,6 +4952,19 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab( `?sap-startup-params=name%3dvalue` ).
     cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `name` ]-v
                                         exp = `value` ).
+  ENDMETHOD.
+
+  METHOD url_startup_encoded_value.
+    " a value that was percent-encoded before the launchpad packed it comes
+    " out as a query string carries it - one level is the wrapper's
+    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab(
+                         `?sap-startup-params=app_start%3D%252FNS%252FCL_X%26a%3Dx%2526y%253Dz` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_param ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `%2FNS%2FCL_X`
+                                        act = lt_param[ n = `app_start` ]-v ).
+    cl_abap_unit_assert=>assert_equals( exp = `x%26y%3Dz`
+                                        act = lt_param[ n = `a` ]-v ).
   ENDMETHOD.
 
   METHOD url_startup_params_first.
@@ -6674,6 +6725,14 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `a < b > c`
         act = zabaputil_cl_util_util_context=>html_get_plain( `a < b > c` ) ).
+    " the two entities c_escape_html writes for the quotes, and `&amp;` last:
+    " an escaped entity is text
+    cl_abap_unit_assert=>assert_equals(
+        exp = `"a" isn't`
+        act = zabaputil_cl_util_util_context=>html_get_plain( `<p>&quot;a&quot; isn&#39;t</p>` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `&quot;`
+        act = zabaputil_cl_util_util_context=>html_get_plain( `<p>&amp;quot;</p>` ) ).
 
   ENDMETHOD.
 

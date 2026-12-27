@@ -429,6 +429,21 @@ CLASS zabaputil_cl_util_util_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    "! True if the data objects behind two data references have the same type.
+    "! Never raises. The question to ask before two generically typed values are
+    "! compared: values of two types are converted first and can come out equal,
+    "! and two that are not comparable at all - tables of different line types -
+    "! end in a runtime error no CATCH reaches
+    "! @parameter a      | a data reference; an unbound one answers abap_false
+    "! @parameter b      | the data reference to compare with; an unbound one answers abap_false
+    "! @parameter result | abap_true when the type behind b is the type behind a; abap_false in every other case
+    CLASS-METHODS rtti_check_same_type
+      IMPORTING
+        a             TYPE REF TO data
+        b             TYPE REF TO data
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
     "! Whether the data object behind a data reference is, or holds anywhere
     "! below it (structure components, table lines - references are not
     "! followed), a WIDE number: one that can carry more significant digits
@@ -4188,10 +4203,10 @@ CLASS zabaputil_cl_util_util_context DEFINITION
     " abap_true for values that can be rendered into a text without a
     " conversion dump - the elementary types. Anything structured (struct,
     " table, reference) must be excluded before a generic `|{ val }|`.
-    "! True if the value can go into a string template - character-like, hex or numeric.
+    "! True if the value can go into a string template - character-like, byte-like or numeric.
     "! Never raises.
     "! @parameter val    | any data object; only its type is looked at, not its content
-    "! @parameter result | abap_true for c, n, d, t, string, x and the numeric types; abap_false for xstring, structures, tables and references
+    "! @parameter result | abap_true for c, n, d, t, string, x, xstring and the numeric types; abap_false for structures, tables and references
     CLASS-METHODS rtti_check_printable
       IMPORTING
         val           TYPE any
@@ -13181,6 +13196,14 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
                            sub  = `%26`
                            with = `&`
                            occ  = 0 ).
+      " the encoding of the wrapper itself, and last: a value inside it that
+      " was encoded already (`%252FNS%252FCL_X` for `/NS/CL_X`) is left as a
+      " query string carries it (`%2FNS%2FCL_X`), and a `%253D` is the
+      " value's own `%3D`, never a separator
+      lv_packed = replace( val  = lv_packed
+                           sub  = `%25`
+                           with = `%`
+                           occ  = 0 ).
       lv_search = lv_packed.
       IF lv_rest IS NOT INITIAL.
         lv_search = |{ lv_packed }&{ lv_rest }|.
@@ -14110,7 +14133,10 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     ENDIF.
 
     DATA(lv_type_kind) = rtti_get_type_kind( val ).
+    " both byte-like kinds: an xstring renders as its hex digits exactly
+    " like a fixed-length x does
     result = xsdbool( lv_type_kind = cl_abap_datadescr=>typekind_hex
+                      OR lv_type_kind = cl_abap_datadescr=>typekind_xstring
                       OR rtti_check_typekind_number( lv_type_kind ) = abap_true ).
 
   ENDMETHOD.
@@ -15615,7 +15641,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     " a closing tag is the one shape a business text does not produce by
     " accident; the void elements are the ones that have none. Each name
-    " ends at a tag boundary: a bare CS `<br` took `Betrag <Brutto> fehlt`
+    " ends at a tag boundary: a bare CS `<br` took `Amount <Gross> missing`
     " (and `<hrs>`, `<image_id>`) for markup, and the box then cut the
     " placeholder out of the text. Case ignored, so `</DIV>` and `<BR/>`
     " count as well
@@ -15651,6 +15677,9 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
     result = replace( val = result sub = `&nbsp;` with = ` ` occ = 0 ).
     result = replace( val = result sub = `&lt;` with = `<` occ = 0 ).
     result = replace( val = result sub = `&gt;` with = `>` occ = 0 ).
+    result = replace( val = result sub = `&quot;` with = `"` occ = 0 ).
+    result = replace( val = result sub = `&#39;` with = `'` occ = 0 ).
+    " last: `&amp;quot;` is the text `&quot;`
     result = replace( val = result sub = `&amp;` with = `&` occ = 0 ).
     result = condense( result ).
 
@@ -15658,6 +15687,19 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       result = |{ substring( val = result
                              len = cv_data_max_text ) }...|.
     ENDIF.
+
+  ENDMETHOD.
+
+  METHOD rtti_check_same_type.
+
+    IF a IS NOT BOUND OR b IS NOT BOUND.
+      RETURN.
+    ENDIF.
+    TRY.
+        result = CAST cl_abap_datadescr( rtti_describe_by_data_ref( a ) )->applies_to_data_ref( b ).
+      CATCH cx_root.
+        result = abap_false.
+    ENDTRY.
 
   ENDMETHOD.
 
@@ -28303,8 +28345,11 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
 
     result = is_msg.
     DATA(lt_attri_o) = rtti_get_t_attri_by_oref( io_obj ).
+    " a constant is the class's, not this message's: one named TYPE or TEXT
+    " replaced the severity and the text the exception itself gives
     LOOP AT lt_attri_o REFERENCE INTO DATA(ls_attri_o) "#EC CI_SORTSEQ
-         WHERE visibility = cv_objectdescr_public.
+         WHERE visibility  = cv_objectdescr_public
+           AND is_constant = abap_false.
       " UNASSIGN + IS ASSIGNED, not sy-subrc - the loop-carried case (see
       " error_get_attributes). Here a stale 0 maps the PREVIOUS attribute's
       " value onto this one's name, i.e. a message id, number or placeholder
@@ -28312,6 +28357,15 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
       UNASSIGN <comp>.
       ASSIGN io_obj->(ls_attri_o->name) TO <comp>.
       IF <comp> IS NOT ASSIGNED.
+        CONTINUE.
+      ENDIF.
+      " an attribute that holds nothing says nothing: an exception class
+      " with a public attribute TEXT or TYPE it does not fill (the text
+      " comes from its T100 key or text id) lost the get_text( ) and the
+      " severity handed in with is_msg to that empty value - a message box
+      " with no text. A part nothing was handed in for stays initial either
+      " way
+      IF <comp> IS INITIAL.
         CONTINUE.
       ENDIF.
       result = msg_map( name = ls_attri_o->name
@@ -35998,7 +36052,7 @@ CLASS zabaputil_cl_util_util_context IMPLEMENTATION.
         LOOP AT lo_text->get_components( ) REFERENCE INTO lr_tcomp.
           IF lr_tcomp->name <> lv_lang_field AND lr_tcomp->name <> lv_text_field
               AND line_exists( lt_comp[ name = lr_tcomp->name ] ).
-            INSERT CONV string( lr_tcomp->name ) INTO TABLE lt_join.
+            INSERT lr_tcomp->name INTO TABLE lt_join.
             INSERT VALUE #( name = lr_tcomp->name
                             type = CAST #( lr_tcomp->type ) ) INTO TABLE lt_text_comp.
           ENDIF.

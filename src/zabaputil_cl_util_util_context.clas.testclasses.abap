@@ -4431,6 +4431,47 @@ CLASS lcx_sync_test IMPLEMENTATION.
 
 ENDCLASS.
 
+"! An exception whose text comes from get_text( ) and that has public
+"! attributes named like message parts - filled or not.
+CLASS lcx_sync_msg DEFINITION INHERITING FROM cx_static_check FINAL.
+
+  PUBLIC SECTION.
+
+    DATA text TYPE string.
+    DATA type TYPE string.
+
+    METHODS if_message~get_text REDEFINITION.
+
+ENDCLASS.
+
+CLASS lcx_sync_msg IMPLEMENTATION.
+
+  METHOD if_message~get_text.
+    result = `the text of get_text`.
+  ENDMETHOD.
+
+ENDCLASS.
+
+"! An exception class with public CONSTANTS named like message parts.
+CLASS lcx_sync_const DEFINITION INHERITING FROM cx_static_check FINAL.
+
+  PUBLIC SECTION.
+
+    CONSTANTS type TYPE string VALUE `BAPI`.
+    CONSTANTS text TYPE string VALUE `a constant`.
+
+    METHODS if_message~get_text REDEFINITION.
+
+ENDCLASS.
+
+CLASS lcx_sync_const IMPLEMENTATION.
+
+  METHOD if_message~get_text.
+    result = `the text of get_text`.
+  ENDMETHOD.
+
+ENDCLASS.
+
 "! ================================================================
 "! Methods and fixes synced back from the consumers' context classes
 "! ================================================================
@@ -4445,6 +4486,14 @@ CLASS ltcl_sync_back DEFINITION FINAL
     METHODS clike_int_is_false             FOR TESTING.
     METHODS printable_elementary           FOR TESTING.
     METHODS printable_complex_is_false     FOR TESTING.
+    METHODS printable_xstring              FOR TESTING.
+
+    " rtti_check_same_type
+    METHODS same_type                      FOR TESTING.
+
+    " msg_get_by_oref_attri
+    METHODS msg_cx_empty_attribute         FOR TESTING.
+    METHODS msg_cx_constant                FOR TESTING.
 
     " class_constructor
     METHODS constants_are_filled           FOR TESTING.
@@ -4480,6 +4529,7 @@ CLASS ltcl_sync_back DEFINITION FINAL
     METHODS token_negated_roundtrip        FOR TESTING.
     METHODS url_lower_case_encoded_equals  FOR TESTING.
     METHODS url_startup_params_first       FOR TESTING.
+    METHODS url_startup_encoded_value      FOR TESTING.
     METHODS url_encoded_value_survives     FOR TESTING.
     METHODS url_second_question_is_value   FOR TESTING.
     METHODS url_startup_with_siblings      FOR TESTING.
@@ -4553,6 +4603,85 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_printable( lt_tab ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_printable( ls_struc ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>rtti_check_printable( lo_obj ) ).
+  ENDMETHOD.
+
+  METHOD printable_xstring.
+    " both byte-like kinds render as their hex digits: an xstring handed to
+    " the exception class as its text was UNKNOWN_ERROR, a fixed-length x
+    " beside it was not
+    DATA lv_xstring TYPE xstring.
+    DATA lv_hex     TYPE x LENGTH 2.
+    lv_xstring = `0AFF`.
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_printable( lv_xstring ) ).
+    cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>rtti_check_printable( lv_hex ) ).
+  ENDMETHOD.
+
+  METHOD same_type.
+    DATA lr_int    TYPE REF TO data.
+    DATA lr_int2   TYPE REF TO data.
+    DATA lr_string TYPE REF TO data.
+    DATA lr_tab    TYPE REF TO data.
+    DATA lr_none   TYPE REF TO data.
+
+    CREATE DATA lr_int TYPE i.
+    CREATE DATA lr_int2 TYPE i.
+    CREATE DATA lr_string TYPE string.
+    CREATE DATA lr_tab TYPE string_table.
+
+    cl_abap_unit_assert=>assert_true(
+        zabaputil_cl_util_util_context=>rtti_check_same_type( a = lr_int
+                                                              b = lr_int2 ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_same_type( a = lr_int
+                                                              b = lr_string ) ).
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_same_type( a = lr_tab
+                                                              b = lr_string ) ).
+    " a reference that is not bound has no type to be the same
+    cl_abap_unit_assert=>assert_false(
+        zabaputil_cl_util_util_context=>rtti_check_same_type( a = lr_int
+                                                              b = lr_none ) ).
+  ENDMETHOD.
+
+  METHOD msg_cx_constant.
+    " a constant of the class is no part of the message
+    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_t( NEW lcx_sync_const( ) ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_msg ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `E`
+                                        act = lt_msg[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_equals( exp = `the text of get_text`
+                                        act = lt_msg[ 1 ]-text ).
+    cl_abap_unit_assert=>assert_differs( exp = lcx_sync_const=>type
+                                         act = lt_msg[ 1 ]-type ).
+    cl_abap_unit_assert=>assert_differs( exp = lcx_sync_const=>text
+                                         act = lt_msg[ 1 ]-text ).
+  ENDMETHOD.
+
+  METHOD msg_cx_empty_attribute.
+    " TEXT and TYPE are public attributes the class does not fill: the
+    " message keeps what the exception itself says - it was an entry with
+    " neither a text nor a type, a message box with nothing in it
+    DATA(lx) = NEW lcx_sync_msg( ).
+    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_t( lx ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( lt_msg ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `the text of get_text`
+                                        act = lt_msg[ 1 ]-text ).
+    cl_abap_unit_assert=>assert_equals( exp = `E`
+                                        act = lt_msg[ 1 ]-type ).
+
+    " an attribute that IS filled still says it over the exception's own
+    lx->text = `the attribute's text`.
+    lx->type = `W`.
+    lt_msg = zabaputil_cl_util_util_context=>msg_get_t( lx ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `the attribute's text`
+                                        act = lt_msg[ 1 ]-text ).
+    cl_abap_unit_assert=>assert_equals( exp = `W`
+                                        act = lt_msg[ 1 ]-type ).
   ENDMETHOD.
 
   METHOD constants_are_filled.
@@ -4823,6 +4952,19 @@ CLASS ltcl_sync_back IMPLEMENTATION.
     DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab( `?sap-startup-params=name%3dvalue` ).
     cl_abap_unit_assert=>assert_equals( act = lt_param[ n = `name` ]-v
                                         exp = `value` ).
+  ENDMETHOD.
+
+  METHOD url_startup_encoded_value.
+    " a value that was percent-encoded before the launchpad packed it comes
+    " out as a query string carries it - one level is the wrapper's
+    DATA(lt_param) = zabaputil_cl_util_util_context=>url_param_get_tab(
+                         `?sap-startup-params=app_start%3D%252FNS%252FCL_X%26a%3Dx%2526y%253Dz` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( lt_param ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `%2FNS%2FCL_X`
+                                        act = lt_param[ n = `app_start` ]-v ).
+    cl_abap_unit_assert=>assert_equals( exp = `x%26y%3Dz`
+                                        act = lt_param[ n = `a` ]-v ).
   ENDMETHOD.
 
   METHOD url_startup_params_first.
@@ -6220,7 +6362,7 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
 
   METHOD test_html_check.
 
-    " a tag needs its boundary: `<Brutto>`, `<hrs>`, `<image_id>` are placeholders, not markup
+    " a tag needs its boundary: `<Gross>`, `<hrs>`, `<image_id>` are placeholders, not markup
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<p>a</p>` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a</DIV>` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br>b` ) ).
@@ -6229,7 +6371,7 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<hr>` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `<img src="x.png">` ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_util_context=>html_check( `a<br` ) ).
-    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `Betrag <Brutto> fehlt` ) ).
+    cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `Amount <Gross> missing` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `8 <hrs> left` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `<image_id> missing` ) ).
     cl_abap_unit_assert=>assert_false( zabaputil_cl_util_util_context=>html_check( `1 < 2` ) ).
@@ -6583,6 +6725,14 @@ CLASS ltcl_sync_downstream IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
         exp = `a < b > c`
         act = zabaputil_cl_util_util_context=>html_get_plain( `a < b > c` ) ).
+    " the two entities c_escape_html writes for the quotes, and `&amp;` last:
+    " an escaped entity is text
+    cl_abap_unit_assert=>assert_equals(
+        exp = `"a" isn't`
+        act = zabaputil_cl_util_util_context=>html_get_plain( `<p>&quot;a&quot; isn&#39;t</p>` ) ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = `&quot;`
+        act = zabaputil_cl_util_util_context=>html_get_plain( `<p>&amp;quot;</p>` ) ).
 
   ENDMETHOD.
 

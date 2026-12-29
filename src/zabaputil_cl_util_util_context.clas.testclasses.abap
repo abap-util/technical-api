@@ -7063,6 +7063,9 @@ CLASS ltcl_barcode_gs1 DEFINITION FINAL
     METHODS build_roundtrip          FOR TESTING.
     METHODS build_human_readable     FOR TESTING.
     METHODS build_check_digit     FOR TESTING.
+    METHODS build_separator_fixed    FOR TESTING.
+    METHODS parse_all_identifiers    FOR TESTING.
+    METHODS parse_key_with_more      FOR TESTING.
     METHODS get_value_prefix         FOR TESTING.
     METHODS check_digit              FOR TESTING.
 
@@ -7311,6 +7314,76 @@ CLASS ltcl_barcode_gs1 IMPLEMENTATION.
         act = zabaputil_cl_util_util_context=>barcode_gs1_get_value(
                   t_gs1 = zabaputil_cl_util_util_context=>barcode_gs1_parse( lv_code )
                   ai    = `00` ) ).
+
+  ENDMETHOD.
+
+  METHOD build_separator_fixed.
+
+    " a reader knows the length of a few AIs only: behind the three digits of
+    " a country of origin it needs the separator, behind a GLN it does not
+    cl_abap_unit_assert=>assert_equals(
+        exp = `0109506000134352` && `422276|` && `10LOT1|` && `7003270115` && `1200|` && `4144012345000009` && `21A`
+        act = zabaputil_cl_util_util_context=>barcode_gs1_build(
+                  t_gs1     = VALUE #( ( ai = `01` value = `09506000134352` )
+                                       ( ai = `422` value = `276` )
+                                       ( ai = `10` value = `LOT1` )
+                                       ( ai = `7003` value = `2701151200` )
+                                       ( ai = `414` value = `4012345000009` )
+                                       ( ai = `21` value = `A` ) )
+                  separator = `|` ) ).
+
+    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( |422276{ gs( ) }10LOT1| ).
+    cl_abap_unit_assert=>assert_equals( exp = `LOT1`
+                                        act = zabaputil_cl_util_util_context=>barcode_gs1_get_value( t_gs1 = lt_gs1
+                                                                          ai    = `10` ) ).
+
+  ENDMETHOD.
+
+  METHOD parse_all_identifiers.
+
+    " one value of each kind from the current list of GS1
+    DATA(lv_scan) = `(710)12345678(4300)ACME+GmbH(4307)DE(4309)0123456789` && `0123456789(4326)270115(4331)000200-(427)NW`
+                 && `(7011)2701151200(7035)276ABC(7040)1ABC(7230)EM123(7258)1/2(8009)A1(8026)` && `040123450000090102`
+                 && `(8030)abc-_=(8043)894900000000000001` && `(8111)0010`.
+    DATA(lt_gs1) = zabaputil_cl_util_util_context=>barcode_gs1_parse( lv_scan ).
+
+    cl_abap_unit_assert=>assert_equals( exp = 17
+                                        act = lines( lt_gs1 ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `NHRN PZN`
+                                        act = lt_gs1[ 1 ]-title ).
+    cl_abap_unit_assert=>assert_equals( exp = `20270115`
+                                        act = lt_gs1[ ai = `4326` ]-date ).
+    cl_abap_unit_assert=>assert_equals(
+        exp = lt_gs1
+        act = zabaputil_cl_util_util_context=>barcode_gs1_parse( zabaputil_cl_util_util_context=>barcode_gs1_build( lt_gs1 ) ) ).
+
+  ENDMETHOD.
+
+  METHOD parse_key_with_more.
+
+    " a GSIN, a document number and an ITIP have a check digit as well, the
+    " last two with more data behind the key
+    zabaputil_cl_util_util_context=>barcode_gs1_parse( `(402)40123450000000016(253)4012345000016AB(8006)040123450000090102` ).
+
+    DATA(lt_bad) = VALUE string_table( ( `(402)40123450000000017` )
+                                       ( `(253)4012345000017AB` )
+                                       ( `(253)401234500001` )
+                                       ( `(8006)040123450000000102` )
+                                       ( `(421)276` ) ).
+    LOOP AT lt_bad INTO DATA(lv_bad).
+      TRY.
+          zabaputil_cl_util_util_context=>barcode_gs1_parse( lv_bad ).
+          cl_abap_unit_assert=>fail( |no exception for { lv_bad }| ).
+        CATCH zabaputil_cx_util_util_error ##NO_HANDLER.
+      ENDTRY.
+    ENDLOOP.
+
+    cl_abap_unit_assert=>assert_equals(
+        exp = `(253)4012345000016(8006)0401234500000`
+        act = zabaputil_cl_util_util_context=>barcode_gs1_build( t_gs1          = VALUE #( ( ai = `253` value = `401234500001` )
+                                                               ( ai = `8006` value = `0401234500000` ) )
+                                      human_readable = abap_true
+                                      check_digit    = abap_true ) ).
 
   ENDMETHOD.
 

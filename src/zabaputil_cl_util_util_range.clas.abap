@@ -185,59 +185,90 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
 
   METHOD eq.
 
-    result = VALUE #( sign = sign option = `EQ` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `EQ`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD ne.
 
-    result = VALUE #( sign = sign option = `NE` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `NE`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD bt.
 
-    result = VALUE #( sign = sign option = `BT` low = low high = high ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `BT`.
+    result-low = low.
+    result-high = high.
 
   ENDMETHOD.
 
   METHOD cp.
 
-    result = VALUE #( sign = sign option = `CP` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `CP`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD gt.
 
-    result = VALUE #( sign = sign option = `GT` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `GT`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD ge.
 
-    result = VALUE #( sign = sign option = `GE` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `GE`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD lt.
 
-    result = VALUE #( sign = sign option = `LT` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `LT`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD le.
 
-    result = VALUE #( sign = sign option = `LE` low = val ).
+    CLEAR result.
+    result-sign = sign.
+    result-option = `LE`.
+    result-low = val.
 
   ENDMETHOD.
 
   METHOD get_sql_multi.
 
-    DATA(lv_operator) = COND string( WHEN zabaputil_cl_util_util_context=>c_trim_upper( operator ) = `OR`
-                                     THEN `OR`
-                                     ELSE `AND` ).
+    DATA temp75 TYPE string.
+    DATA lv_operator LIKE temp75.
+    DATA lv_sql LIKE LINE OF t_sql.
+    IF zabaputil_cl_util_util_context=>c_trim_upper( operator ) = `OR`.
+      temp75 = `OR`.
+    ELSE.
+      temp75 = `AND`.
+    ENDIF.
+    lv_operator = temp75.
 
-    LOOP AT t_sql INTO DATA(lv_sql).
+    LOOP AT t_sql INTO lv_sql.
       IF lv_sql IS INITIAL.
         CONTINUE.
       ENDIF.
@@ -272,6 +303,8 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
     FIELD-SYMBOLS <lv_opt>   TYPE any.
     FIELD-SYMBOLS <lv_low>   TYPE any.
     FIELD-SYMBOLS <lv_high>  TYPE any.
+    DATA temp76 TYPE zabaputil_cl_util_util_context=>ty_t_filter_multi.
+    DATA temp77 LIKE LINE OF temp76.
 
     " a reference to something that is no table: the assignment to the
     " table field symbol below is a runtime error no CATCH sees, and an
@@ -321,9 +354,12 @@ CLASS zabaputil_cl_util_util_range IMPLEMENTATION.
       INSERT ls_range INTO TABLE lt_range.
     ENDLOOP.
 
+    CLEAR temp76.
+    temp77-name = mv_fieldname.
+    temp77-t_range = lt_range.
+    INSERT temp77 INTO TABLE temp76.
     result = zabaputil_cl_util_util_context=>filter_get_sql_where(
-                 val       = VALUE #( ( name    = mv_fieldname
-                                        t_range = lt_range ) )
+                 val       = temp76
                  with_null = with_null ).
 
   ENDMETHOD.

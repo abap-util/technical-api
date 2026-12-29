@@ -175,7 +175,7 @@ CLASS zabaputil_cl_util_util_log DEFINITION
         message_v3 TYPE c LENGTH 50,
         message_v4 TYPE c LENGTH 50,
       END OF ty_s_bapiret,
-      ty_t_bapiret TYPE STANDARD TABLE OF ty_s_bapiret WITH EMPTY KEY.
+      ty_t_bapiret TYPE STANDARD TABLE OF ty_s_bapiret WITH DEFAULT KEY.
 
     "! The messages in the shape of BAPIRET2 (the fields of the same name) -
     "! MOVE-CORRESPONDING to a BAPIRET2 table.
@@ -258,7 +258,8 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
   METHOD add.
 
-    DATA(lt_msg) = zabaputil_cl_util_util_context=>msg_get_t( val ).
+    DATA lt_msg TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    lt_msg = zabaputil_cl_util_util_context=>msg_get_t( val ).
     INSERT LINES OF lt_msg INTO TABLE mt_log.
     result = me.
 
@@ -266,28 +267,44 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
   METHOD info.
 
-    INSERT VALUE #( type = `I` text = val ) INTO TABLE mt_log.
+    DATA temp39 TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+    CLEAR temp39.
+    temp39-type = `I`.
+    temp39-text = val.
+    INSERT temp39 INTO TABLE mt_log.
     result = me.
 
   ENDMETHOD.
 
   METHOD error.
 
-    INSERT VALUE #( type = `E` text = val ) INTO TABLE mt_log.
+    DATA temp40 TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+    CLEAR temp40.
+    temp40-type = `E`.
+    temp40-text = val.
+    INSERT temp40 INTO TABLE mt_log.
     result = me.
 
   ENDMETHOD.
 
   METHOD warning.
 
-    INSERT VALUE #( type = `W` text = val ) INTO TABLE mt_log.
+    DATA temp41 TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+    CLEAR temp41.
+    temp41-type = `W`.
+    temp41-text = val.
+    INSERT temp41 INTO TABLE mt_log.
     result = me.
 
   ENDMETHOD.
 
   METHOD success.
 
-    INSERT VALUE #( type = `S` text = val ) INTO TABLE mt_log.
+    DATA temp42 TYPE zabaputil_cl_util_util_context=>ty_s_msg.
+    CLEAR temp42.
+    temp42-type = `S`.
+    temp42-text = val.
+    INSERT temp42 INTO TABLE mt_log.
     result = me.
 
   ENDMETHOD.
@@ -305,8 +322,10 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
     " an abort message reported "no error". Upper and lower case alike, as
     " to_otlp( ) and to_prometheus( ) read the type: a message of type e
     " was an error there and none here
-    LOOP AT mt_log INTO DATA(ls_msg).
-      DATA(lv_type) = to_upper( ls_msg-type ).
+    DATA ls_msg LIKE LINE OF mt_log.
+      DATA lv_type TYPE string.
+    LOOP AT mt_log INTO ls_msg.
+      lv_type = to_upper( ls_msg-type ).
       IF lv_type = `E` OR lv_type = `A` OR lv_type = `X`.
         result = abap_true.
         RETURN.
@@ -316,12 +335,13 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD has_warning.
+    DATA ls_msg LIKE LINE OF mt_log.
 
     IF has_error( ) = abap_true.
       result = abap_true.
       RETURN.
     ENDIF.
-    LOOP AT mt_log INTO DATA(ls_msg).
+    LOOP AT mt_log INTO ls_msg.
       IF to_upper( ls_msg-type ) = `W`.
         result = abap_true.
         RETURN.
@@ -332,16 +352,27 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
   METHOD has_message.
 
-    DATA(lv_id) = to_upper( condense( CONV string( id ) ) ).
-    DATA(lv_no) = condense( CONV string( no ) ).
-    LOOP AT mt_log INTO DATA(ls_msg).
+    DATA temp43 TYPE string.
+    DATA lv_id TYPE string.
+    DATA temp44 TYPE string.
+    DATA lv_no TYPE string.
+    DATA ls_msg LIKE LINE OF mt_log.
+      DATA temp45 TYPE i.
+      DATA temp5 TYPE i.
+    temp43 = id.
+    lv_id = to_upper( condense( temp43 ) ).
+    temp44 = no.
+    lv_no = condense( temp44 ).
+    LOOP AT mt_log INTO ls_msg.
       IF to_upper( ls_msg-id ) <> lv_id.
         CONTINUE.
       ENDIF.
+      temp45 = ls_msg-no.
+      temp5 = lv_no.
       IF ls_msg-no = lv_no
           OR ( ls_msg-no CO `0123456789` AND lv_no CO `0123456789`
                AND ls_msg-no IS NOT INITIAL AND lv_no IS NOT INITIAL
-               AND CONV i( ls_msg-no ) = CONV i( lv_no ) ).
+               AND temp45 = temp5 ).
         result = abap_true.
         RETURN.
       ENDIF.
@@ -360,14 +391,19 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
   METHOD to_bapiret.
 
-    LOOP AT mt_log INTO DATA(ls_msg).
-      INSERT VALUE #( type       = ls_msg-type
-                      id         = ls_msg-id
-                      message    = ls_msg-text
-                      message_v1 = ls_msg-v1
-                      message_v2 = ls_msg-v2
-                      message_v3 = ls_msg-v3
-                      message_v4 = ls_msg-v4 ) INTO TABLE result ASSIGNING FIELD-SYMBOL(<ls_ret>).
+    DATA ls_msg LIKE LINE OF mt_log.
+      DATA temp46 TYPE zabaputil_cl_util_util_log=>ty_s_bapiret.
+      FIELD-SYMBOLS <ls_ret> TYPE zabaputil_cl_util_util_log=>ty_s_bapiret.
+    LOOP AT mt_log INTO ls_msg.
+      CLEAR temp46.
+      temp46-type = ls_msg-type.
+      temp46-id = ls_msg-id.
+      temp46-message = ls_msg-text.
+      temp46-message_v1 = ls_msg-v1.
+      temp46-message_v2 = ls_msg-v2.
+      temp46-message_v3 = ls_msg-v3.
+      temp46-message_v4 = ls_msg-v4.
+      INSERT temp46 INTO TABLE result ASSIGNING <ls_ret>.
       IF ls_msg-no CO `0123456789` AND ls_msg-no IS NOT INITIAL.
         <ls_ret>-number = ls_msg-no.
       ENDIF.
@@ -383,7 +419,8 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
   METHOD bal_read.
 
-    DATA(lt_msg) = zabaputil_cl_util_util_context=>bal_read(
+    DATA lt_msg TYPE zabaputil_cl_util_util_context=>ty_t_msg.
+    lt_msg = zabaputil_cl_util_util_context=>bal_read(
          object    = object
          subobject = subobject
          id        = id ).
@@ -426,7 +463,8 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
   METHOD to_string.
 
-    LOOP AT mt_log INTO DATA(ls_msg).
+    DATA ls_msg LIKE LINE OF mt_log.
+    LOOP AT mt_log INTO ls_msg.
       IF result IS NOT INITIAL.
         result = |{ result }\n|.
       ENDIF.
@@ -442,11 +480,19 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
     DATA lv_number    TYPE i.
     DATA lv_severity  TYPE string.
 
-    DATA(lv_now) = zabaputil_cl_util_util_context=>time_get_timestampl( ).
+    DATA lv_now TYPE timestampl.
+    DATA ls_msg LIKE LINE OF mt_log.
+      DATA temp1 TYPE string.
+      DATA lv_stamp LIKE ls_msg-timestampl.
+      DATA ls_meta LIKE LINE OF ls_msg-t_meta.
+      DATA temp47 LIKE LINE OF lt_record.
+    DATA temp48 TYPE string.
+    lv_now = zabaputil_cl_util_util_context=>time_get_timestampl( ).
 
-    LOOP AT mt_log INTO DATA(ls_msg).
+    LOOP AT mt_log INTO ls_msg.
 
-      CASE to_upper( ls_msg-type ).
+      temp1 = to_upper( ls_msg-type ).
+      CASE temp1.
         WHEN `E`.
           lv_number   = 17.
           lv_severity = `ERROR`.
@@ -461,7 +507,7 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
           lv_severity = `INFO`.
       ENDCASE.
 
-      DATA(lv_stamp) = ls_msg-timestampl.
+      lv_stamp = ls_msg-timestampl.
       IF lv_stamp IS INITIAL.
         lv_stamp = lv_now.
       ENDIF.
@@ -493,23 +539,25 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
         INSERT otlp_attribute( key   = `message.v4`
                                value = ls_msg-v4 ) INTO TABLE lt_attribute.
       ENDIF.
-      LOOP AT ls_msg-t_meta INTO DATA(ls_meta) WHERE n IS NOT INITIAL.
+      LOOP AT ls_msg-t_meta INTO ls_meta WHERE n IS NOT INITIAL.
         INSERT otlp_attribute( key   = ls_meta-n
                                value = ls_meta-v ) INTO TABLE lt_attribute.
       ENDLOOP.
 
-      INSERT |\{"timeUnixNano":"{ otlp_time( lv_stamp ) }","severityNumber":{ lv_number },| &&
-             |"severityText":"{ lv_severity }",| &&
-             |"body":\{"stringValue":"{ zabaputil_cl_util_util_context=>c_escape_json( ls_msg-text ) }"\},| &&
-             |"attributes":[{ concat_lines_of( table = lt_attribute
-                                               sep   = `,` ) }]\}|
+      temp47 = |\{"timeUnixNano":"{ otlp_time( lv_stamp ) }","severityNumber":{ lv_number },| &&
+|"severityText":"{ lv_severity }",| &&
+|"body":\{"stringValue":"{ zabaputil_cl_util_util_context=>c_escape_json( ls_msg-text ) }"\},| &&
+|"attributes":[{ concat_lines_of( table = lt_attribute
+sep = `,` ) }]\}|.
+      INSERT temp47
              INTO TABLE lt_record.
 
     ENDLOOP.
 
+    temp48 = service_name.
     result = |\{"resourceLogs":[\{"resource":\{"attributes":[| &&
              otlp_attribute( key   = `service.name`
-                             value = CONV #( service_name ) ) &&
+                             value = temp48 ) &&
              |]\},"scopeLogs":[\{"scope":\{"name":"| &&
              zabaputil_cl_util_util_context=>c_escape_json( scope_name ) &&
              |"\},"logRecords":[{ concat_lines_of( table = lt_record
@@ -530,8 +578,10 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
     " the time stamp as text: the seconds before the decimal point, seven
     " digits of a second behind it - nine digits make the nanoseconds
-    DATA(lv_text) = condense( |{ val }| ).
-    DATA(lv_fraction) = ``.
+    DATA lv_text TYPE string.
+    DATA lv_fraction TYPE string.
+    lv_text = condense( |{ val }| ).
+    lv_fraction = ``.
     IF lv_text CS `.`.
       lv_fraction = substring_after( val = lv_text
                                      sub = `.` ).
@@ -557,9 +607,20 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
         type  TYPE string,
         count TYPE i,
       END OF ty_s_count.
-    DATA lt_count TYPE STANDARD TABLE OF ty_s_count WITH EMPTY KEY.
+    TYPES temp1 TYPE STANDARD TABLE OF ty_s_count WITH DEFAULT KEY.
+DATA lt_count TYPE temp1.
 
-    DATA(lv_metric) = zabaputil_cl_util_util_context=>c_trim( metric ).
+    DATA lv_metric TYPE string.
+    DATA lv_labels TYPE string.
+    DATA ls_label LIKE LINE OF t_label.
+      DATA lv_value TYPE string.
+    DATA temp49 LIKE lt_count.
+    DATA temp50 LIKE LINE OF temp49.
+    FIELD-SYMBOLS <ls_count> LIKE LINE OF lt_count.
+    DATA ls_msg LIKE LINE OF mt_log.
+      DATA lv_type TYPE string.
+    DATA ls_count LIKE LINE OF lt_count.
+    lv_metric = zabaputil_cl_util_util_context=>c_trim( metric ).
     IF prometheus_check_name( name       = lv_metric
                               with_colon = abap_true ) = abap_false.
       RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -567,8 +628,8 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
           val = |to_prometheus: { lv_metric } is no metric name|.
     ENDIF.
 
-    DATA(lv_labels) = ``.
-    LOOP AT t_label INTO DATA(ls_label).
+    lv_labels = ``.
+    LOOP AT t_label INTO ls_label.
       IF ls_label-n = `type` OR prometheus_check_name( name       = ls_label-n
                                                        with_colon = abap_false ) = abap_false.
         RAISE EXCEPTION TYPE zabaputil_cx_util_util_error
@@ -576,7 +637,7 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
             val = |to_prometheus: { ls_label-n } is no label name|.
       ENDIF.
       " a label value escapes the backslash, the quote and the line feed
-      DATA(lv_value) = replace( val  = ls_label-v
+      lv_value = replace( val  = ls_label-v
                                 sub  = `\`
                                 with = `\\`
                                 occ  = 0 ).
@@ -591,20 +652,32 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
       lv_labels = |{ lv_labels },{ ls_label-n }="{ lv_value }"|.
     ENDLOOP.
 
-    lt_count = VALUE #( ( type = `S` ) ( type = `I` ) ( type = `W` ) ( type = `E` ) ( type = `A` ) ( type = `X` ) ).
-    FIELD-SYMBOLS <ls_count> LIKE LINE OF lt_count.
-    LOOP AT mt_log INTO DATA(ls_msg).
-      DATA(lv_type) = to_upper( ls_msg-type ).
+    CLEAR temp49.
+    temp50-type = `S`.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-type = `I`.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-type = `W`.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-type = `E`.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-type = `A`.
+    INSERT temp50 INTO TABLE temp49.
+    temp50-type = `X`.
+    INSERT temp50 INTO TABLE temp49.
+    lt_count = temp49.
+    LOOP AT mt_log INTO ls_msg.
+      lv_type = to_upper( ls_msg-type ).
       UNASSIGN <ls_count>.
-      ASSIGN lt_count[ type = lv_type ] TO <ls_count>.
+      READ TABLE lt_count WITH KEY type = lv_type ASSIGNING <ls_count>.
       IF <ls_count> IS NOT ASSIGNED.
-        ASSIGN lt_count[ type = `I` ] TO <ls_count>.
+        READ TABLE lt_count WITH KEY type = `I` ASSIGNING <ls_count>.
       ENDIF.
       <ls_count>-count = <ls_count>-count + 1.
     ENDLOOP.
 
     result = |# HELP { lv_metric } Messages of the log by message type\n# TYPE { lv_metric } gauge\n|.
-    LOOP AT lt_count INTO DATA(ls_count).
+    LOOP AT lt_count INTO ls_count.
       result = |{ result }{ lv_metric }\{type="{ ls_count-type }"{ lv_labels }\} { ls_count-count }\n|.
     ENDLOOP.
 
@@ -614,20 +687,25 @@ CLASS zabaputil_cl_util_util_log IMPLEMENTATION.
 
     CONSTANTS lc_first TYPE string VALUE `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_`.
     CONSTANTS lc_digit TYPE string VALUE `0123456789`.
+    DATA lv_first LIKE lc_first.
+    DATA lv_all TYPE string.
+    DATA lv_head TYPE string.
+    DATA temp1 TYPE xsdboolean.
 
     IF name IS INITIAL.
       RETURN.
     ENDIF.
 
-    DATA(lv_first) = lc_first.
+    lv_first = lc_first.
     IF with_colon = abap_true.
       lv_first = lv_first && `:`.
     ENDIF.
-    DATA(lv_all) = lv_first && lc_digit.
+    lv_all = lv_first && lc_digit.
 
-    DATA(lv_head) = substring( val = name
+    lv_head = substring( val = name
                                len = 1 ).
-    result = xsdbool( lv_head CO lv_first AND name CO lv_all ).
+    temp1 = boolc( lv_head CO lv_first AND name CO lv_all ).
+    result = temp1.
 
   ENDMETHOD.
 
